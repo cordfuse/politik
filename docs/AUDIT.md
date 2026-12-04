@@ -4,6 +4,8 @@
 **Date:** 2026-07-25
 **Baseline:** `main`, 31 modules, 511 tests passing, 10 protocol manifests, 19 CLI commands
 
+> **v0.6.0:** this audit is a historical record of the code at its baseline and keeps its original wording (Hansard, Division, Assent, the protocol library). The v0.6.0 engine audit — every protocol rule traced from manifest to enforcement — is in [plans/plain-vocabulary-and-protocol-cull.md](plans/plain-vocabulary-and-protocol-cull.md) § Phase 1, and the terminology change is ADR-0012.
+
 A systematic scan of every markdown document against the implementation. Every
 finding below was verified directly against source, not inferred.
 
