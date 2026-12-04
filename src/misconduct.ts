@@ -2,7 +2,7 @@
  * misconduct — the failure mode where AUTHORITY is the corruptor.
  *
  * Every other defence in Politik routes to the owner: disputed exits,
- * promotion vetoes, hung votes, escalations. If the owner is the
+ * promotion vetoes, tied votes, escalations. If the owner is the
  * source of corruption, all of those route directly to the problem — the system
  * does not merely fail, it assists (RUNTIME.md § Constitutional Capture).
  *
@@ -169,7 +169,7 @@ export interface CaptureCheck {
  * Has a supermajority — or a witness — declared capture?
  *
  * The threshold is computed against the OPERATOR bench as seated, which is the
- * uncomfortable part: an owner who has already expelled dissenting Ministers
+ * uncomfortable part: an owner who has already expelled dissenting operators
  * shrinks the denominator and makes the remaining bench easier to hold. The
  * Witness Council exists because of exactly that, and a witness filing bypasses
  * the count entirely.

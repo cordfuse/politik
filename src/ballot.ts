@@ -519,7 +519,7 @@ export const suspendForDeadlock = (
       Motion: outcome.motion,
       vote: outcome.reason,
       'Session status': 'SUSPENDED — no valid vote outcome',
-      Resolution: 'AUTHORITY must rule; the House could not decide',
+      Resolution: 'AUTHORITY must rule; the vote could not decide',
     },
   };
 
@@ -546,12 +546,12 @@ export const suspendForDeadlock = (
 /**
  * AUTHORITY breaks a DEADLOCK with a casting vote.
  *
- * The tie suspended the session because the House could not decide; only
+ * The tie suspended the session because the vote could not decide; only
  * AUTHORITY can supply the decision it could not reach (suspendForDeadlock:
- * "AUTHORITY must rule; the House could not decide"). The casting vote decides
+ * "AUTHORITY must rule; the vote could not decide"). The casting vote decides
  * the Motion — carried or rejected — and the session resumes. Refuses unless the
  * session is actually deadlocked, so a casting vote can never override a vote
- * the House did decide.
+ * the vote did decide.
  */
 export const breakDeadlock = (
   motion: string,

@@ -140,7 +140,7 @@ describe('standing to resolve', () => {
     const result = resolveConflict(
       {
         at: AT,
-        actor: 'minister-alpha',
+        actor: 'operator-alpha',
         role: 'OPERATOR',
         verbs: ['READ', 'WRITE'],
         motions: ['motion-001', 'motion-002'],
@@ -156,7 +156,7 @@ describe('standing to resolve', () => {
     assert.throws(
       () =>
         resolveConflict(
-          { at: AT, actor: 'gallery', role: 'OBSERVER', verbs: ['READ'], motions: ['a', 'b'], resolution: 'x' },
+          { at: AT, actor: 'observer-1', role: 'OBSERVER', verbs: ['READ'], motions: ['a', 'b'], resolution: 'x' },
           BASE,
         ),
       /requires WRITE/,

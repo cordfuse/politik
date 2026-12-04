@@ -145,7 +145,7 @@ describe('parse — defaults', () => {
     assert.equal(charter.ledger.path, '.politik/LEDGER.md');
   });
 
-  it('defaults the mechanics override points to Parliament (ADR-0007)', () => {
+  it('defaults the mechanics override points to majority, vote, objective (ADR-0007)', () => {
     const charter = parseOk('---\ncharter_version: 1.0.0\nprotocol: parliamentary\n---\n');
     assert.equal(charter.mechanics.resolution, 'majority');
     assert.equal(charter.mechanics.exit, 'vote');

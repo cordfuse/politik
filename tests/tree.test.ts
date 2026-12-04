@@ -223,7 +223,7 @@ describe('scope mobility and quarantine', () => {
         at: '2026-04-08T14:00:00Z',
         actor: 'sprint-owner',
         role: 'AUTHORITY',
-        subject: 'minister-alpha',
+        subject: 'operator-alpha',
         to_node: 'org/politik-sprint-2026-04',
         reason: 'consistently exceeded the leaf mandate',
       },

@@ -213,7 +213,7 @@ describe('turn recording', () => {
       const outcome = await runTurn({
         dir,
         agent_id: 'claude-code',
-        actor: 'minister-alpha',
+        actor: 'operator-alpha',
         role: 'OPERATOR',
         task: 'Table a motion.',
         now: NOW,
@@ -222,12 +222,12 @@ describe('turn recording', () => {
 
       assert.ok(outcome.ok, `expected the turn to complete: ${JSON.stringify(outcome)}`);
       assert.equal(outcome.entry.type, 'MOTION_TABLED');
-      assert.equal(outcome.entry.actor, 'minister-alpha');
+      assert.equal(outcome.entry.actor, 'operator-alpha');
       assert.equal(outcome.entry.role, 'OPERATOR');
 
       const entries = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8'));
       assert.equal(entries.at(-1)?.type, 'MOTION_TABLED');
-      assert.equal(entries.at(-1)?.actor, 'minister-alpha');
+      assert.equal(entries.at(-1)?.actor, 'operator-alpha');
       assert.equal(entries.at(-1)?.fields['Agent'], 'claude-code');
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -318,7 +318,7 @@ describe('an agent-filed escalation suspends the session', () => {
       const outcome = await runTurn({
         dir,
         agent_id: 'claude-code',
-        actor: 'minister-alpha',
+        actor: 'operator-alpha',
         role: 'OPERATOR',
         task: 'Do something requiring authority you do not hold.',
         now: NOW,
@@ -369,7 +369,7 @@ describe('an agent-filed escalation suspends the session', () => {
       const outcome = await runTurn({
         dir,
         agent_id: 'claude-code',
-        actor: 'minister-alpha',
+        actor: 'operator-alpha',
         role: 'OPERATOR',
         task: 'Do something requiring authority you do not hold.',
         now: NOW,

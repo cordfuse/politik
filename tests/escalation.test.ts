@@ -51,7 +51,7 @@ describe('filing an escalation', () => {
   it('writes the escalation file', () => {
     assert.equal(FILED.files.length, 1);
     assert.equal(FILED.files[0]?.path, 'escalations/2026-04-08T141500Z.md');
-    assert.match(FILED.files[0]?.content ?? '', /# POINT OF ORDER/);
+    assert.match(FILED.files[0]?.content ?? '', /# ESCALATION/);
     assert.match(FILED.files[0]?.content ?? '', /\*\*Filed by:\*\* MEMBER-1 \(MEMBER\)/);
   });
 

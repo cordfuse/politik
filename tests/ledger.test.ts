@@ -28,7 +28,7 @@ const CLAUDE_JSON = JSON.stringify({
 
 const entry = (over: Partial<LedgerEntry> = {}): LedgerEntry => ({
   at: '2026-04-08T14:00:00Z',
-  actor: 'minister-alpha',
+  actor: 'operator-alpha',
   role: 'OPERATOR',
   item: 'motion-001',
   elapsed_ms: 8400,
@@ -162,7 +162,7 @@ describe('appending', () => {
   it('inserts the header once, then appends rows', () => {
     let doc = appendLedgerRow('# LEDGER\n', entry());
     assert.ok(doc.includes(LEDGER_HEADER));
-    doc = appendLedgerRow(doc, entry({ actor: 'minister-bravo' }));
+    doc = appendLedgerRow(doc, entry({ actor: 'operator-bravo' }));
     assert.equal(doc.split('| Timestamp | Actor |').length - 1, 1, 'header duplicated');
   });
 

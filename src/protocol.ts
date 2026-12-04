@@ -56,7 +56,7 @@ export interface Protocol {
    * Protocol override points (ADR-0007), declared so a Charter can inherit them.
    * Kept as plain strings here: the manifest declares a protocol's default
    * behavior, and the Charter — validated strictly at session opening — is the runtime
-   * authority. Defaults reproduce Parliament.
+   * authority. Defaults are the default protocol's rules.
    */
   readonly mechanics: {
     readonly resolution: string;

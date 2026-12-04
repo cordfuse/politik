@@ -188,7 +188,7 @@ describe('manifests carry mechanics (ADR-0007 plumbing)', () => {
     assert.equal(parsed.protocol.mechanics.termination, 'verdict');
   });
 
-  it('a manifest with no mechanics block defaults to Parliament', () => {
+  it('a manifest with no mechanics block defaults to majority, vote, objective', () => {
     const parsed = parseProtocol(
       'protocol:\n  name: x\n  version: 1.0.0\n  mode: constitutional\n  record_mode: distributed\n' +
         '  roles:\n    AUTHORITY: A\n    DELEGATE: B\n    OPERATOR: C\n    MEMBER: D\n    OBSERVER: E\n',

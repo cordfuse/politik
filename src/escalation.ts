@@ -1,7 +1,7 @@
 /**
  * escalation — escalation workflow.
  *
- * The flow (RUNTIME.md § POINT OF ORDER — ESCALATION FLOW):
+ * The flow (RUNTIME.md — the escalation flow):
  *
  *     Agent hits a decision requiring human judgement
  *       -> commits escalation to escalations/[timestamp].md
@@ -111,7 +111,7 @@ export const fileEscalation = (
   const ruling_path = rulingPath(input.sequence);
 
   const document = [
-    `# POINT OF ORDER — ${input.title}`,
+    `# ESCALATION — ${input.title}`,
     '',
     `**Filed by:** ${input.actor} (${input.role})`,
     `**Filed at:** ${input.at}`,

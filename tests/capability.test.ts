@@ -144,7 +144,7 @@ describe('a seat requiring nothing admits anyone', () => {
 
 describe('profile files', () => {
   const SOURCE = `---
-actor: minister-alpha
+actor: operator-alpha
 role: OPERATOR
 archetype: HARDLINER
 hard_skills: [governance_design, markdown]
@@ -156,13 +156,13 @@ model:
 mandate_alignment: quality
 ---
 
-# Minister Alpha
+# Operator Alpha
 `;
 
   it('parses the five dimensions', () => {
     const parsed = parseProfile(SOURCE, 'fallback');
     assert.ok(parsed);
-    assert.equal(parsed.actor, 'minister-alpha');
+    assert.equal(parsed.actor, 'operator-alpha');
     assert.equal(parsed.archetype, 'HARDLINER');
     assert.deepEqual([...(parsed.hard_skills ?? [])], ['governance_design', 'markdown']);
     assert.equal(parsed.soft_skills?.ANALYTICAL_THINKING, 4);

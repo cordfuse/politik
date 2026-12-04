@@ -10,7 +10,7 @@
  *   DEADLOCK — no valid vote outcome. A governance failure.
  *
  * A merge conflict is an ordinary event in concurrent work. Treating it as a
- * fault would suspend sessions for something two Ministers can settle between
+ * fault would suspend sessions for something two operators can settle between
  * themselves, train actors to escalate routine work, and bury the genuinely
  * undecidable cases in noise. So nothing here suspends, nothing escalates, and
  * nothing reaches for AUTHORITY.

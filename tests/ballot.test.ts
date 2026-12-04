@@ -128,7 +128,7 @@ describe('casting votes', () => {
     assert.throws(
       () =>
         castVote(
-          { motion: 'm', at: AT, actor: 'gallery', role: 'OBSERVER', vote: 'YES', state: CONVENED },
+          { motion: 'm', at: AT, actor: 'observer-1', role: 'OBSERVER', vote: 'YES', state: CONVENED },
           BASE,
         ),
       /no floor rights/,
@@ -201,7 +201,7 @@ describe('tallying', () => {
       withVotes([{ actor: 'a', vote: 'YES' }]),
       'motion-001',
       2,
-      { enabled: true, reason: 'second Minister unavailable', acknowledged_by: 'AUTHORITY' },
+      { enabled: true, reason: 'second operator unavailable', acknowledged_by: 'AUTHORITY' },
     );
     assert.ok(outcome.carried);
     assert.match(outcome.reason, /degraded/);

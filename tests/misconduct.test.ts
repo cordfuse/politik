@@ -59,7 +59,7 @@ describe('standing to file', () => {
   });
 
   it('refuses an OBSERVER with no Witness Council', () => {
-    assert.throws(() => file(BASE, 'gallery', 'OBSERVER'), /may not file/);
+    assert.throws(() => file(BASE, 'observer-1', 'OBSERVER'), /may not file/);
   });
 
   it('lets a designated witness file', () => {
@@ -68,7 +68,7 @@ describe('standing to file', () => {
       roles: ['OBSERVER'],
       can_file: 'MISCONDUCT',
     };
-    assert.equal(filings(file(BASE, 'gallery', 'OBSERVER', witness)).length, 1);
+    assert.equal(filings(file(BASE, 'observer-1', 'OBSERVER', witness)).length, 1);
   });
 
   it('refuses a filing with no grounds', () => {
@@ -88,7 +88,7 @@ describe('standing to file', () => {
 });
 
 describe('supermajority threshold', () => {
-  it('does not trigger on a single dissenting Minister', () => {
+  it('does not trigger on a single dissenting operator', () => {
     const check = checkCapture(file(BASE, 'alpha', 'OPERATOR'), 2);
     assert.ok(!check.triggered);
     assert.equal(check.required, 2);
@@ -117,7 +117,7 @@ describe('supermajority threshold', () => {
       roles: ['OBSERVER'],
       can_file: 'MISCONDUCT',
     };
-    const check = checkCapture(file(BASE, 'gallery', 'OBSERVER', witness), 8, witness);
+    const check = checkCapture(file(BASE, 'observer-1', 'OBSERVER', witness), 8, witness);
     assert.ok(check.triggered, 'a witness must trigger regardless of bench size');
     assert.ok(check.by_witness);
   });

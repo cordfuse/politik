@@ -49,7 +49,7 @@ describe('a governance act leaves nothing uncommitted', () => {
       assert.equal(await porcelain(dir), '', 'session opening should leave a clean tree');
 
       await run(['escalate', '--dir', dir, '--actor', 'bob', '--role', 'MEMBER',
-        '--title', 'point of order', '--body', 'process objection']);
+        '--title', 'escalation', '--body', 'process objection']);
       assert.equal(await porcelain(dir), '',
         'escalation body file must be committed, not left untracked');
 

@@ -111,7 +111,7 @@ describe('git transport', () => {
       const bus = new GitTransport({ dir });
       const sent = envelope();
       await bus.publish(sent);
-      await bus.ack(sent, 'minister-alpha');
+      await bus.ack(sent, 'operator-alpha');
 
       // The ack is advisory: polling is unaffected by who acked.
       assert.equal((await bus.poll('session-1')).length, 1);

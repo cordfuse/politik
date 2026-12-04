@@ -96,7 +96,7 @@ describe('the breach record', () => {
   const check = checkContainment(SESSION, ['../secrets.env'], '');
 
   it('suspends and escalates to the owner', () => {
-    const entry = breachEntry(check, '2026-04-08T14:00:00Z', 'minister-alpha', 'OPERATOR');
+    const entry = breachEntry(check, '2026-04-08T14:00:00Z', 'operator-alpha', 'OPERATOR');
     assert.equal(entry.type, 'CONTAINMENT_BREACH');
     assert.match(entry.fields?.['Session status'] ?? '', /SUSPENDED/);
     assert.match(entry.fields?.['Session status'] ?? '', /owner/);

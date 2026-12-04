@@ -8,7 +8,7 @@
  * Elimination: an immutable record shows *that* an actor was removed but not
  * *why*, or whether the why was legitimate. So every removal must declare an
  * exit type, and the taxonomy deliberately distinguishes forms of leaving that
- * look identical in a naive log — a Minister who conceded on the merits and one
+ * look identical in a naive log — an operator who conceded on the merits and one
  * who was pressured out record differently, on purpose.
  *
  * Pure, like the rest of the governance layer. These functions produce record
@@ -597,7 +597,7 @@ export const disputeExit = (
  * The dispute suspended the session pending a ruling; this supplies it. UPHELD
  * overturns the removal and reinstates the actor to the seat they held; REVERSED
  * lets the removal stand. Either way the ruling lifts the suspension — the record
- * carries the decision and the House goes back to work. Only AUTHORITY rules
+ * carries the decision and the session goes back to work. Only AUTHORITY rules
  * (the CLI gates the role); a bad-faith ruling is visible to everyone who can
  * read the repo, which is the only check on a captured chair the framework claims.
  */

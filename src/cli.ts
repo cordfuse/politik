@@ -285,7 +285,7 @@ const cmdScaffold = async (argv: readonly string[]): Promise<number> => {
   }
 
   // Mechanics flags (ADR-0007) — validate up front so a typo does not silently
-  // default to Parliament.
+  // default to the default protocol's rules.
   if (values.resolution !== undefined && !isResolution(values.resolution)) {
     err(`scaffold: --resolution must be majority | supermajority | unanimity`);
     return EXIT.USAGE;
@@ -1335,7 +1335,7 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
       );
 
       // A tie with quorum is a DEADLOCK, not a rejection (ADR-0004 Proposal 4):
-      // the House could not decide, so the session suspends for AUTHORITY to
+      // the vote could not decide, so the session suspends for AUTHORITY to
       // break rather than silently recording a loss. Only genuine ties suspend;
       // a majority either way falls through to the ordinary outcome below.
       if (!outcome.carried && outcome.yes === outcome.no && outcome.quorum_met) {
@@ -1903,7 +1903,7 @@ const cmdEscalate = async (argv: readonly string[]): Promise<number> => {
 
   const { provider } = resolveProvider({ repo: values.repo, token: values.token });
   const opened = await projectEscalation(
-    provider, `POINT OF ORDER — ${values.title}`, filed.notification,
+    provider, `ESCALATION — ${values.title}`, filed.notification,
   );
   const projMsg = await applyProjection(dir, `ESCALATION ${values.title}`, opened, filed.log);
 
@@ -1944,7 +1944,7 @@ const cmdRule = async (argv: readonly string[]): Promise<number> => {
   }
   if (badRole(values.role)) { err(`rule: "${values.role}" is not a CANON role`); return EXIT.USAGE; }
   const gated = await awaitOwner('rule', argv, dir,
-    `Rule ${(values.outcome ?? 'UPHELD').toUpperCase()} on point of order #${values.seq ?? '1'} as ${values.actor}: "${values.body}"`);
+    `Rule ${(values.outcome ?? 'UPHELD').toUpperCase()} on escalation #${values.seq ?? '1'} as ${values.actor}: "${values.body}"`);
   if (gated !== null) return gated;
 
   const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
@@ -1988,7 +1988,7 @@ const cmdRule = async (argv: readonly string[]): Promise<number> => {
  *
  * Nothing here suspends the session or reaches for AUTHORITY: a merge conflict
  * is ordinary concurrent work, and treating it as a fault would train actors to
- * escalate things two Ministers can settle themselves.
+ * escalate things two operators can settle themselves.
  */
 const cmdConflict = async (argv: readonly string[]): Promise<number> => {
   const [verb, ...rest] = argv;
@@ -2292,7 +2292,7 @@ const cmdRun = async (argv: readonly string[]): Promise<number> => {
   out(`  files    ${outcome.files_touched.length > 0 ? outcome.files_touched.join(', ') : 'none'}`);
   out('  recorded in LOG.md');
   if (outcome.suspended === true) {
-    out('  POINT OF ORDER — the agent escalated; the session is SUSPENDED pending an owner ruling');
+    out('  ESCALATION — the agent escalated; the session is SUSPENDED pending an owner ruling');
   }
   reportCommit(rec);
   return EXIT.OK;

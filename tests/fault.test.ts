@@ -119,7 +119,7 @@ describe('records', () => {
   it('records attribution and the resolution path', () => {
     const entry = faultRecord({
       at: '2026-04-08T14:00:00Z',
-      actor: 'minister-alpha',
+      actor: 'operator-alpha',
       role: 'OPERATOR',
       action: 'spawn claude-code',
       classification: classify(failure({ stderr: '429 rate limit' })),
