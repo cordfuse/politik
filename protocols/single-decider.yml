@@ -1,0 +1,18 @@
+# single-decider — the owner decides.
+#
+# No vote is held: the owner decides by enacting a motion directly, removes
+# actors alone, and there are no appeals. This is the Product Owner model: one
+# person decides what ships.
+#
+# Attribution: Steve Krisjanovs, Cordfuse
+protocol:
+  name: single-decider
+  version: 1.0.0
+  record_mode: anchored
+  domain_veto: []
+  no_escalation: true
+  immutable_charter: false
+  mechanics:
+    resolution: owner
+    exit: owner
+    termination: objective

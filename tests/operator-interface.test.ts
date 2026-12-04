@@ -113,7 +113,7 @@ describe('politik protocol list', () => {
   it('lists every shipped protocol', async () => {
     const r = await runBin(['protocol', 'list']);
     assert.equal(r.code, 0, r.err);
-    for (const p of ['majority-vote', 'unanimous-vote', 'elimination-rounds', 'panel-review', 'adversarial-review']) assert.match(r.out, new RegExp(`\\b${p}\\b`));
+    for (const p of ['majority-vote', 'unanimous-vote', 'single-decider', 'elimination-rounds', 'panel-review', 'adversarial-review']) assert.match(r.out, new RegExp(`\\b${p}\\b`));
   });
 });
 

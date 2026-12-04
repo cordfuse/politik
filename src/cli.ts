@@ -62,7 +62,7 @@ import {
 } from './misconduct.ts';
 import {
   breakDeadlock, openBallot, castVote, cull, ballotOpened, ballotDecided, enactMotion,
-  isExitPolicy, isResolution, recordOutcome, recordedOutcome, removalTarget, removeByVote, suspendForDeadlock, tallyBallot, type Vote,
+  isExitPolicy, isResolution, ownerDecision, recordOutcome, recordedOutcome, removalTarget, removeByVote, suspendForDeadlock, tallyBallot, type Vote,
 } from './ballot.ts';
 import {
   parseProtocol,
@@ -287,7 +287,7 @@ const cmdScaffold = async (argv: readonly string[]): Promise<number> => {
   // Mechanics flags (ADR-0007) — validate up front so a typo does not silently
   // default to the default protocol's rules.
   if (values.resolution !== undefined && !isResolution(values.resolution)) {
-    err(`scaffold: --resolution must be majority | supermajority | unanimity`);
+    err(`scaffold: --resolution must be majority | supermajority | unanimity | owner`);
     return EXIT.USAGE;
   }
   if (values.exit !== undefined && !isExitPolicy(values.exit)) {
@@ -1291,6 +1291,7 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
         reviewers: (values.reviewers ?? '').split(',').filter((r) => r.length > 0),
         state,
         exit_policy: charter.mechanics.exit,
+        resolution: charter.mechanics.resolution,
         ...(values.removes === undefined ? {} : { removes: values.removes }),
       }, log);
       await writeLog(dir, result.log);
@@ -1470,7 +1471,9 @@ const cmdEnact = async (argv: readonly string[]): Promise<number> => {
   try {
     // Enact what the tally recorded, never a recompute: recomputing used the
     // default majority rule and let a motion rejected under unanimity be enacted.
-    const recorded = recordedOutcome(log, values.motion);
+    // Under resolution: owner there is no vote: the owner's enactment is the decision.
+    const ownerDecides = charter.mechanics.resolution === 'owner';
+    const recorded = ownerDecides ? true : recordedOutcome(log, values.motion);
     if (recorded === null) {
       err(`enact refused: no vote on ${values.motion} has been tallied — run politik vote tally first`);
       return EXIT.REFUSED;
@@ -1479,7 +1482,9 @@ const cmdEnact = async (argv: readonly string[]): Promise<number> => {
       err(`enact refused: ${values.motion} did not carry — there is nothing to enact`);
       return EXIT.REFUSED;
     }
-    const outcome = tallyBallot(log, values.motion, charter.session.quorum, null, charter.mechanics.resolution);
+    const outcome = ownerDecides
+      ? ownerDecision(values.motion)
+      : tallyBallot(log, values.motion, charter.session.quorum, null, charter.mechanics.resolution);
     const result = enactMotion({
       motion: values.motion, at: nowStamp(), actor: values.actor,
       role: (values.role ?? 'AUTHORITY') as never,

@@ -20,6 +20,7 @@ describe('shipped protocol library', () => {
       'elimination-rounds.yml',
       'majority-vote.yml',
       'panel-review.yml',
+      'single-decider.yml',
       'unanimous-vote.yml',
     ]);
   });

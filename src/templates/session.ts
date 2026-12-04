@@ -89,7 +89,7 @@ minimum_cast:                    # enforced when the session opens; hard fail
 domain_veto: [${domainVeto.join(', ')}]
 
 mechanics:                       # protocol override points (ADR-0007)
-  resolution: ${resolution}          # majority | supermajority | unanimity
+  resolution: ${resolution}          # majority | supermajority | unanimity | owner
   exit: ${exit}                # owner | vote | elimination | none
   termination: ${termination}         # objective | last-standing | verdict
 

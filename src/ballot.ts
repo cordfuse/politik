@@ -60,6 +60,8 @@ export interface OpenBallotInput {
   readonly removes?: string;
   /** The Charter's exit policy; required to open a removal vote. */
   readonly exit_policy?: ExitPolicy;
+  /** The Charter's resolution rule. Under `owner` no vote can be opened. */
+  readonly resolution?: Resolution;
 }
 
 /** Open a vote on a tabled Motion. */
@@ -80,6 +82,11 @@ export const openBallot = (input: OpenBallotInput, log: string): {
   // genuinely new question is a new Motion.
   if (ballotOpened(log, input.motion)) {
     throw new BallotError(`a vote has already been called on ${input.motion}`);
+  }
+  if (input.resolution === 'owner') {
+    throw new BallotError(
+      'no vote is held in this session — the owner decides (resolution: owner); the owner enacts a motion directly with politik enact',
+    );
   }
   if (input.removes !== undefined) {
     if (input.exit_policy !== 'vote') {
@@ -196,6 +203,13 @@ export const ballotOpened = (log: string, motion: string): boolean =>
  * null if no tally is on the record. The record is the authority — a later
  * recompute could apply a different rule than the one the tally used.
  */
+/** The owner's decision under `resolution: owner`: enacting a motion is the decision. */
+export const ownerDecision = (motion: string): BallotOutcome => ({
+  motion, yes: 0, no: 0, abstentions: 0, carried: true,
+  quorum_met: true, quorum_required: 0,
+  reason: 'decided by the owner (resolution: owner)',
+});
+
 export const recordedOutcome = (log: string, motion: string): boolean | null => {
   for (const e of parseEntries(log)) {
     if (e.fields['Motion'] !== motion) continue;
@@ -346,14 +360,16 @@ export interface BallotOutcome {
 /**
  * How a vote resolves — the first protocol override point (ADR-0007). The
  * engine is single and shared; a protocol picks which rule decides the outcome.
- * `majority` is the default and reproduces the original behavior exactly.
+ * `majority` is the default. `owner` holds no vote at all: the owner decides,
+ * by enacting a motion directly.
  */
-export type Resolution = 'majority' | 'supermajority' | 'unanimity';
+export type Resolution = 'majority' | 'supermajority' | 'unanimity' | 'owner';
 
 export const RESOLUTIONS: readonly Resolution[] = Object.freeze([
   'majority',
   'supermajority',
   'unanimity',
+  'owner',
 ]);
 
 export const isResolution = (v: unknown): v is Resolution =>
@@ -367,6 +383,9 @@ export const isResolution = (v: unknown): v is Resolution =>
 const RESOLUTION_RULES: Readonly<
   Record<Resolution, (yes: number, no: number, abstentions: number) => { carried: boolean; reason: string }>
 > = Object.freeze({
+  // Never reached through the CLI — no vote can be opened under `owner` — but a
+  // tally of stray votes must not carry anything.
+  owner: () => ({ carried: false, reason: 'no vote is held — the owner decides (resolution: owner)' }),
   majority: (yes, no) =>
     yes > no
       ? { carried: true, reason: `carried ${yes} to ${no}` }
