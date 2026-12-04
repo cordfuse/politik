@@ -206,8 +206,14 @@ describe('per-turn sandbox grants', () => {
     assert.equal(Object.keys(settings).length, 1, 'no setting beyond the grant');
   });
 
+  it('grants codex workspace-write and the session .git, for this run only', () => {
+    const codex = findAgent('codex-cli');
+    assert.ok(codex?.session_args, 'codex-cli must declare session_args');
+    assert.deepEqual([...codex.session_args(ctx)], ['--sandbox', 'workspace-write', '--add-dir', ctx.git_dir]);
+  });
+
   it('leaves every other agent untouched', () => {
-    for (const id of ['claude-code', 'codex-cli', 'gemini-cli', 'opencode', 'copilot']) {
+    for (const id of ['claude-code', 'gemini-cli', 'opencode', 'copilot']) {
       assert.equal(findAgent(id)?.session_args, undefined, `${id} should not get session args`);
     }
   });
