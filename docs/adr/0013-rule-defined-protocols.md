@@ -76,6 +76,7 @@ plus mandate.
 
 ### Agent turns
 
+- An agent is told its handle (v0.6.1), so it can pass the right `--actor` when it acts.
 - An agent is told its role's verbs (`ROLE_VERBS`), plus VETO where the Charter
   gives its role a domain veto, minus ESCALATE where appeals are off.
 - A turn that touched only the record is `AGENT_TURN`, not `MOTION_TABLED`.
