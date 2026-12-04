@@ -91,7 +91,7 @@ export const VERBS = [
 export type Verb = (typeof VERBS)[number];
 
 /**
- * The verbs each role holds by default — the same table the role files state.
+ * The verbs each role holds by default. AGENTS.md lists them from this table.
  * A Charter may grant more; an agent is told exactly these unless the caller
  * passes its own list.
  */
