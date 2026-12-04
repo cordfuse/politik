@@ -46,7 +46,7 @@ import {
 } from './tournament.ts';
 import { cascadeAlerts, cascadeEntry, recordOnNode } from './tree.ts';
 import {
-  linkEntry, projectAssent, projectDivision, projectEscalation,
+  linkEntry, projectAssent, projectBallot, projectEscalation,
   projectionEntry, resolveProvider,
 } from './projection.ts';
 import { appendLedgerRow, checkCostCeiling, totals } from './ledger.ts';
@@ -61,9 +61,9 @@ import {
   type CrisisRuling,
 } from './crisis.ts';
 import {
-  breakDeadlock, callDivision, castVote, cull, divisionCalled, divisionDecided, grantAssent,
-  isExitPolicy, isResolution, recordOutcome, suspendForDeadlock, tallyDivision, type Vote,
-} from './division.ts';
+  breakDeadlock, openBallot, castVote, cull, ballotOpened, ballotDecided, grantAssent,
+  isExitPolicy, isResolution, recordOutcome, suspendForDeadlock, tallyBallot, type Vote,
+} from './ballot.ts';
 import {
   PROTOCOL_MODES, allowsCharterAmendment, parseProtocol, roleTerm, term,
   type Protocol, type ProtocolMode,
@@ -106,10 +106,10 @@ Usage
   politik validate <charter.md> [--protocol <name>]
   politik init --charter <path> --speaker <handle> [--dir <dir>] [--guid <id>] [--standalone] [--remote <url>]
   politik run --agent <id> --actor <h> --role <ROLE> (--task <text> | --claim)
-  politik division call --motion <id> --actor <h> --role <ROLE> [--reviewers a,b]
-  politik division vote --motion <id> --actor <h> --role <ROLE> --vote AYE|NO|ABSTAIN
-  politik division tally --motion <id>
-  politik division break --motion <id> --actor <handle> --decide carry|reject   # break a DEADLOCK
+  politik vote open --motion <id> --actor <h> --role <ROLE> [--reviewers a,b]
+  politik vote cast --motion <id> --actor <h> --role <ROLE> --vote AYE|NO|ABSTAIN
+  politik vote tally --motion <id>
+  politik vote break --motion <id> --actor <handle> --decide carry|reject   # break a DEADLOCK
   politik assent --motion <id> --actor <h> --role AUTHORITY
   politik crisis file --actor <h> --role <ROLE> --against <speaker> --grounds <text>
   politik crisis check
@@ -148,8 +148,8 @@ Commands
   validate    Parse a CHARTER.md and run the Writ Drop rules. Writes nothing.
   init        Drop the Writ — create a session repo file set on disk.
   run         Seat an agent, give it the business, record what it did.
-  division    Call a Division, cast a vote, or tally the result.
-  assent      Enact a carried Motion. The Division decides; Assent enacts.
+  vote    Call a vote, cast a vote, or tally the result.
+  assent      Enact a carried Motion. The vote decides; Assent enacts.
   crisis      File, check, or externally review a constitutional crisis.
   escalate    Raise a Point of Order. Suspends the sitting.
   rule        Rule on a Point of Order as AUTHORITY. Resumes the sitting.
@@ -195,7 +195,7 @@ const flushOutput = (lines: ReadonlyArray<readonly ['out' | 'err', string]>): vo
 
 /**
  * A supplied --role/--target must name a CANON role; an absent one falls back to
- * a default downstream. Governance-critical commands (Division, actors) already
+ * a default downstream. Governance-critical commands (vote, actors) already
  * reject a bad role in their pure layer; this guards the record-writing commands
  * that only carry the role as attribution, so a garbage string never reaches the
  * immutable record.
@@ -291,7 +291,7 @@ const cmdScaffold = async (argv: readonly string[]): Promise<number> => {
     return EXIT.USAGE;
   }
   if (values.exit !== undefined && !isExitPolicy(values.exit)) {
-    err(`scaffold: --exit must be division | elimination | none`);
+    err(`scaffold: --exit must be vote | elimination | none`);
     return EXIT.USAGE;
   }
   if (values.termination !== undefined && !isTerminationPolicy(values.termination)) {
@@ -936,7 +936,7 @@ const cmdInit = async (argv: readonly string[]): Promise<number> => {
 
 
 /* -------------------------------------------------------------------------- */
-/* Division helpers                                                            */
+/* vote helpers                                                            */
 /* -------------------------------------------------------------------------- */
 
 /**
@@ -1264,8 +1264,8 @@ const applyProjection = async (
   return `  ${result.projected ? 'projected' : 'not projected'} — ${result.detail}`;
 };
 
-/** `politik division call|vote|tally`. */
-const cmdDivision = async (argv: readonly string[]): Promise<number> => {
+/** `politik vote open|cast|tally`. */
+const cmdVote = async (argv: readonly string[]): Promise<number> => {
   const [verb, ...rest] = argv;
   const { values } = parseArgs({
     args: rest,
@@ -1280,20 +1280,20 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
   const dir = values.dir ?? '.';
   const { state, log, charter } = await loadSession(dir);
   if (state === null || charter === null) {
-    err(`division: ${dir} is not a session repo`);
+    err(`vote: ${dir} is not a session repo`);
     return EXIT.USAGE;
   }
   if (!(await charterIsIntact(dir, charter.protocol))) return EXIT.REFUSED;
   if (values.motion === undefined) {
-    err('division: --motion is required');
+    err('vote: --motion is required');
     return EXIT.USAGE;
   }
   const protocol = await sessionProtocol(charter.protocol);
 
   try {
-    if (verb === 'call') {
-      if (values.actor === undefined) { err('division call: --actor is required'); return EXIT.USAGE; }
-      const result = callDivision({
+    if (verb === 'open') {
+      if (values.actor === undefined) { err('vote open: --actor is required'); return EXIT.USAGE; }
+      const result = openBallot({
         motion: values.motion, at: nowStamp(), actor: values.actor,
         role: (values.role ?? 'OPERATOR') as never,
         reviewers: (values.reviewers ?? '').split(',').filter((r) => r.length > 0),
@@ -1302,19 +1302,19 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
       await writeLog(dir, result.log);
       const { provider } = resolveProvider({ repo: values.repo, token: values.token });
       const reviewers = (values.reviewers ?? '').split(',').filter((r) => r.length > 0);
-      const projected = await projectDivision(provider, result.log, values.motion, reviewers);
-      const projMsg = await applyProjection(dir, `DIVISION_CALLED ${values.motion}`, projected, result.log);
+      const projected = await projectBallot(provider, result.log, values.motion, reviewers);
+      const projMsg = await applyProjection(dir, `BALLOT_OPENED ${values.motion}`, projected, result.log);
 
-      const rec = await commitAct(dir, `DIVISION_CALLED — ${values.motion}`);
-      out(`${asTerm(protocol, 'DIVISION')} called on ${values.motion}`);
+      const rec = await commitAct(dir, `BALLOT_OPENED — ${values.motion}`);
+      out(`${asTerm(protocol, 'BALLOT')} called on ${values.motion}`);
       out(projMsg);
       reportCommit(rec);
       return EXIT.OK;
     }
 
-    if (verb === 'vote') {
+    if (verb === 'cast') {
       if (values.actor === undefined || values.vote === undefined) {
-        err('division vote: --actor and --vote are required'); return EXIT.USAGE;
+        err('vote cast: --actor and --vote are required'); return EXIT.USAGE;
       }
       const result = castVote({
         motion: values.motion, at: nowStamp(), actor: values.actor,
@@ -1329,15 +1329,15 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
     }
 
     if (verb === 'tally') {
-      if (!divisionCalled(log, values.motion)) {
-        err(`division refused: no Division has been called on ${values.motion}`);
+      if (!ballotOpened(log, values.motion)) {
+        err(`vote refused: no vote has been opened on ${values.motion}`);
         return EXIT.REFUSED;
       }
-      if (divisionDecided(log, values.motion)) {
-        err(`division refused: the Division on ${values.motion} is already decided — its outcome is on the record`);
+      if (ballotDecided(log, values.motion)) {
+        err(`vote refused: the vote on ${values.motion} is already decided — its outcome is on the record`);
         return EXIT.REFUSED;
       }
-      const outcome = tallyDivision(
+      const outcome = tallyBallot(
         log, values.motion, charter.session.quorum, null, charter.mechanics.resolution,
       );
 
@@ -1353,7 +1353,7 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
         const rec = await commitAct(dir, `DEADLOCK — ${values.motion}`);
         out(`${asTerm(protocol, 'MOTION')} DEADLOCKED — tied ${outcome.ayes} all, no majority`);
         out('  the session is SUSPENDED — AUTHORITY must break the tie:');
-        out(`    politik division break --motion ${values.motion} --actor <speaker> --decide carry|reject`);
+        out(`    politik vote break --motion ${values.motion} --actor <speaker> --decide carry|reject`);
         reportCommit(rec);
         return EXIT.REFUSED;
       }
@@ -1369,7 +1369,7 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
       // termination override point (ADR-0007). last-standing seals the moment a
       // cull leaves one seated actor — checked only after an actual elimination,
       // so a fresh session is never mistaken for a finished one. verdict seals the
-      // moment a Division carries: a decision has been reached and the body rises.
+      // moment a vote carries: a decision has been reached and the body rises.
       let terminationMsg: string | null = null;
       const seal = async (trigger: Trigger, summary: string, msg: string) => {
         const end = closeSession(
@@ -1418,11 +1418,11 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
 
     if (verb === 'break') {
       if (values.actor === undefined || values.decide === undefined) {
-        err('division break: --actor and --decide (carry|reject) are required'); return EXIT.USAGE;
+        err('vote break: --actor and --decide (carry|reject) are required'); return EXIT.USAGE;
       }
       const decision = values.decide.toLowerCase();
       if (decision !== 'carry' && decision !== 'reject') {
-        err('division break: --decide must be carry or reject'); return EXIT.USAGE;
+        err('vote break: --decide must be carry or reject'); return EXIT.USAGE;
       }
       const result = breakDeadlock(values.motion, decision, nowStamp(), values.actor, state, log,
         charter.session.quorum, charter.mechanics.resolution);
@@ -1437,10 +1437,10 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
       return result.outcome.carried ? EXIT.OK : EXIT.REFUSED;
     }
 
-    err(`division: unknown verb "${verb ?? ''}" — expected call | vote | tally | break`);
+    err(`vote: unknown verb "${verb ?? ''}" — expected open | cast | tally | break`);
     return EXIT.USAGE;
   } catch (error) {
-    err(`division refused: ${error instanceof Error ? error.message : String(error)}`);
+    err(`vote refused: ${error instanceof Error ? error.message : String(error)}`);
     return EXIT.REFUSED;
   }
 };
@@ -1468,7 +1468,7 @@ const cmdAssent = async (argv: readonly string[]): Promise<number> => {
   if (gated !== null) return gated;
 
   try {
-    const outcome = tallyDivision(log, values.motion, charter.session.quorum);
+    const outcome = tallyBallot(log, values.motion, charter.session.quorum);
     const result = grantAssent({
       motion: values.motion, at: nowStamp(), actor: values.actor,
       role: (values.role ?? 'AUTHORITY') as never,
@@ -1881,7 +1881,7 @@ const cmdEscalate = async (argv: readonly string[]): Promise<number> => {
   }
   // A Point of Order suspends a live sitting; refuse from any other state so a
   // sealed (CLOSED) session is never reopened and a pending ruling is never
-  // clobbered. Mirrors division/assent.
+  // clobbered. Mirrors vote/assent.
   if (state.state !== 'CONVENED') {
     err(`escalate refused: cannot raise a Point of Order while the session is ${state.state}`);
     return EXIT.REFUSED;
@@ -2314,7 +2314,7 @@ const translateEntryType = (protocol: Protocol | null, type: string): string => 
     MOTION_CARRIED: `${t('MOTION')} carried`,
     MOTION_REJECTED: `${t('MOTION')} rejected`,
     VOTE_CAST: `${t('VOTE')} cast`,
-    DIVISION_CALLED: `${t('DIVISION')} called`,
+    BALLOT_OPENED: `${t('BALLOT')} called`,
     POINT_OF_ORDER: `${t('ESCALATION')} raised`,
     RULING: 'Ruling',
     ASSENT_GRANTED: `${t('ASSENT')} granted`,
@@ -2565,7 +2565,7 @@ const cmdChallenge = async (argv: readonly string[]): Promise<number> => {
 /**
  * `politik standings` — score a competitive protocol from the record.
  *
- * A read over the record (like `integrity`): who won the most divisions
+ * A read over the record (like `integrity`): who won the most votes
  * (win-loss) or who lasted longest (survival). Neutral on protocol — a
  * parliamentary session simply shows how each actor's votes fared.
  */
@@ -2768,7 +2768,7 @@ const cmdRegistry = async (argv: readonly string[]): Promise<number> => {
   out('  -- roll-up (whole tree) --');
   out(`  nodes         ${summary.nodes}`);
   out(`  by state      ${Object.entries(summary.by_state).map(([s, c]) => `${s} ${c}`).join('   ')}`);
-  out(`  open motions  ${summary.open_divisions}`);
+  out(`  open motions  ${summary.open_ballots}`);
   out(`  total cost    $${summary.total_cost_usd.toFixed(4)}`);
   out(`  total tokens  ${summary.total_tokens.toLocaleString()}`);
   return EXIT.OK;
@@ -2869,8 +2869,8 @@ const dispatch = async (command: string | undefined, rest: readonly string[]): P
       return cmdInit(rest);
     case 'crisis':
       return cmdCrisis(rest);
-    case 'division':
-      return cmdDivision(rest);
+    case 'vote':
+      return cmdVote(rest);
     case 'assent':
       return cmdAssent(rest);
     case 'heartbeat':

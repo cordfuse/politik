@@ -7,7 +7,7 @@
  * has, by the framework's own definition, not happened.
  *
  * On a GitHub-backed session `ScmProvider.commit()` lands these writes. Local
- * sessions had no equivalent, so the Division and Assent cycle sat dirty in the
+ * sessions had no equivalent, so the vote and Assent cycle sat dirty in the
  * working tree — a record that did not exist. This module closes that gap.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
@@ -48,7 +48,7 @@ const git = (
  *
  * Deliberately narrow: only the files named are staged. A governance command
  * must never sweep up whatever else happens to be dirty in the working tree —
- * an actor's half-finished work is not part of the record of a Division, and
+ * an actor's half-finished work is not part of the record of a vote, and
  * committing it under the Speaker's name would misattribute it.
  *
  * Silent no-ops rather than failures when the directory is not a git

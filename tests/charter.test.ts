@@ -148,7 +148,7 @@ describe('parse — defaults', () => {
   it('defaults the mechanics override points to Parliament (ADR-0007)', () => {
     const charter = parseOk('---\ncharter_version: 1.0.0\nprotocol: parliamentary\n---\n');
     assert.equal(charter.mechanics.resolution, 'majority');
-    assert.equal(charter.mechanics.exit, 'division');
+    assert.equal(charter.mechanics.exit, 'vote');
     assert.equal(charter.mechanics.termination, 'objective');
   });
 
@@ -158,7 +158,7 @@ describe('parse — defaults', () => {
     );
     assert.equal(jury.mechanics.resolution, 'unanimity');
     assert.equal(jury.mechanics.termination, 'verdict');
-    assert.equal(jury.mechanics.exit, 'division');
+    assert.equal(jury.mechanics.exit, 'vote');
 
     const royale = parseOk(
       '---\ncharter_version: 1.0.0\nprotocol: parliamentary\nmechanics:\n  exit: elimination\n  termination: last-standing\n---\n',

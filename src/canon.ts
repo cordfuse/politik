@@ -55,7 +55,7 @@ export const PRIMITIVES = [
   'CHARTER',
   'RECORD',
   'MOTION',
-  'DIVISION',
+  'BALLOT',
   'MATCH',
   'ESCALATION',
   'SUSPENSION',

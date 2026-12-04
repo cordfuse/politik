@@ -2,7 +2,7 @@
  * Regression: the record must never be left truncated by an interrupt.
  *
  * A governance act writes LOG.md and then does more work (projection report,
- * commit). If stdout is closed early — `politik division call | head`, a Ctrl-C,
+ * commit). If stdout is closed early — `politik vote open | head`, a Ctrl-C,
  * a broken pipe — the process takes SIGPIPE mid-run. With a plain writeFile
  * (O_TRUNC) that lands during the write, LOG.md is left at zero bytes and the
  * record is destroyed, after the operator was already told the act succeeded.
@@ -56,7 +56,7 @@ describe('record durability under a closed pipe', () => {
       // on the first byte of output every time to keep landing SIGPIPE mid-act.
       for (let i = 0; i < 8; i += 1) {
         await run(
-          ['division', 'call', '--dir', dir, '--motion', `m${i}`, '--actor', 'steve', '--role', 'AUTHORITY'],
+          ['vote', 'open', '--dir', dir, '--motion', `m${i}`, '--actor', 'steve', '--role', 'AUTHORITY'],
           true,
         );
         const log = await readFile(join(dir, 'LOG.md'), 'utf8');

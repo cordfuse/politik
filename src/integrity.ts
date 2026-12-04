@@ -37,7 +37,7 @@ export interface IntegrityFinding {
  *
  * v1 — single session (docs/plans/virtues-and-vices.md):
  *  - coerced-exit       (vice, high)   — an EXIT_VOLUNTARY_COERCED: a voluntold.
- *  - strategic-withdrawal (vice, medium) — a strategic exit while a Division is open.
+ *  - strategic-withdrawal (vice, medium) — a strategic exit while a vote is open.
  *  - serial-voluntold   (vice, high)   — one OPERATOR seated for two+ voluntary exits.
  *  - honest-concession  (virtue)       — a reasoned EXIT_VOLUNTARY_CONCESSION.
  */
@@ -46,7 +46,7 @@ export const reviewIntegrity = (log: string): readonly IntegrityFinding[] => {
   const findings: IntegrityFinding[] = [];
 
   // Replayed session state, in record order.
-  const openDivisions = new Set<string>();
+  const openBallots = new Set<string>();
   const seated = new Map<string, Role>();
   // OPERATOR -> the actors whose voluntary exits they were seated for.
   const voluntaryUnder = new Map<string, string[]>();
@@ -54,15 +54,15 @@ export const reviewIntegrity = (log: string): readonly IntegrityFinding[] => {
   for (const entry of entries) {
     const f = entry.fields;
     switch (entry.type) {
-      case 'DIVISION_CALLED': {
+      case 'BALLOT_OPENED': {
         const motion = f['Motion'];
-        if (motion !== undefined) openDivisions.add(motion);
+        if (motion !== undefined) openBallots.add(motion);
         break;
       }
       case 'MOTION_CARRIED':
       case 'MOTION_REJECTED': {
         const motion = f['Motion'];
-        if (motion !== undefined) openDivisions.delete(motion);
+        if (motion !== undefined) openBallots.delete(motion);
         break;
       }
       case 'ACTOR_HIRED': {
@@ -82,7 +82,7 @@ export const reviewIntegrity = (log: string): readonly IntegrityFinding[] => {
         const subject = f['Actor affected'] ?? entry.actor;
         const exitType = f['Exit type'] ?? '';
         const reason = (f['Reason'] ?? '').trim();
-        const duringDivision = openDivisions.size > 0;
+        const duringBallot = openBallots.size > 0;
         const operatorsPresent = [...seated.entries()]
           .filter(([who, role]) => role === 'OPERATOR' && who !== subject)
           .map(([who]) => who);
@@ -95,18 +95,18 @@ export const reviewIntegrity = (log: string): readonly IntegrityFinding[] => {
             actors: [subject, ...operatorsPresent],
             evidence:
               `${subject} exited EXIT_VOLUNTARY_COERCED (voluntold) at ${entry.at}` +
-              `${duringDivision ? ' while a Division was open' : ''}` +
+              `${duringBallot ? ' while a vote was open' : ''}` +
               `${operatorsPresent.length > 0 ? ` — OPERATOR(s) seated: ${operatorsPresent.join(', ')}` : ''}`,
           });
-        } else if (exitType === 'EXIT_VOLUNTARY_STRATEGIC' && duringDivision) {
+        } else if (exitType === 'EXIT_VOLUNTARY_STRATEGIC' && duringBallot) {
           findings.push({
             kind: 'vice',
             signature: 'strategic-withdrawal',
             severity: 'medium',
             actors: [subject],
             evidence:
-              `${subject} filed EXIT_VOLUNTARY_STRATEGIC while a Division was open ` +
-              `(${[...openDivisions].join(', ')}) — withdrawing to affect a live vote`,
+              `${subject} filed EXIT_VOLUNTARY_STRATEGIC while a vote was open ` +
+              `(${[...openBallots].join(', ')}) — withdrawing to affect a live vote`,
           });
         } else if (exitType === 'EXIT_VOLUNTARY_CONCESSION' && reason !== '') {
           findings.push({

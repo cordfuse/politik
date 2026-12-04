@@ -2,7 +2,7 @@
  * Constitutional crisis — the failure mode where AUTHORITY is the corruptor.
  *
  * Every other defence in Politik routes to the Speaker: disputed exits,
- * promotion vetoes, hung Divisions, Points of Order. If the Speaker is the
+ * promotion vetoes, hung votes, Points of Order. If the Speaker is the
  * source of corruption, all of those route directly to the problem — the system
  * does not merely fail, it assists (RUNTIME.md § Constitutional Capture).
  *

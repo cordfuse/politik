@@ -112,7 +112,7 @@ describe('linter — errors', () => {
     no_escalation: false,
     no_record: false,
     immutable_charter: false,
-    mechanics: { resolution: 'majority', exit: 'division', termination: 'objective' },
+    mechanics: { resolution: 'majority', exit: 'vote', termination: 'objective' },
   };
 
   it('rejects a name that is not lower-kebab-case', () => {
@@ -162,7 +162,7 @@ describe('linter — warnings', () => {
     no_escalation: true,
     no_record: false,
     immutable_charter: false,
-    mechanics: { resolution: 'majority', exit: 'division', termination: 'objective' },
+    mechanics: { resolution: 'majority', exit: 'vote', termination: 'objective' },
   };
 
   it('warns on a non-semver version without failing', () => {
@@ -253,6 +253,6 @@ describe('manifests carry mechanics (ADR-0007 plumbing)', () => {
         '  roles:\n    AUTHORITY: A\n    DELEGATE: B\n    OPERATOR: C\n    MEMBER: D\n    OBSERVER: E\n',
     );
     assert.ok(parsed.ok);
-    assert.deepEqual(parsed.protocol.mechanics, { resolution: 'majority', exit: 'division', termination: 'objective' });
+    assert.deepEqual(parsed.protocol.mechanics, { resolution: 'majority', exit: 'vote', termination: 'objective' });
   });
 });

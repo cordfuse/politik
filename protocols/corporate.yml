@@ -19,7 +19,7 @@ protocol:
     CHARTER: Corporate Policy
     RECORD: Minutes
     MOTION: Proposal
-    DIVISION: Board Vote
+    BALLOT: Board Vote
     ESCALATION: Escalation to Legal
     SUSPENSION: End of Quarter
     QUORUM: Quorum

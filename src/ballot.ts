@@ -1,7 +1,7 @@
 /**
- * Division and Assent — deciding a Motion, then enacting it.
+ * vote and Assent — deciding a Motion, then enacting it.
  *
- * ADR-0004 draws the line this module implements: **the Division decides, the
+ * ADR-0004 draws the line this module implements: **the vote decides, the
  * Assent enacts.** They are separate verbs held by different roles. A Motion
  * can carry and still not take effect, because carrying is an outcome and
  * enacting is an act.
@@ -35,18 +35,18 @@ export interface CastVote {
   readonly vote: Vote;
 }
 
-export class DivisionError extends Error {
+export class BallotError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'DivisionError';
+    this.name = 'BallotError';
   }
 }
 
 /* -------------------------------------------------------------------------- */
-/* Calling a Division                                                          */
+/* Calling a vote                                                          */
 /* -------------------------------------------------------------------------- */
 
-export interface CallDivisionInput {
+export interface OpenBallotInput {
   readonly motion: string;
   readonly at: string;
   readonly actor: string;
@@ -55,28 +55,28 @@ export interface CallDivisionInput {
   readonly state: SessionStateFile;
 }
 
-/** Open a Division on a tabled Motion. */
-export const callDivision = (input: CallDivisionInput, log: string): {
+/** Open a vote on a tabled Motion. */
+export const openBallot = (input: OpenBallotInput, log: string): {
   readonly entry: RecordEntry;
   readonly log: string;
 } => {
   if (!isRole(input.role)) {
-    throw new DivisionError(`not a CANON role: ${String(input.role)}`);
+    throw new BallotError(`not a CANON role: ${String(input.role)}`);
   }
   if (input.state.state !== 'CONVENED') {
-    throw new DivisionError(
-      `cannot call a Division while the session is ${input.state.state}`,
+    throw new BallotError(
+      `cannot call a vote while the session is ${input.state.state}`,
     );
   }
-  // One Division per Motion. Re-calling would open a second vote on a Motion
+  // One vote per Motion. Re-calling would open a second vote on a Motion
   // that may already be decided, letting a settled outcome be overturned. A
   // genuinely new question is a new Motion.
-  if (divisionCalled(log, input.motion)) {
-    throw new DivisionError(`a Division has already been called on ${input.motion}`);
+  if (ballotOpened(log, input.motion)) {
+    throw new BallotError(`a vote has already been called on ${input.motion}`);
   }
 
   const entry: RecordEntry = {
-    type: 'DIVISION_CALLED',
+    type: 'BALLOT_OPENED',
     at: input.at,
     actor: input.actor,
     role: input.role,
@@ -84,7 +84,7 @@ export const callDivision = (input: CallDivisionInput, log: string): {
       Motion: input.motion,
       Reviewers: input.reviewers.join(', '),
     },
-    body: `A Division is called on ${input.motion}.`,
+    body: `A vote is opened on ${input.motion}.`,
   };
 
   return { entry, log: appendEntry(log, entry) };
@@ -116,36 +116,36 @@ export const castVote = (input: CastVoteInput, log: string): {
   readonly log: string;
 } => {
   if (!isRole(input.role)) {
-    throw new DivisionError(`not a CANON role: ${String(input.role)}`);
+    throw new BallotError(`not a CANON role: ${String(input.role)}`);
   }
   if (input.state.state !== 'CONVENED') {
-    throw new DivisionError(`cannot vote while the session is ${input.state.state}`);
+    throw new BallotError(`cannot vote while the session is ${input.state.state}`);
   }
   if (input.role === 'OBSERVER') {
-    throw new DivisionError('OBSERVER holds no floor rights and may not vote');
+    throw new BallotError('OBSERVER holds no floor rights and may not vote');
   }
   if (!isVote(input.vote)) {
-    throw new DivisionError(`not a valid vote: ${String(input.vote)}`);
+    throw new BallotError(`not a valid vote: ${String(input.vote)}`);
   }
 
-  // A vote only exists inside a Division. Without this a vote could be cast on a
-  // Motion no Division was ever called on, and enough such phantom votes would
+  // A vote only exists inside a vote. Without this a vote could be cast on a
+  // Motion no vote was ever called on, and enough such phantom votes would
   // let a tally "carry" a Motion that never reached the floor.
-  if (!divisionCalled(log, input.motion)) {
-    throw new DivisionError(`no Division has been called on ${input.motion}`);
+  if (!ballotOpened(log, input.motion)) {
+    throw new BallotError(`no vote has been opened on ${input.motion}`);
   }
-  // A decided Division is closed. Without this a late vote could be cast after
+  // A decided vote is closed. Without this a late vote could be cast after
   // the outcome was recorded and a re-tally would overturn a settled decision —
   // the record is append-only, but the decision it carries must be final.
-  if (divisionDecided(log, input.motion)) {
-    throw new DivisionError(`the Division on ${input.motion} has closed — its outcome is on the record`);
+  if (ballotDecided(log, input.motion)) {
+    throw new BallotError(`the vote on ${input.motion} has closed — its outcome is on the record`);
   }
 
   // One vote per actor per Motion. A second vote is not an amendment — it is an
   // attempt to rewrite a record that is append-only by construction.
   const already = votesFor(log, input.motion).find((v) => v.actor === input.actor);
   if (already !== undefined) {
-    throw new DivisionError(
+    throw new BallotError(
       `${input.actor} has already voted ${already.vote} on ${input.motion}`,
     );
   }
@@ -161,15 +161,15 @@ export const castVote = (input: CastVoteInput, log: string): {
   return { entry, log: appendEntry(log, entry) };
 };
 
-/** Whether a Division was ever called on this Motion. */
-export const divisionCalled = (log: string, motion: string): boolean =>
+/** Whether a vote was ever called on this Motion. */
+export const ballotOpened = (log: string, motion: string): boolean =>
   parseEntries(log).some(
-    (e) => e.type === 'DIVISION_CALLED' && e.fields['Motion'] === motion,
+    (e) => e.type === 'BALLOT_OPENED' && e.fields['Motion'] === motion,
   );
 
-/** Whether a Division on this Motion has been decided — its outcome recorded.
- * A DEADLOCK records MOTION_REJECTED, so it too closes the Division. */
-export const divisionDecided = (log: string, motion: string): boolean =>
+/** Whether a vote on this Motion has been decided — its outcome recorded.
+ * A DEADLOCK records MOTION_REJECTED, so it too closes the vote. */
+export const ballotDecided = (log: string, motion: string): boolean =>
   parseEntries(log).some(
     (e) =>
       (e.type === 'MOTION_CARRIED' || e.type === 'MOTION_REJECTED') &&
@@ -178,14 +178,14 @@ export const divisionDecided = (log: string, motion: string): boolean =>
 
 /**
  * How an actor leaves — the second protocol override point (ADR-0007).
- * `division` (default) removes an actor only through the normal exit/expel path;
- * `elimination` culls the losing side of a Division; `none` keeps everyone until
+ * `vote` (default) removes an actor only through the normal exit/expel path;
+ * `elimination` culls the losing side of a vote; `none` keeps everyone until
  * the session terminates (a Jury cannot lose a member mid-deliberation).
  */
-export type ExitPolicy = 'division' | 'elimination' | 'none';
+export type ExitPolicy = 'vote' | 'elimination' | 'none';
 
 export const EXIT_POLICIES: readonly ExitPolicy[] = Object.freeze([
-  'division',
+  'vote',
   'elimination',
   'none',
 ]);
@@ -195,7 +195,7 @@ export const isExitPolicy = (v: unknown): v is ExitPolicy =>
 
 /**
  * The elimination cull: under `exit: elimination`, the actors on the losing side
- * of a decided Division are removed (EXIT_DARWINIST). The minority is culled; a
+ * of a decided vote are removed (EXIT_DARWINIST). The minority is culled; a
  * tie culls no one; abstainers took no side and survive. Only seated actors are
  * culled, so AUTHORITY — which holds no seat in the register — is never touched.
  * Returns the exit entries to append; empty under any other policy.
@@ -233,7 +233,7 @@ export const votesFor = (log: string, motion: string): readonly CastVote[] =>
 /* Outcome                                                                     */
 /* -------------------------------------------------------------------------- */
 
-export interface DivisionOutcome {
+export interface BallotOutcome {
   readonly motion: string;
   readonly ayes: number;
   readonly noes: number;
@@ -243,9 +243,9 @@ export interface DivisionOutcome {
   /** Quorum is counted on votes cast, abstentions excluded. */
   readonly quorum_met: boolean;
   /**
-   * The quorum threshold in force when this Division was tallied.
+   * The quorum threshold in force when this vote was tallied.
    *
-   * Recorded so a Division entry is auditable on its own terms. Without it,
+   * Recorded so a vote entry is auditable on its own terms. Without it,
    * "quorum met" only means something to a reader willing to recover the
    * Charter as it stood at that commit — and a record that requires
    * cross-referencing to interpret is doing less work than a record should.
@@ -258,10 +258,10 @@ export interface DivisionOutcome {
 }
 
 /**
- * Tally a Division.
+ * Tally a vote.
  *
  * Abstentions are recorded but do not count toward quorum: an abstention is a
- * declared non-participation, and counting it would let a Division reach quorum
+ * declared non-participation, and counting it would let a vote reach quorum
  * without anyone actually deciding anything.
  *
  * A tie does not carry. Without a majority there is no decision, and a Motion
@@ -269,7 +269,7 @@ export interface DivisionOutcome {
  * pass.
  */
 /**
- * How a Division resolves — the first protocol override point (ADR-0007). The
+ * How a vote resolves — the first protocol override point (ADR-0007). The
  * engine is single and shared; a protocol picks which rule decides the outcome.
  * `majority` is the default and reproduces the original behavior exactly.
  */
@@ -320,13 +320,13 @@ const RESOLUTION_RULES: Readonly<
   },
 });
 
-export const tallyDivision = (
+export const tallyBallot = (
   log: string,
   motion: string,
   quorumRequired: number,
   override?: QuorumOverride | null,
   resolution: Resolution = 'majority',
-): DivisionOutcome => {
+): BallotOutcome => {
   const votes = votesFor(log, motion);
   const ayes = votes.filter((v) => v.vote === 'AYE').length;
   const noes = votes.filter((v) => v.vote === 'NO').length;
@@ -362,9 +362,9 @@ export const tallyDivision = (
   };
 };
 
-/** Record the outcome of a Division. */
+/** Record the outcome of a vote. */
 export const recordOutcome = (
-  outcome: DivisionOutcome,
+  outcome: BallotOutcome,
   at: string,
   actor: string,
   role: Role,
@@ -398,7 +398,7 @@ export interface AssentInput {
   readonly role: Role;
   /** Role the Charter grants ASSENT. Defaults to AUTHORITY (ADR-0004). */
   readonly assent_role: Role;
-  readonly outcome: DivisionOutcome;
+  readonly outcome: BallotOutcome;
   readonly state: SessionStateFile;
   /**
    * Is a veto standing against this Motion? ADR-0004 makes Assent invalid while
@@ -421,23 +421,23 @@ export const grantAssent = (input: AssentInput, log: string): {
   readonly state: SessionStateFile;
 } => {
   if (input.role !== input.assent_role) {
-    throw new DivisionError(
+    throw new BallotError(
       `ASSENT is held by ${input.assent_role} — ${input.actor} is ${input.role}`,
     );
   }
   if (input.state.state !== 'CONVENED') {
-    throw new DivisionError(`cannot grant Assent while the session is ${input.state.state}`);
+    throw new BallotError(`cannot grant Assent while the session is ${input.state.state}`);
   }
   if (!input.outcome.carried) {
-    throw new DivisionError(
+    throw new BallotError(
       `${input.motion} did not carry (${input.outcome.reason}) — there is nothing to enact`,
     );
   }
   if (alreadyEnacted(log, input.motion)) {
-    throw new DivisionError(`${input.motion} has already received Assent`);
+    throw new BallotError(`${input.motion} has already received Assent`);
   }
   if (input.veto_outstanding === true) {
-    throw new DivisionError(
+    throw new BallotError(
       `a veto stands against ${input.motion} — it may not receive Assent while that veto is outstanding`,
     );
   }
@@ -449,7 +449,7 @@ export const grantAssent = (input: AssentInput, log: string): {
     role: input.role,
     fields: {
       Motion: input.motion,
-      Division: input.outcome.reason,
+      vote: input.outcome.reason,
       Effect: 'enacted',
     },
     body: `Assent granted. ${input.motion} is enacted.`,
@@ -480,9 +480,9 @@ export const alreadyEnacted = (log: string, motion: string): boolean =>
 /* -------------------------------------------------------------------------- */
 
 /**
- * Suspend a proceeding on an undecidable Division.
+ * Suspend a proceeding on an undecidable vote.
  *
- * ADR-0004 Proposal 4 adds `DEADLOCK` to the suspension causes: a Division that
+ * ADR-0004 Proposal 4 adds `DEADLOCK` to the suspension causes: a vote that
  * yields no valid outcome is a governance failure, not a silent pass. Until
  * this existed the tally wrote the word "DEADLOCK" into free text and the
  * session carried on as though nothing had happened.
@@ -492,7 +492,7 @@ export const alreadyEnacted = (log: string, motion: string): boolean =>
  * House could not.
  */
 export const suspendForDeadlock = (
-  outcome: DivisionOutcome,
+  outcome: BallotOutcome,
   at: string,
   state: SessionStateFile,
   log: string,
@@ -502,12 +502,12 @@ export const suspendForDeadlock = (
   readonly state: SessionStateFile;
 } => {
   if (outcome.carried || outcome.ayes !== outcome.noes || !outcome.quorum_met) {
-    throw new DivisionError(
+    throw new BallotError(
       `${outcome.motion} is not deadlocked — ${outcome.reason}`,
     );
   }
   if (state.state !== 'CONVENED') {
-    throw new DivisionError(`cannot declare a deadlock while the session is ${state.state}`);
+    throw new BallotError(`cannot declare a deadlock while the session is ${state.state}`);
   }
 
   const entry: RecordEntry = {
@@ -517,8 +517,8 @@ export const suspendForDeadlock = (
     role: 'OPERATOR',
     fields: {
       Motion: outcome.motion,
-      Division: outcome.reason,
-      'Session status': 'SUSPENDED — no valid Division outcome',
+      vote: outcome.reason,
+      'Session status': 'SUSPENDED — no valid vote outcome',
       Resolution: 'AUTHORITY must rule; the House could not decide',
     },
   };
@@ -550,7 +550,7 @@ export const suspendForDeadlock = (
  * AUTHORITY can supply the decision it could not reach (suspendForDeadlock:
  * "AUTHORITY must rule; the House could not decide"). The casting vote decides
  * the Motion — carried or rejected — and the sitting resumes. Refuses unless the
- * session is actually deadlocked, so a casting vote can never override a Division
+ * session is actually deadlocked, so a casting vote can never override a vote
  * the House did decide.
  */
 export const breakDeadlock = (
@@ -566,16 +566,16 @@ export const breakDeadlock = (
   /** The casting vote, then the outcome it produces. */
   readonly entries: readonly RecordEntry[];
   readonly log: string;
-  readonly outcome: DivisionOutcome;
+  readonly outcome: BallotOutcome;
   readonly state: SessionStateFile;
 } => {
   if (state.state !== 'SUSPENDED' || state.suspension?.cause !== 'DEADLOCK') {
-    throw new DivisionError('the session is not deadlocked — there is no tie for a casting vote to break');
+    throw new BallotError('the session is not deadlocked — there is no tie for a casting vote to break');
   }
 
   // The casting vote is a real vote: AYE to carry, NO to reject. It flows through
   // the ordinary tally, so every downstream reader (Assent included) sees a
-  // decided Division, not a special case only this command understands.
+  // decided vote, not a special case only this command understands.
   const casting: RecordEntry = {
     type: 'VOTE_CAST',
     at,
@@ -588,7 +588,7 @@ export const breakDeadlock = (
     },
   };
   const withVote = appendEntry(log, casting);
-  const outcome = tallyDivision(withVote, motion, quorumRequired, null, resolution);
+  const outcome = tallyBallot(withVote, motion, quorumRequired, null, resolution);
   const recorded = recordOutcome(outcome, at, authority, 'AUTHORITY', withVote);
 
   return {

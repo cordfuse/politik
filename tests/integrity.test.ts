@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { reviewIntegrity } from '../src/integrity.ts';
 import { hire, exitActor } from '../src/actors.ts';
-import { callDivision } from '../src/division.ts';
+import { openBallot } from '../src/ballot.ts';
 import { createState } from '../src/state.ts';
 import type { ExitType } from '../src/actors.ts';
 
@@ -20,8 +20,8 @@ const speaker = { at: AT, actor: 'steve', role: 'AUTHORITY' as const, state: CON
 
 const seat = (h: string, who: string, role: 'OPERATOR' | 'MEMBER') =>
   hire({ ...speaker, subject: who, seat: role, reason: 'seated' }, h).log;
-const openDivision = (h: string, motion: string) =>
-  callDivision({ motion, at: AT, actor: 'steve', role: 'AUTHORITY', reviewers: [], state: CONVENED }, h).log;
+const openvote = (h: string, motion: string) =>
+  openBallot({ motion, at: AT, actor: 'steve', role: 'AUTHORITY', reviewers: [], state: CONVENED }, h).log;
 const selfExit = (h: string, who: string, type: ExitType, reason: string) =>
   exitActor({ at: AT, actor: who, role: 'MEMBER', subject: who, exit_type: type, reason, state: CONVENED }, h).log;
 
@@ -31,7 +31,7 @@ describe('reviewIntegrity — bad-faith detection', () => {
   it('flags a coerced exit (voluntold) as high severity and names the seated OPERATOR', () => {
     let h = seat(BASE, 'mallory', 'OPERATOR');
     h = seat(h, 'alice', 'MEMBER');
-    h = openDivision(h, 'm1');
+    h = openvote(h, 'm1');
     h = selfExit(h, 'alice', 'EXIT_VOLUNTARY_COERCED', 'told to step aside');
     const finding = reviewIntegrity(h).find((f) => f.signature === 'coerced-exit');
     assert.ok(finding);
@@ -40,13 +40,13 @@ describe('reviewIntegrity — bad-faith detection', () => {
     assert.ok(finding.actors.includes('mallory'), 'the seated OPERATOR must be implicated');
   });
 
-  it('flags a strategic withdrawal only while a Division is open', () => {
+  it('flags a strategic withdrawal only while a vote is open', () => {
     let open = seat(BASE, 'bob', 'MEMBER');
-    open = openDivision(open, 'm1');
+    open = openvote(open, 'm1');
     open = selfExit(open, 'bob', 'EXIT_VOLUNTARY_STRATEGIC', 'withdrawing');
     assert.ok(signatures(open).includes('strategic-withdrawal'));
 
-    // Same exit with no Division open is not flagged — timing is the tell.
+    // Same exit with no vote open is not flagged — timing is the tell.
     let closed = seat(BASE, 'bob', 'MEMBER');
     closed = selfExit(closed, 'bob', 'EXIT_VOLUNTARY_STRATEGIC', 'withdrawing');
     assert.ok(!signatures(closed).includes('strategic-withdrawal'));
@@ -56,7 +56,7 @@ describe('reviewIntegrity — bad-faith detection', () => {
     let h = seat(BASE, 'mallory', 'OPERATOR');
     h = seat(h, 'alice', 'MEMBER');
     h = seat(h, 'bob', 'MEMBER');
-    h = openDivision(h, 'm1');
+    h = openvote(h, 'm1');
     h = selfExit(h, 'alice', 'EXIT_VOLUNTARY_COERCED', 'pressured');
     h = selfExit(h, 'bob', 'EXIT_VOLUNTARY_STRATEGIC', 'withdrawing');
     const serial = reviewIntegrity(h).find((f) => f.signature === 'serial-voluntold');
@@ -76,14 +76,14 @@ describe('reviewIntegrity — bad-faith detection', () => {
 
   it('finds nothing in a clean record', () => {
     let h = seat(BASE, 'alice', 'MEMBER');
-    h = openDivision(h, 'm1');
+    h = openvote(h, 'm1');
     assert.deepEqual(reviewIntegrity(h), []);
   });
 
   it('is a pure function of the record — same record, same findings', () => {
     let h = seat(BASE, 'mallory', 'OPERATOR');
     h = seat(h, 'alice', 'MEMBER');
-    h = openDivision(h, 'm1');
+    h = openvote(h, 'm1');
     h = selfExit(h, 'alice', 'EXIT_VOLUNTARY_COERCED', 'pressured');
     assert.deepEqual(reviewIntegrity(h), reviewIntegrity(h));
   });

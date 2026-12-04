@@ -50,7 +50,7 @@ describe('standings — win-loss', () => {
     assert.equal(find(standings(h), 'a')?.losses, 1);
   });
 
-  it('does not score a Division with no recorded outcome', () => {
+  it('does not score a vote with no recorded outcome', () => {
     let h = '# LOG\n';
     h = hired(h, 'a');
     h = vote(h, 'a', 'open', 'AYE'); // never tallied

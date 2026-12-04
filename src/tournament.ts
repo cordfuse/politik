@@ -1,13 +1,13 @@
 /**
  * Tournament — the MATCH primitive and pairing (ADR-0009).
  *
- * A Politik Division is an N-actor vote on a Motion; it has no notion of a
+ * A Politik vote is an N-actor vote on a Motion; it has no notion of a
  * contest between two named parties, so the 1v1-match formats (Swiss,
  * round-robin, single-elimination) had nothing to pair. MATCH is the additive
  * primitive that supplies it: a contest between two contestants that resolves to
  * a winner. Pairing generates a round of MATCHes from the field and the standings;
  * reporting a result closes one; standings (scoring, `standings.ts`) reads the
- * results the same way it reads Division outcomes.
+ * results the same way it reads vote outcomes.
  *
  * Pure, like the rest of the governance core: these functions produce entries
  * and pairings; the caller commits them.

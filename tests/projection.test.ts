@@ -5,7 +5,7 @@ import {
   linkEntry,
   motionPr,
   projectAssent,
-  projectDivision,
+  projectBallot,
   projectEscalation,
   projectionEntry,
   resolveProvider,
@@ -104,9 +104,9 @@ describe('projections with a provider', () => {
     assert.match(result.detail, /#7 merged via squash/);
   });
 
-  it('projects a Division onto a review request', async () => {
+  it('projects a vote onto a review request', async () => {
     const { provider, calls } = stubProvider();
-    const result = await projectDivision(provider, linked(), 'motion-001', ['a', 'b']);
+    const result = await projectBallot(provider, linked(), 'motion-001', ['a', 'b']);
     assert.ok(result.projected);
     assert.deepEqual(calls, ['requestReview:7:a,b']);
   });
@@ -124,7 +124,7 @@ describe('local-only is a supported mode, not a failure', () => {
   it('skips every projection with no provider', async () => {
     for (const result of [
       await projectAssent(null, linked(), 'motion-001', 'merge_commit'),
-      await projectDivision(null, linked(), 'motion-001', ['a']),
+      await projectBallot(null, linked(), 'motion-001', ['a']),
       await projectEscalation(null, 't', 'b'),
     ]) {
       assert.ok(!result.projected);

@@ -24,7 +24,7 @@ protocol:
     CHARTER: Review Criteria
     RECORD: Decision Log
     MOTION: Submission
-    DIVISION: Accept / Reject / Major Revision
+    BALLOT: Accept / Reject / Major Revision
     ESCALATION: Appeal to Editor-in-Chief
     SUSPENSION: Decision Issued
     QUORUM: Minimum Reviewers
@@ -40,5 +40,5 @@ protocol:
 
   mechanics:
     resolution: majority
-    exit: division
+    exit: vote
     termination: verdict

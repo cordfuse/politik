@@ -115,7 +115,7 @@ describe('prompt injection format', () => {
     role: 'OPERATOR',
     verbs: ['READ', 'WRITE', 'VOTE'],
     protocol: 'parliamentary',
-    standing_orders: 'Destructive migrations require a Division.',
+    standing_orders: 'Destructive migrations require a vote.',
     log_excerpt: '## 2026-04-08T14:00:00Z — WRIT_DROP\n\n**Actor:** speaker (AUTHORITY)',
   });
 
@@ -134,7 +134,7 @@ describe('prompt injection format', () => {
   });
 
   it('carries the Standing Orders', () => {
-    assert.match(prompt, /Destructive migrations require a Division/);
+    assert.match(prompt, /Destructive migrations require a vote/);
   });
 
   it('supplies the record as context, since the agent is stateless', () => {

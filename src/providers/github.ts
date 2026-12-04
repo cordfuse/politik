@@ -18,7 +18,7 @@ import type {
   AssentResult,
   CollaboratorGrant,
   CommitRef,
-  DivisionRef,
+  BallotRef,
   EscalationRef,
   FileWrite,
   MotionRef,
@@ -194,7 +194,7 @@ export class GitHubProvider implements ScmProvider {
   }
 
   /* ---------------------------------------------------------------------- */
-  /* Motions and Divisions                                                   */
+  /* Motions and votes                                                   */
   /* ---------------------------------------------------------------------- */
 
   async openPR(title: string, body: string, branch: string): Promise<MotionRef> {
@@ -211,7 +211,7 @@ export class GitHubProvider implements ScmProvider {
     };
   }
 
-  async requestReview(pr: number, actors: readonly string[]): Promise<DivisionRef> {
+  async requestReview(pr: number, actors: readonly string[]): Promise<BallotRef> {
     const result = await this.#request<{ html_url: string; id: number }>(
       'POST',
       `${this.#repoPath}/pulls/${pr}/requested_reviewers`,
@@ -230,7 +230,7 @@ export class GitHubProvider implements ScmProvider {
    *
    * Note: `fast_forward` maps to GitHub's `rebase` method, the closest
    * available behaviour (no merge node). Charter rule 6 already restricts
-   * fast_forward to quorum-1 sessions, where no Division needs evidencing.
+   * fast_forward to quorum-1 sessions, where no vote needs evidencing.
    */
   async merge(pr: number, strategy: MergeStrategy): Promise<AssentResult> {
     const result = await this.#request<{ sha: string; merged: boolean; message: string }>(

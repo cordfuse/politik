@@ -97,7 +97,7 @@ describe('translation fallback', () => {
   });
 
   it('falls back to the CANON term for unmapped primitives', () => {
-    assert.equal(term(minimal, 'DIVISION'), 'DIVISION');
+    assert.equal(term(minimal, 'BALLOT'), 'BALLOT');
   });
 
   it('warns about unmapped roles rather than refusing to load', () => {

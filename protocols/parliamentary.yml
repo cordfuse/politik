@@ -33,7 +33,7 @@ protocol:
     CHARTER: Standing Orders
     RECORD: Hansard
     MOTION: Tabled Motion
-    DIVISION: Division
+    BALLOT: Division
     ESCALATION: Point of Order
     SUSPENSION: Adjournment
     QUORUM: Quorum

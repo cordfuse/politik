@@ -46,8 +46,8 @@ export interface EscalationRef extends Ref {
   readonly number: number;
 }
 
-/** A DIVISION requested against a MOTION. */
-export interface DivisionRef extends Ref {
+/** A BALLOT requested against a MOTION. */
+export interface BallotRef extends Ref {
   readonly motion: number;
   readonly reviewers: readonly string[];
 }
@@ -98,11 +98,11 @@ export interface ScmProvider {
   /** Table a MOTION. */
   openPR(title: string, body: string, branch: string): Promise<MotionRef>;
 
-  /** Call a DIVISION on a tabled MOTION. */
-  requestReview(pr: number, actors: readonly string[]): Promise<DivisionRef>;
+  /** Call a BALLOT on a tabled MOTION. */
+  requestReview(pr: number, actors: readonly string[]): Promise<BallotRef>;
 
   /**
-   * ASSENT — enact a carried MOTION. The Division decides; this enacts.
+   * ASSENT — enact a carried MOTION. The vote decides; this enacts.
    * Callers must verify the Motion carried before invoking; providers reject
    * strategies the Charter did not permit.
    */

@@ -222,16 +222,16 @@ export interface RollUp {
   readonly by_state: Readonly<Record<string, number>>;
   readonly total_cost_usd: number;
   readonly total_tokens: number;
-  readonly open_divisions: number;
+  readonly open_ballots: number;
 }
 
-/** Motions on the floor: a Division was called and no outcome has been recorded. */
-export const openDivisions = (log: string): number => {
+/** Motions on the floor: a vote was opened and no outcome has been recorded. */
+export const openBallots = (log: string): number => {
   const open = new Set<string>();
   for (const entry of parseEntries(log)) {
     const motion = entry.fields['Motion'];
     if (motion === undefined) continue;
-    if (entry.type === 'DIVISION_CALLED') open.add(motion);
+    if (entry.type === 'BALLOT_OPENED') open.add(motion);
     else if (entry.type === 'MOTION_CARRIED' || entry.type === 'MOTION_REJECTED') open.delete(motion);
   }
   return open.size;
@@ -246,14 +246,14 @@ export const rollUp = (nodes: readonly FederationNode[]): RollUp => {
     by_state[node.state] = (by_state[node.state] ?? 0) + 1;
     cost += node.cost_usd;
     tokens += node.tokens;
-    open += openDivisions(node.log);
+    open += openBallots(node.log);
   }
   return {
     nodes: nodes.length,
     by_state,
     total_cost_usd: cost,
     total_tokens: tokens,
-    open_divisions: open,
+    open_ballots: open,
   };
 };
 

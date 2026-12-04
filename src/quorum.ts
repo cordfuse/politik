@@ -1,14 +1,14 @@
 /**
  * Quorum check.
  *
- * Quorum is the minimum number of actors for a valid Division
+ * Quorum is the minimum number of actors for a valid vote
  * (RUNTIME.md § SESSION QUORUM, MINIMUM CAST AND SINGLE-PLAYER SESSIONS).
  * Two distinct gates live here and are frequently confused:
  *
  *  - **minimum_cast** — a Writ Drop gate. Are the required constituencies
  *    declared at all? Enforced by the Charter validator (ADR-0002 rule 3).
  *  - **quorum** — a runtime gate. Are enough actors *present right now* for a
- *    Division to be valid? That is this module.
+ *    vote to be valid? That is this module.
  *
  * `quorum: 1` is a legitimate configuration, not a degenerate one: a
  * single-player session whose governance value is the audit trail and the
@@ -40,7 +40,7 @@ export interface QuorumOverride {
 /* -------------------------------------------------------------------------- */
 
 export interface QuorumResult {
-  /** May a Division proceed? */
+  /** May a vote proceed? */
   readonly met: boolean;
   readonly required: number;
   readonly present: number;

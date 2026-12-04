@@ -35,7 +35,7 @@ const file = (
       at: AT,
       actor,
       role,
-      grounds: 'Speaker overrode a carried Division.',
+      grounds: 'Speaker overrode a carried vote.',
       against: 'corrupt-speaker',
       state: CONVENED,
       witness,

@@ -17,7 +17,7 @@ protocol:
     SESSION: Deliberation
     CHARTER: Jury Instructions
     MOTION: Argument
-    DIVISION: Verdict Vote
+    BALLOT: Verdict Vote
     ESCALATION: Note to Judge
     SUSPENSION: Recess
     EXIT: Dismissed

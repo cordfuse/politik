@@ -29,7 +29,7 @@ import type { SessionStateFile } from './state.ts';
 export const EXIT_TYPES = [
   'EXIT_PERFORMANCE',
   'EXIT_PROTOCOL',
-  'EXIT_DIVISION',
+  'EXIT_VOTE',
   'EXIT_VOLUNTARY_CONCESSION',
   'EXIT_VOLUNTARY_STRATEGIC',
   'EXIT_VOLUNTARY_COERCED',
@@ -332,7 +332,7 @@ export const exitActor = (input: ExitInput, log: string): {
 
 /**
  * An elimination exit, declared by the engine rather than an actor (ADR-0007,
- * exit: elimination). A Battle Royale culls the losing side of a Division; the
+ * exit: elimination). A Battle Royale culls the losing side of a vote; the
  * cull is EXIT_DARWINIST and final, so it does not pass through the guarded
  * exit() path — no actor is declaring it and there is nothing to appeal.
  * AUTHORITY is never culled: the Speaker holds no seat in the register, so a
@@ -348,7 +348,7 @@ export const darwinistExit = (subject: string, seat: Role, at: string): RecordEn
     'Seat held': seat,
     'Exit type': 'EXIT_DARWINIST',
     Declared: 'by the protocol — elimination',
-    Reason: 'eliminated: backed the losing side of a Division under an elimination protocol',
+    Reason: 'eliminated: backed the losing side of a vote under an elimination protocol',
     Appealable: 'no — elimination is final',
   },
 });

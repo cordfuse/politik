@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildTree, rollUp, openDivisions, detectCascades, discoverTree } from '../src/federation.ts';
+import { buildTree, rollUp, openBallots, detectCascades, discoverTree } from '../src/federation.ts';
 
 const BIN = fileURLToPath(new URL('../bin/politik.js', import.meta.url));
 
@@ -69,11 +69,11 @@ describe('buildTree — assembling the hierarchy', () => {
   });
 });
 
-describe('rollUp and openDivisions', () => {
+describe('rollUp and openBallots', () => {
   it('totals state, cost, tokens and open Motions across the tree', () => {
     const tree = buildTree([
       raw('/t/a', null, { state: 'CONVENED', cost_usd: 0.01, tokens: 100,
-        log: '## x — DIVISION_CALLED\n\n**Motion:** m1\n' }),
+        log: '## x — BALLOT_OPENED\n\n**Motion:** m1\n' }),
       raw('/t/b', null, { state: 'SUSPENDED', cost_usd: 0.02, tokens: 200 }),
       raw('/t/c', null, { state: 'SUSPENDED' }),
     ], '/t');
@@ -82,13 +82,13 @@ describe('rollUp and openDivisions', () => {
     assert.deepEqual(r.by_state, { CONVENED: 1, SUSPENDED: 2 });
     assert.equal(r.total_cost_usd, 0.03);
     assert.equal(r.total_tokens, 300);
-    assert.equal(r.open_divisions, 1);
+    assert.equal(r.open_ballots, 1);
   });
 
   it('counts a Motion open until its outcome is recorded', () => {
-    assert.equal(openDivisions('## a — DIVISION_CALLED\n\n**Motion:** m\n'), 1);
+    assert.equal(openBallots('## a — BALLOT_OPENED\n\n**Motion:** m\n'), 1);
     assert.equal(
-      openDivisions('## a — DIVISION_CALLED\n\n**Motion:** m\n\n## b — MOTION_CARRIED\n\n**Motion:** m\n'),
+      openBallots('## a — BALLOT_OPENED\n\n**Motion:** m\n\n## b — MOTION_CARRIED\n\n**Motion:** m\n'),
       0,
     );
   });

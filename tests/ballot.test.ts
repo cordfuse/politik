@@ -2,18 +2,18 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  DivisionError,
+  BallotError,
   suspendForDeadlock,
   breakDeadlock,
   alreadyEnacted,
-  callDivision,
+  openBallot,
   castVote,
   grantAssent,
   recordOutcome,
-  tallyDivision,
+  tallyBallot,
   votesFor,
-} from '../src/division.ts';
-import { cull } from '../src/division.ts';
+} from '../src/ballot.ts';
+import { cull } from '../src/ballot.ts';
 import { hire } from '../src/actors.ts';
 import { createState } from '../src/state.ts';
 import { parseEntries } from '../src/log.ts';
@@ -41,15 +41,15 @@ const SUSPENDED = createState({
 const AT = '2026-04-08T15:00:00Z';
 const BASE = '# LOG\n\n---\n';
 
-/** A record with a Division already called on the motion — the precondition
- * for any vote. Votes cannot be cast into a Division that was never called. */
+/** A record with a vote already called on the motion — the precondition
+ * for any vote. Votes cannot be cast into a vote that was never called. */
 const withCall = (log: string, motion = 'motion-001'): string =>
-  callDivision(
+  openBallot(
     { motion, at: AT, actor: 'speaker', role: 'AUTHORITY', reviewers: [], state: CONVENED },
     log,
   ).log;
 
-/** Cast a run of votes onto a record, calling the Division first. */
+/** Cast a run of votes onto a record, calling the vote first. */
 const withVotes = (
   votes: readonly { actor: string; vote: 'AYE' | 'NO' | 'ABSTAIN' }[],
   motion = 'motion-001',
@@ -63,9 +63,9 @@ const withVotes = (
     withCall(BASE, motion),
   );
 
-describe('calling a Division', () => {
+describe('calling a vote', () => {
   it('records the Motion and reviewers', () => {
-    const result = callDivision(
+    const result = openBallot(
       {
         motion: 'motion-001',
         at: AT,
@@ -76,18 +76,18 @@ describe('calling a Division', () => {
       },
       BASE,
     );
-    assert.equal(result.entry.type, 'DIVISION_CALLED');
+    assert.equal(result.entry.type, 'BALLOT_OPENED');
     assert.equal(result.entry.fields?.['Reviewers'], 'alpha, bravo');
   });
 
   it('refuses while the session is suspended', () => {
     assert.throws(
       () =>
-        callDivision(
+        openBallot(
           { motion: 'm', at: AT, actor: 's', role: 'AUTHORITY', reviewers: [], state: SUSPENDED },
           BASE,
         ),
-      DivisionError,
+      BallotError,
     );
   });
 });
@@ -142,14 +142,14 @@ describe('casting votes', () => {
           { motion: 'm', at: AT, actor: 'a', role: 'OPERATOR', vote: 'AYE', state: SUSPENDED },
           BASE,
         ),
-      DivisionError,
+      BallotError,
     );
   });
 });
 
 describe('tallying', () => {
   it('carries on a majority with quorum', () => {
-    const outcome = tallyDivision(
+    const outcome = tallyBallot(
       withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]),
       'motion-001',
       2,
@@ -160,7 +160,7 @@ describe('tallying', () => {
   });
 
   it('rejects on a minority', () => {
-    const outcome = tallyDivision(
+    const outcome = tallyBallot(
       withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'NO' }, { actor: 'c', vote: 'NO' }]),
       'motion-001',
       2,
@@ -170,7 +170,7 @@ describe('tallying', () => {
   });
 
   it('does not carry a tie — no majority is a DEADLOCK, not a pass', () => {
-    const outcome = tallyDivision(
+    const outcome = tallyBallot(
       withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'NO' }]),
       'motion-001',
       2,
@@ -180,7 +180,7 @@ describe('tallying', () => {
   });
 
   it('excludes abstentions from quorum', () => {
-    const outcome = tallyDivision(
+    const outcome = tallyBallot(
       withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'ABSTAIN' }]),
       'motion-001',
       2,
@@ -190,14 +190,14 @@ describe('tallying', () => {
     assert.equal(outcome.abstentions, 1);
   });
 
-  it('fails a Division with no votes at all', () => {
-    const outcome = tallyDivision(BASE, 'motion-001', 2);
+  it('fails a vote with no votes at all', () => {
+    const outcome = tallyBallot(BASE, 'motion-001', 2);
     assert.ok(!outcome.carried);
     assert.ok(!outcome.quorum_met);
   });
 
   it('carries under an acknowledged degraded quorum', () => {
-    const outcome = tallyDivision(
+    const outcome = tallyBallot(
       withVotes([{ actor: 'a', vote: 'AYE' }]),
       'motion-001',
       2,
@@ -208,27 +208,27 @@ describe('tallying', () => {
   });
 
   it('records the quorum threshold in force, not merely that it was met', () => {
-    const outcome = tallyDivision(
+    const outcome = tallyBallot(
       withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]),
       'motion-001',
       2,
     );
     assert.equal(outcome.quorum_required, 2);
     const result = recordOutcome(outcome, AT, 'speaker', 'AUTHORITY', BASE);
-    // A Division entry must be auditable on its own terms: a reader should not
+    // A vote entry must be auditable on its own terms: a reader should not
     // have to recover the Charter as it stood to know what "met" meant.
     assert.equal(result.entry.fields?.['Quorum'], 'met (2 required)');
   });
 
   it('records the threshold even when quorum failed', () => {
-    const outcome = tallyDivision(withVotes([{ actor: 'a', vote: 'AYE' }]), 'motion-001', 3);
+    const outcome = tallyBallot(withVotes([{ actor: 'a', vote: 'AYE' }]), 'motion-001', 3);
     assert.equal(outcome.quorum_required, 3);
     const result = recordOutcome(outcome, AT, 'speaker', 'AUTHORITY', BASE);
     assert.equal(result.entry.fields?.['Quorum'], 'NOT MET (3 required)');
   });
 
   it('records the outcome as a typed entry', () => {
-    const outcome = tallyDivision(
+    const outcome = tallyBallot(
       withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]),
       'motion-001',
       2,
@@ -239,9 +239,9 @@ describe('tallying', () => {
   });
 });
 
-describe('Assent — the Division decides, the Assent enacts', () => {
+describe('Assent — the vote decides, the Assent enacts', () => {
   const carried = () =>
-    tallyDivision(
+    tallyBallot(
       withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]),
       'motion-001',
       2,
@@ -282,7 +282,7 @@ describe('Assent — the Division decides, the Assent enacts', () => {
   });
 
   it('refuses a Motion that did not carry', () => {
-    const rejected = tallyDivision(
+    const rejected = tallyBallot(
       withVotes([{ actor: 'a', vote: 'NO' }, { actor: 'b', vote: 'NO' }]),
       'motion-001',
       2,
@@ -300,7 +300,7 @@ describe('Assent — the Division decides, the Assent enacts', () => {
           { ...base, actor: 'speaker', role: 'AUTHORITY', outcome: carried(), state: SUSPENDED },
           BASE,
         ),
-      DivisionError,
+      BallotError,
     );
   });
 
@@ -334,7 +334,7 @@ describe('Assent — the Division decides, the Assent enacts', () => {
 
 describe('deadlock suspends rather than silently passing', () => {
   const tied = () =>
-    tallyDivision(
+    tallyBallot(
       withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'NO' }]),
       'motion-001',
       2,
@@ -351,13 +351,13 @@ describe('deadlock suspends rather than silently passing', () => {
     assert.match(suspendForDeadlock(tied(), AT, CONVENED, BASE).entry.fields?.['Resolution'] ?? '', /AUTHORITY/);
   });
 
-  it('refuses when the Division actually decided something', () => {
-    const carried = tallyDivision(
+  it('refuses when the vote actually decided something', () => {
+    const carried = tallyBallot(
       withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]),
       'motion-001',
       2,
     );
-    assert.throws(() => suspendForDeadlock(carried, AT, CONVENED, BASE), DivisionError);
+    assert.throws(() => suspendForDeadlock(carried, AT, CONVENED, BASE), BallotError);
   });
 
   describe('AUTHORITY breaks it with a casting vote', () => {
@@ -383,13 +383,13 @@ describe('deadlock suspends rather than silently passing', () => {
     });
 
     it('refuses on a session that is not deadlocked', () => {
-      assert.throws(() => breakDeadlock('motion-001', 'carry', AT, 'speaker', CONVENED, votes, 2), DivisionError);
+      assert.throws(() => breakDeadlock('motion-001', 'carry', AT, 'speaker', CONVENED, votes, 2), BallotError);
     });
   });
 });
 
-describe('a vote requires a Division to have been called', () => {
-  it('refuses a vote on a Motion no Division was called on', () => {
+describe('a vote requires a vote to have been called', () => {
+  it('refuses a vote on a Motion no vote was opened on', () => {
     assert.throws(
       () =>
         castVote(
@@ -397,12 +397,12 @@ describe('a vote requires a Division to have been called', () => {
           BASE,
         ),
       (error: unknown) =>
-        error instanceof DivisionError && /no Division has been called/.test(error.message),
+        error instanceof BallotError && /no vote has been opened/.test(error.message),
       'phantom votes would let an un-called Motion be tallied as carried',
     );
   });
 
-  it('accepts the vote once the Division is called', () => {
+  it('accepts the vote once the vote is opened', () => {
     const log = withCall(BASE, 'real-motion');
     const result = castVote(
       { motion: 'real-motion', at: AT, actor: 'a', role: 'OPERATOR', vote: 'AYE', state: CONVENED },
@@ -453,11 +453,11 @@ describe('exit: elimination culls the losing side (ADR-0007)', () => {
     assert.deepEqual(cull(h, 'm', 'elimination', AT), []);
   });
 
-  it('does nothing under the default division policy', () => {
+  it('does nothing under the default vote policy', () => {
     const h = ballot(seated('alpha', 'bravo', 'charlie'), [
       { actor: 'alpha', vote: 'AYE' }, { actor: 'bravo', vote: 'AYE' }, { actor: 'charlie', vote: 'NO' },
     ]);
-    assert.deepEqual(cull(h, 'm', 'division', AT), []);
+    assert.deepEqual(cull(h, 'm', 'vote', AT), []);
   });
 
   it('does not cull an unseated loser — only seated actors can be eliminated', () => {
@@ -477,43 +477,43 @@ describe('resolution strategies — same ballot, different verdict (ADR-0007)', 
   ]);
 
   it('majority carries 2 to 1', () => {
-    assert.equal(tallyDivision(split, 'motion-001', 1).carried, true);
+    assert.equal(tallyBallot(split, 'motion-001', 1).carried, true);
   });
 
   it('unanimity rejects the same ballot — one dissent hangs it', () => {
-    const outcome = tallyDivision(split, 'motion-001', 1, null, 'unanimity');
+    const outcome = tallyBallot(split, 'motion-001', 1, null, 'unanimity');
     assert.equal(outcome.carried, false);
     assert.match(outcome.reason, /unanimity required/);
   });
 
   it('unanimity carries only when every vote is AYE', () => {
     const clean = withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]);
-    assert.equal(tallyDivision(clean, 'motion-001', 1, null, 'unanimity').carried, true);
+    assert.equal(tallyBallot(clean, 'motion-001', 1, null, 'unanimity').carried, true);
   });
 
   it('unanimity hangs on an abstention, not just a NO', () => {
     const abstained = withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'ABSTAIN' }]);
-    assert.equal(tallyDivision(abstained, 'motion-001', 1, null, 'unanimity').carried, false);
+    assert.equal(tallyBallot(abstained, 'motion-001', 1, null, 'unanimity').carried, false);
   });
 
   it('supermajority carries 2 to 1 (two-thirds) but rejects 3 to 2', () => {
-    assert.equal(tallyDivision(split, 'motion-001', 1, null, 'supermajority').carried, true);
+    assert.equal(tallyBallot(split, 'motion-001', 1, null, 'supermajority').carried, true);
     const threeTwo = withVotes([
       { actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }, { actor: 'c', vote: 'AYE' },
       { actor: 'd', vote: 'NO' }, { actor: 'e', vote: 'NO' },
     ]);
-    assert.equal(tallyDivision(threeTwo, 'motion-001', 1, null, 'supermajority').carried, false);
+    assert.equal(tallyBallot(threeTwo, 'motion-001', 1, null, 'supermajority').carried, false);
   });
 
   it('defaults to majority when no strategy is given — behavior is unchanged', () => {
     assert.deepEqual(
-      tallyDivision(split, 'motion-001', 1),
-      tallyDivision(split, 'motion-001', 1, null, 'majority'),
+      tallyBallot(split, 'motion-001', 1),
+      tallyBallot(split, 'motion-001', 1, null, 'majority'),
     );
   });
 });
 
-describe('only a CANON role may act on a Division', () => {
+describe('only a CANON role may act on a vote', () => {
   it('refuses a vote whose role is not a CANON role', () => {
     assert.throws(
       () =>
@@ -521,28 +521,28 @@ describe('only a CANON role may act on a Division', () => {
           { motion: 'motion-001', at: AT, actor: 'a', role: 'KING' as never, vote: 'AYE', state: CONVENED },
           withCall(BASE),
         ),
-      (error: unknown) => error instanceof DivisionError && /not a CANON role/.test(error.message),
+      (error: unknown) => error instanceof BallotError && /not a CANON role/.test(error.message),
       'a non-CANON role must never reach the immutable record',
     );
   });
 
-  it('refuses a Division call whose role is not a CANON role', () => {
+  it('refuses a vote open whose role is not a CANON role', () => {
     assert.throws(
       () =>
-        callDivision(
+        openBallot(
           { motion: 'm', at: AT, actor: 'x', role: 'WIZARD' as never, reviewers: [], state: CONVENED },
           BASE,
         ),
-      (error: unknown) => error instanceof DivisionError && /not a CANON role/.test(error.message),
+      (error: unknown) => error instanceof BallotError && /not a CANON role/.test(error.message),
     );
   });
 });
 
-describe('a decided Division is closed — one Division per Motion', () => {
+describe('a decided vote is closed — one vote per Motion', () => {
   // A carried Motion, outcome recorded.
   const decided = (() => {
     const voted = withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]);
-    const outcome = tallyDivision(voted, 'motion-001', 2);
+    const outcome = tallyBallot(voted, 'motion-001', 2);
     return recordOutcome(outcome, AT, 'speaker', 'AUTHORITY', voted).log;
   })();
 
@@ -553,19 +553,19 @@ describe('a decided Division is closed — one Division per Motion', () => {
           { motion: 'motion-001', at: AT, actor: 'latecomer', role: 'OPERATOR', vote: 'NO', state: CONVENED },
           decided,
         ),
-      (error: unknown) => error instanceof DivisionError && /has closed/.test(error.message),
+      (error: unknown) => error instanceof BallotError && /has closed/.test(error.message),
       'a settled decision must not be overturnable by a late vote',
     );
   });
 
-  it('refuses a second Division call on the same Motion', () => {
+  it('refuses a second vote open on the same Motion', () => {
     assert.throws(
       () =>
-        callDivision(
+        openBallot(
           { motion: 'motion-001', at: AT, actor: 'speaker', role: 'AUTHORITY', reviewers: [], state: CONVENED },
           decided,
         ),
-      (error: unknown) => error instanceof DivisionError && /already been called/.test(error.message),
+      (error: unknown) => error instanceof BallotError && /already been called/.test(error.message),
     );
   });
 });
@@ -573,7 +573,7 @@ describe('a decided Division is closed — one Division per Motion', () => {
 describe('the full cycle on one record', () => {
   it('reads back as an ordered, attributed governance history', () => {
     let log = BASE;
-    log = callDivision(
+    log = openBallot(
       { motion: 'motion-001', at: AT, actor: 'speaker', role: 'AUTHORITY', reviewers: ['a', 'b'], state: CONVENED },
       log,
     ).log;
@@ -583,7 +583,7 @@ describe('the full cycle on one record', () => {
         log,
       ).log;
     }
-    const outcome = tallyDivision(log, 'motion-001', 2);
+    const outcome = tallyBallot(log, 'motion-001', 2);
     log = recordOutcome(outcome, AT, 'speaker', 'AUTHORITY', log).log;
     log = grantAssent(
       { motion: 'motion-001', at: AT, actor: 'speaker', role: 'AUTHORITY', assent_role: 'AUTHORITY', outcome, state: CONVENED },
@@ -591,7 +591,7 @@ describe('the full cycle on one record', () => {
     ).log;
 
     assert.deepEqual(parseEntries(log).map((e) => e.type), [
-      'DIVISION_CALLED',
+      'BALLOT_OPENED',
       'VOTE_CAST',
       'VOTE_CAST',
       'MOTION_CARRIED',

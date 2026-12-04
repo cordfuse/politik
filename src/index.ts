@@ -10,7 +10,7 @@ export * from './canon.ts';
 export * from './capability.ts';
 export * from './conflict.ts';
 export * from './containment.ts';
-export * from './division.ts';
+export * from './ballot.ts';
 export * from './doctor.ts';
 export * from './escalation.ts';
 export * from './protocol.ts';

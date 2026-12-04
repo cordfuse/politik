@@ -22,7 +22,7 @@ protocol:
     CHARTER: Tournament Rules
     RECORD: Bracket
     MOTION: Match
-    DIVISION: Match Result
+    BALLOT: Match Result
     ESCALATION: Protest / Appeal
     SUSPENSION: Bye Round
     QUORUM: Minimum Entrants

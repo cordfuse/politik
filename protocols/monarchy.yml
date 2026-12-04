@@ -21,7 +21,7 @@ protocol:
     CHARTER: Royal Decree
     RECORD: Royal Chronicle
     MOTION: Petition
-    DIVISION: Royal Assent
+    BALLOT: Royal Assent
     ESCALATION: Appeal to the Crown
     EXIT: Banished
 

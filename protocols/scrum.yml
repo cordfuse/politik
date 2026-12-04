@@ -44,7 +44,7 @@ protocol:
     CHARTER: Working Agreement
     RECORD: Sprint Log
     MOTION: Backlog Item
-    DIVISION: Sprint Review
+    BALLOT: Sprint Review
     ESCALATION: Impediment
     SUSPENSION: Blocked
     QUORUM: Quorum

@@ -7,7 +7,7 @@
  *
  *   CONFLICT — mechanical, routine, resolved by any actor holding WRITE.
  *              **Not a governance failure.**
- *   DEADLOCK — no valid Division outcome. A governance failure.
+ *   DEADLOCK — no valid vote outcome. A governance failure.
  *
  * A merge conflict is an ordinary event in concurrent work. Treating it as a
  * fault would suspend sessions for something two Ministers can settle between

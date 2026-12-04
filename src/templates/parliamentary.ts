@@ -50,7 +50,7 @@ export const charterTemplate = (options: CharterTemplateOptions = {}): string =>
   const quorum = options.quorum ?? 2;
   const inherits = options.inherits_from ?? null;
   const resolution = options.resolution ?? 'majority';
-  const exit = options.exit ?? 'division';
+  const exit = options.exit ?? 'vote';
   const termination = options.termination ?? 'objective';
   const escalation = options.escalation ?? 'enabled';
   const speakerConfirmation = options.speaker_confirmation ?? 'required';
@@ -62,7 +62,7 @@ protocol: ${protocol}
 inherits_from: ${inherits === null ? 'null' : inherits}
 
 session:
-  quorum: ${quorum}                      # minimum actors for a valid Division
+  quorum: ${quorum}                      # minimum actors for a valid vote
   escalation: ${escalation}            # 'disabled' = no Point of Order (ADR-0006)
   heartbeat_timeout_hours: 4     # no record commit in this window => STALE
   deadline: null                 # ISO-8601 wall-clock ceiling, or null
@@ -90,7 +90,7 @@ domain_veto: []
 
 mechanics:                       # protocol override points (ADR-0007)
   resolution: ${resolution}          # majority | supermajority | unanimity
-  exit: ${exit}                # division | elimination | none
+  exit: ${exit}                # vote | elimination | none
   termination: ${termination}         # objective | last-standing | verdict
 
 fault_handling:
@@ -149,9 +149,9 @@ Any Minister may table a Motion. A Motion is a pull request; its body states
 what is proposed and why. A Motion that changes the Charter must say so in its
 first line.
 
-## 3. Divisions
+## 3. votes
 
-A Motion carries when it satisfies quorum and no Veto stands. A Division is a
+A Motion carries when it satisfies quorum and no Veto stands. A vote is a
 review. Abstention is not a vote and does not count toward quorum.
 
 ## 4. Points of Order
@@ -234,15 +234,15 @@ makes bad-faith authority visible.
     body: `Elevated trust, broad portfolio. Human or machine.
 
 Ministers do the substantive work of the Parliament: they table Motions, carry
-out the business on the Order Paper, and vote in Divisions.
+out the business on the Order Paper, and vote in votes.
 
 **Duties**
 
-- Table Motions and see them through Division
+- Table Motions and see them through vote
 - Review Motions tabled by others in good faith
 - Raise a Point of Order rather than act beyond your verbs
 
-**Verbs:** READ, WRITE, VOTE, ESCALATE, SPAWN. Not ASSENT — the Division
+**Verbs:** READ, WRITE, VOTE, ESCALATE, SPAWN. Not ASSENT — the vote
 decides, the Speaker enacts.`,
   },
   {
@@ -251,7 +251,7 @@ decides, the Speaker enacts.`,
     title: 'Backbencher',
     body: `Standard trust, scoped verbs. Human or machine.
 
-Backbenchers contribute to the business and vote in Divisions, but hold a
+Backbenchers contribute to the business and vote in votes, but hold a
 narrower mandate than Ministers. A Backbencher whose work consistently exceeds
 their mandate is a candidate for promotion — recorded, with the record as the
 evidence.
@@ -305,9 +305,9 @@ const CANON_ROLE_BODY: Readonly<Record<Role, string>> = {
   DELEGATE: `A pre-delegated proxy for the authority — human or machine. Acts with the authority the Charter grants, and only there. May formally challenge an AUTHORITY action (\`politik challenge\`): the dissent is recorded and attributable, though the authority still prevails — which is what makes bad faith visible.
 
 **Verbs:** as granted by the Charter; typically all but DISSOLVE.`,
-  OPERATOR: `Elevated trust, broad portfolio — human or machine. Does the substantive work of the session: tables business, carries out the Order Paper, and votes in Divisions. Raise a Point of Order rather than act beyond your verbs.
+  OPERATOR: `Elevated trust, broad portfolio — human or machine. Does the substantive work of the session: tables business, carries out the Order Paper, and votes in votes. Raise a Point of Order rather than act beyond your verbs.
 
-**Verbs:** READ, WRITE, VOTE, ESCALATE, SPAWN. Not ASSENT — the Division decides, the authority enacts.`,
+**Verbs:** READ, WRITE, VOTE, ESCALATE, SPAWN. Not ASSENT — the vote decides, the authority enacts.`,
   MEMBER: `The base participant — human or machine. Votes and speaks; does not table business unless the Charter grants it. Raise a Point of Order rather than act beyond your verbs.
 
 **Verbs:** READ, VOTE, ESCALATE.`,
@@ -364,7 +364,7 @@ export interface LabelSpec {
  */
 export const LABEL_TAXONOMY: readonly LabelSpec[] = Object.freeze([
   { name: 'motion', color: '0E8A16', description: 'MOTION — tabled business' },
-  { name: 'division', color: '1D76DB', description: 'DIVISION — a vote is called' },
+  { name: 'vote', color: '1D76DB', description: 'BALLOT — a vote is opened' },
   { name: 'point-of-order', color: 'B60205', description: 'ESCALATION — awaiting a Speaker ruling' },
   { name: 'ruling', color: '5319E7', description: 'A Speaker ruling on a Point of Order' },
   { name: 'constitutional-crisis', color: '000000', description: 'SUSPENSION — cause CONSTITUTIONAL_CRISIS; external review required' },
@@ -387,7 +387,7 @@ export const LABEL_TAXONOMY: readonly LabelSpec[] = Object.freeze([
 export const orderPaperTemplate = (protocol: Protocol): string => {
   const session = term(protocol, 'SESSION');
   const motion = term(protocol, 'MOTION');
-  const division = term(protocol, 'DIVISION');
+  const vote = term(protocol, 'BALLOT');
   const escalation = term(protocol, 'ESCALATION');
   return `# ORDER PAPER
 
@@ -399,7 +399,7 @@ protocol's vocabulary.
 |---|---|---|
 | Proposed | — (not yet tabled) | — |
 | Tabled | MOTION open | ${motion} |
-| In Division | DIVISION requested | ${division} |
+| In vote | BALLOT requested | ${vote} |
 | Awaiting Assent | carried, not yet enacted | ASSENT pending |
 | Enacted | ASSENT | enacted |
 | Withdrawn | closed without enactment | — |
@@ -450,9 +450,9 @@ politik log     # the record, in this protocol's own vocabulary
 ## The core loop
 
 \`\`\`sh
-politik division call  --motion <id> --actor <you> --role AUTHORITY          # put a question
-politik division vote   --motion <id> --actor <a> --role MEMBER --vote AYE|NO|ABSTAIN
-politik division tally  --motion <id>                                        # decide it
+politik vote open  --motion <id> --actor <you> --role AUTHORITY          # put a question
+politik vote cast   --motion <id> --actor <a> --role MEMBER --vote AYE|NO|ABSTAIN
+politik vote tally  --motion <id>                                        # decide it
 politik assent          --motion <id> --actor <you> --role AUTHORITY         # enact a carried motion
 \`\`\`
 

@@ -46,7 +46,7 @@ export type Trigger = (typeof TRIGGERS)[number];
  * `objective` (default) ends only on an explicit closing or a configured
  * ceiling. `last-standing` ends the moment one seated actor remains — the Battle
  * Royale terminal, checked after an elimination cull. `verdict` ends the moment a
- * Division carries — a decision has been reached, so the Jury rises. Composed
+ * vote carries — a decision has been reached, so the Jury rises. Composed
  * with `resolution: unanimity` it is a jury that deliberates until unanimous.
  */
 export type TerminationPolicy = 'objective' | 'last-standing' | 'verdict';

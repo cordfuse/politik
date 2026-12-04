@@ -23,7 +23,7 @@ protocol:
     CHARTER: Constitution
     RECORD: Congressional Record
     MOTION: Bill
-    DIVISION: Vote
+    BALLOT: Vote
     ESCALATION: Filibuster
     SUSPENSION: Recess
     DEADLOCK: Government Shutdown

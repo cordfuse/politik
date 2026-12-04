@@ -11,7 +11,7 @@
  * (POLITIK-ARCHITECTURE.md § Protocol Schema Format).
  *
  * Translation is presentation only. Nothing here changes engine behaviour: a
- * DIVISION is a DIVISION whether it renders as "Division" or "Sprint Review".
+ * BALLOT is a BALLOT whether it renders as "vote" or "Sprint Review".
  * The four behavioural flags below are the sole exception, and they are
  * declared, never inferred.
  *
@@ -200,7 +200,7 @@ export const parseProtocol = (source: string): ProtocolParseResult => {
           : {}) as Record<string, unknown>;
         return {
           resolution: typeof m['resolution'] === 'string' ? m['resolution'] : 'majority',
-          exit: typeof m['exit'] === 'string' ? m['exit'] : 'division',
+          exit: typeof m['exit'] === 'string' ? m['exit'] : 'vote',
           termination: typeof m['termination'] === 'string' ? m['termination'] : 'objective',
         };
       })(),

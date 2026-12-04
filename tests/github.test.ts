@@ -152,7 +152,7 @@ describe('assent — merge strategy mapping', () => {
   }
 });
 
-describe('motions, divisions, escalations', () => {
+describe('motions, votes, escalations', () => {
   it('opens a PR against the base branch', async () => {
     const { fetch, calls } = stubFetch([{ number: 12, html_url: 'u', id: 5 }]);
     const motion = await provider(fetch).openPR('Title', 'Body', 'motion-001');
@@ -166,10 +166,10 @@ describe('motions, divisions, escalations', () => {
     });
   });
 
-  it('requests reviewers for a Division', async () => {
+  it('requests reviewers for a vote', async () => {
     const { fetch, calls } = stubFetch([{ html_url: 'u', id: 3 }]);
-    const division = await provider(fetch).requestReview(12, ['alpha', 'bravo']);
-    assert.deepEqual([...division.reviewers], ['alpha', 'bravo']);
+    const vote = await provider(fetch).requestReview(12, ['alpha', 'bravo']);
+    assert.deepEqual([...vote.reviewers], ['alpha', 'bravo']);
     assert.match(calls[0]?.url ?? '', /pulls\/12\/requested_reviewers/);
   });
 

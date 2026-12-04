@@ -23,7 +23,7 @@ import {
   type Role,
 } from './canon.ts';
 import type { ProtocolRecordMode } from './protocol.ts';
-import { isResolution, isExitPolicy, type Resolution, type ExitPolicy } from './division.ts';
+import { isResolution, isExitPolicy, type Resolution, type ExitPolicy } from './ballot.ts';
 import { isTerminationPolicy, type TerminationPolicy } from './closing.ts';
 
 /**
@@ -397,7 +397,7 @@ export const parseCharter = (source: string): ParseResult => {
       const m = isObject(raw['mechanics']) ? raw['mechanics'] : {};
       return {
         resolution: isResolution(m['resolution']) ? m['resolution'] : 'majority',
-        exit: isExitPolicy(m['exit']) ? m['exit'] : 'division',
+        exit: isExitPolicy(m['exit']) ? m['exit'] : 'vote',
         termination: isTerminationPolicy(m['termination']) ? m['termination'] : 'objective',
       };
     })(),
@@ -515,7 +515,7 @@ export const validateCharter = (
   // *before* the session opens, so no actor has been seated yet and the other
   // reading would make the rule uncheckable at the only moment it runs.
   // Whether seats are actually filled is a runtime question, and quorum answers
-  // it at Division time.
+  // it at vote time.
   const slotsByRole = new Map<Role, number>();
   for (const c of charter.constituencies) {
     slotsByRole.set(c.role, (slotsByRole.get(c.role) ?? 0) + c.slots);
@@ -543,11 +543,11 @@ export const validateCharter = (
     });
   }
 
-  // Rule 6 — fast_forward leaves no merge node, so no evidence of a Division.
+  // Rule 6 — fast_forward leaves no merge node, so no evidence of a vote.
   if (charter.session.merge_strategy === 'fast_forward' && charter.session.quorum !== 1) {
     issues.push({
       field: 'session.merge_strategy',
-      message: `fast_forward requires session.quorum: 1 (declared ${charter.session.quorum}) — it leaves no merge node to evidence a Division`,
+      message: `fast_forward requires session.quorum: 1 (declared ${charter.session.quorum}) — it leaves no merge node to evidence a vote`,
       rule: 6,
     });
   }

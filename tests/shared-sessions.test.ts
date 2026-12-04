@@ -98,9 +98,9 @@ const withWorld = async (
 const log = (dir: string): Promise<string> => readFile(join(dir, 'LOG.md'), 'utf8');
 
 const call = (dir: string, motion = 'm1') =>
-  runBin(['division', 'call', '--dir', dir, '--motion', motion, '--actor', 'steve', '--role', 'AUTHORITY']);
+  runBin(['vote', 'open', '--dir', dir, '--motion', motion, '--actor', 'steve', '--role', 'AUTHORITY']);
 const vote = (dir: string, actor: string, motion = 'm1') =>
-  runBin(['division', 'vote', '--dir', dir, '--motion', motion, '--actor', actor, '--role', 'MEMBER', '--vote', 'AYE']);
+  runBin(['vote', 'cast', '--dir', dir, '--motion', motion, '--actor', actor, '--role', 'MEMBER', '--vote', 'AYE']);
 
 describe('configuring and joining (ADR-0011 §1)', () => {
   it('init --remote publishes; join clones, checks the seals and turns on sync', async () => {
@@ -154,7 +154,7 @@ describe('sync on every act (ADR-0011 §2)', () => {
       assert.equal(v1.code, 0, v1.err);
       const v2 = await vote(a, 'bo');
       assert.equal(v2.code, 0, v2.err);
-      const tally = await runBin(['division', 'tally', '--dir', b, '--motion', 'm1']);
+      const tally = await runBin(['vote', 'tally', '--dir', b, '--motion', 'm1']);
       assert.equal(tally.code, 0, tally.err);
       assert.match(tally.out, /CARRIED/);
       // Every act is on both machines and the history is a single line.
@@ -186,7 +186,7 @@ describe('sync on every act (ADR-0011 §2)', () => {
         '#!/bin/sh',
         `if [ ! -e '${marker}' ]; then`,
         `  touch '${marker}'`,
-        `  node '${BIN}' division vote --dir '${a}' --motion m1 --actor bo --role MEMBER --vote AYE >/dev/null 2>&1`,
+        `  node '${BIN}' vote cast --dir '${a}' --motion m1 --actor bo --role MEMBER --vote AYE >/dev/null 2>&1`,
         'fi',
         'exit 0',
         '',
@@ -225,7 +225,7 @@ describe('shared pending acts and who may confirm (ADR-0011 §4)', () => {
     await call(w.a);
     await vote(w.b, 'ada');
     await vote(w.a, 'bo');
-    await runBin(['division', 'tally', '--dir', w.a, '--motion', 'm1']);
+    await runBin(['vote', 'tally', '--dir', w.a, '--motion', 'm1']);
   };
 
   it('an act staged on one machine is visible on the other, and is never on the branch', async () => {
@@ -300,9 +300,9 @@ describe('signed confirmations (ADR-0011 §5)', () => {
       await writeFile(join(dir, 'CHARTER.md'), charter.replace(/signed_confirmations: off/, 'signed_confirmations: required'));
       assert.equal((await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--speaker', 'steve', '--dir', dir])).code, 0);
       for (const args of [
-        ['division', 'call', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'],
-        ['division', 'vote', '--dir', dir, '--motion', 'm1', '--actor', 'ada', '--role', 'MEMBER', '--vote', 'AYE'],
-        ['division', 'tally', '--dir', dir, '--motion', 'm1'],
+        ['vote', 'open', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'],
+        ['vote', 'cast', '--dir', dir, '--motion', 'm1', '--actor', 'ada', '--role', 'MEMBER', '--vote', 'AYE'],
+        ['vote', 'tally', '--dir', dir, '--motion', 'm1'],
       ]) assert.equal((await runBin(args)).code, 0);
       await runBin(['assent', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);
       await fn(dir, root);

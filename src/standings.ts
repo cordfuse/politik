@@ -1,16 +1,16 @@
 /**
  * Standings — scoring a competitive protocol from the record.
  *
- * A tournament or league protocol runs as a series of Divisions; who fared how
+ * A tournament or league protocol runs as a series of votes; who fared how
  * is already in the record, so — like `integrity.ts` and `federation.ts` — this
  * is a pure read over the record, not new state. A "win" is voting with the side
- * a Division carried; elimination is the cull an `exit: elimination` protocol
+ * a vote carried; elimination is the cull an `exit: elimination` protocol
  * records (ADR-0007). Two rankings, because two questions get asked of a
  * tournament: who won the most (win-loss) and who lasted longest (survival).
  *
  * On `pairing`: Swiss / round-robin / single-elimination are 1v1-match formats,
- * and a Politik Division is an N-actor vote on a Motion — there is no match to
- * pair. Matchmaking needs a *match primitive* the Division model does not have;
+ * and a Politik vote is an N-actor vote on a Motion — there is no match to
+ * pair. Matchmaking needs a *match primitive* the vote model does not have;
  * that is an additive design, not a scoring read, and is deliberately not faked
  * here.
  *
@@ -24,7 +24,7 @@ export interface Standing {
   readonly actor: string;
   /** Current role, or null if the actor is no longer seated. */
   readonly seat: string | null;
-  /** Divisions won: voted with the side that carried (or lost, for rejected). */
+  /** votes won: voted with the side that carried (or lost, for rejected). */
   readonly wins: number;
   readonly losses: number;
   readonly eliminated: boolean;
@@ -42,7 +42,7 @@ export type RankBy = 'win-loss' | 'survival';
 
 /**
  * Score every actor who took part. A win is a vote on the carrying side of a
- * decided Division; a loss is a vote on the other side; an abstention is neither.
+ * decided vote; a loss is a vote on the other side; an abstention is neither.
  * Elimination and current seat come from the actor record.
  */
 export const standings = (log: string, by: RankBy = 'win-loss'): readonly Standing[] => {
@@ -110,7 +110,7 @@ export const standings = (log: string, by: RankBy = 'win-loss'): readonly Standi
     }
   }
 
-  // Score decided Divisions.
+  // Score decided votes.
   for (const [motion, decided] of carried) {
     const cast = votes.get(motion);
     if (cast === undefined) continue;

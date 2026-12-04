@@ -17,7 +17,7 @@ protocol:
     CHARTER: Pre-registered Agreement
     RECORD: Joint Report
     MOTION: Experimental Run
-    DIVISION: Result Interpretation
+    BALLOT: Result Interpretation
     ESCALATION: Arbitrator Ruling
     SUSPENSION: Joint Publication
     EXIT: Protocol Violation

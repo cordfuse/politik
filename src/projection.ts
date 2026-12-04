@@ -7,7 +7,7 @@
  *
  * A **provider** is optional, and this module is the seam. When one is
  * configured, governance acts are additionally projected onto the platform —
- * a Motion becomes a Pull Request, a Division becomes a review request, an
+ * a Motion becomes a Pull Request, a vote becomes a review request, an
  * Escalation becomes an Issue. When none is configured the session is complete
  * and correct without them.
  *
@@ -20,7 +20,7 @@
  *
  * Both hold under this split: git is the session, the platform is a projection
  * of it. Local sessions get the whole governance model; hosted sessions also
- * get the platform objects. Nothing about a Division changes because it was
+ * get the platform objects. Nothing about a vote changes because it was
  * mirrored to a review.
  *
  * ## The rule this module exists to keep
@@ -182,8 +182,8 @@ const attempt = async (
   }
 };
 
-/** Project a called Division onto a review request. */
-export const projectDivision = async (
+/** Project a called vote onto a review request. */
+export const projectBallot = async (
   provider: ScmProvider | null,
   log: string,
   motion: string,
@@ -195,15 +195,15 @@ export const projectDivision = async (
   if (reviewers.length === 0) return skipped('no reviewers named');
 
   return attempt('requestReview', async () => {
-    const division = await provider.requestReview(pr, reviewers);
-    return { ref: division.url, detail: `review requested on #${pr}` };
+    const vote = await provider.requestReview(pr, reviewers);
+    return { ref: vote.url, detail: `review requested on #${pr}` };
   });
 };
 
 /**
  * Project an Assent onto a merge — the act ADR-0004 defines Assent as.
  *
- * The Division decides and the Assent enacts; this is where enactment actually
+ * The vote decides and the Assent enacts; this is where enactment actually
  * reaches the world. Until it was wired, `politik assent` recorded a decision
  * that changed nothing.
  */

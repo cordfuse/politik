@@ -21,7 +21,7 @@ protocol:
     CHARTER: Working Agreement
     RECORD: Log
     MOTION: Proposal
-    DIVISION: Vote
+    BALLOT: Vote
     ESCALATION: Flag
     SUSPENSION: Paused
     EXIT: Left

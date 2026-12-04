@@ -45,7 +45,7 @@ describe('immutable Charter enforcement', () => {
 
       // Intact Charter — the act proceeds.
       assert.equal(
-        await run(['division', 'call', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY']),
+        await run(['vote', 'open', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY']),
         0,
         'an intact immutable Charter must permit acts',
       );
@@ -54,7 +54,7 @@ describe('immutable Charter enforcement', () => {
       await appendFile(join(dir, 'CHARTER.md'), '\n# sneaky mid-session edit\n');
 
       assert.equal(
-        await run(['division', 'call', '--dir', dir, '--motion', 'm2', '--actor', 'steve', '--role', 'AUTHORITY']),
+        await run(['vote', 'open', '--dir', dir, '--motion', 'm2', '--actor', 'steve', '--role', 'AUTHORITY']),
         1,
         'a tampered immutable Charter must refuse the act (EXIT.REFUSED)',
       );
@@ -78,7 +78,7 @@ describe('immutable Charter enforcement', () => {
       await appendFile(join(dir, 'CHARTER.md'), '\n# a legitimate amendment\n');
 
       assert.equal(
-        await run(['division', 'call', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY']),
+        await run(['vote', 'open', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY']),
         0,
         'parliamentary permits amendment — an edited Charter must not block acts',
       );

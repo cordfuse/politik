@@ -413,7 +413,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     // a record an actor can write is not a record.
     //
     // An agent may also act *through the CLI* during its turn — cast a vote,
-    // call a Division — and those acts write and commit these same files. The
+    // call a vote — and those acts write and commit these same files. The
     // record must keep them. So the files are read again after the turn, and a
     // change to them is lawful only when it reached the record the way the CLI
     // writes it: committed (nothing left dirty) and, for the record, purely
@@ -429,7 +429,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
         OWNED_BY_RECORD.includes(f) &&
         (dirtyAfter.includes(f) || (f === 'LOG.md' && !logAppended)),
     );
-    // Entries the CLI appended during the turn — votes, Divisions — kept as
+    // Entries the CLI appended during the turn — votes, votes — kept as
     // the base the turn's own entry is appended to.
     const recordBase = logAppended ? logAfter : log;
     const actsDuringTurn = logAppended
@@ -545,7 +545,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     // The slot is consumed by the record commit, not by winning the lock.
     claimSlot(envelope);
 
-    // Quorum is carried forward untouched. A turn is not a Division, and
+    // Quorum is carried forward untouched. A turn is not a vote, and
     // `present` counts actors eligible to vote — it was previously being
     // overwritten with the leftover broadcast slot count, which is a different
     // quantity entirely and made the figure meaningless.
