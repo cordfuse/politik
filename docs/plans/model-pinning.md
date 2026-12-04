@@ -137,6 +137,29 @@ Built as decided. Typecheck clean; 746 tests pass (capability tests removed; new
   motion had no text to review (one declined, one escalated) — a gap in the test
   setup, not the engine.
 
+**Full session, real agents** (majority-vote, quorum 2, Charter seat restricted to
+`agents: [claude-code, codex-cli]`, `models: [claude-haiku-5-5, gpt-6-luna]`):
+- Hiring a model or agent the seat does not allow was refused, naming the allowed set.
+- op-1 (claude-code, claude-haiku-5-5) and op-2 (codex-cli, gpt-6-luna) each read a
+  real motion (require passing CI before merge) and voted YES from inside their own
+  turns, under their own handles. op-1 verified; op-2 unverified.
+- Tally: carried 2–0, quorum met. Enacted.
+- op-1 removed by a carried removal vote (op-2 and a human member YES, op-1 NO),
+  disputed its removal, and was reinstated (UPHELD). The new hire entry kept
+  `claude-code` / `claude-haiku-5-5`, and op-1's next turn was verified.
+- Cost: $0.0105 measured, ~307k tokens; Codex turns unmeasured (no cost reported).
+
+**README example as written:** hire op-1 with `--agent claude-code --model
+claude-opus-5-5`, then `politik run --actor op-1 --task "Draft and commit a motion
+to adopt trunk-based development."` — Opus tabled
+`motions/0001-adopt-trunk-based-development.md`; turn verified; $0.32.
+
+**Gap found:** a seat's `agents:` and `models:` are independent lists, so a seat
+allowing `[claude-code, codex-cli]` and `[claude-haiku-5-5, gpt-6-luna]` also accepts
+claude-code with gpt-6-luna. Such a turn would fail at the agent (or be recorded as
+a mismatch), so nothing wrong is recorded as right, but the hire should refuse it.
+Options in the PR discussion.
+
 ## Follow-up
 
 - Codex verification: Codex writes the model to its own session files (keyed by
