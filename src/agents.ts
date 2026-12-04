@@ -308,7 +308,7 @@ export const composePrompt = (context: PromptContext): string => {
     context.escalation_enabled === false
       ? 'This protocol has no escalation: there is no escalation and no appeal. ' +
         'Decide within your mandate, or exit. A decision here is final.'
-      : 'If you believe the correct action requires a verb you do not hold, file a ' +
+      : 'If you believe the correct action requires a verb you do not hold, raise an ' +
         'escalation instead of proceeding.',
     '',
     '## Charter',

@@ -23,7 +23,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { findAgent, composePrompt, type AgentSpec } from './agents.ts';
-import type { Role, Verb } from './canon.ts';
+import { ROLE_VERBS, type Role, type Verb } from './canon.ts';
 import { parseCharter, type Charter } from './charter.ts';
 import { parseEnvelope, claimSlot, type Envelope } from './envelope.ts';
 import { standForElection, bowOut, type ElectionOptions } from './election.ts';
@@ -314,7 +314,10 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     const prompt = composePrompt({
       envelope,
       role: options.role,
-      verbs: options.verbs ?? ['READ', 'WRITE', 'ESCALATE'],
+      // The role's own verbs, minus ESCALATE where the protocol allows no appeals.
+      // A fixed READ/WRITE/ESCALATE list here told voting roles they could not vote.
+      verbs: options.verbs ?? (ROLE_VERBS[options.role] ?? ['READ'])
+        .filter((v) => v !== 'ESCALATE' || charter.session.escalation !== 'disabled'),
       protocol: charter.protocol,
       standing_orders: charter.body,
       log_excerpt: recentRecord(log),

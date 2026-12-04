@@ -90,6 +90,19 @@ export const VERBS = [
 
 export type Verb = (typeof VERBS)[number];
 
+/**
+ * The verbs each role holds by default — the same table the role files state.
+ * A Charter may grant more; an agent is told exactly these unless the caller
+ * passes its own list.
+ */
+export const ROLE_VERBS: Readonly<Record<Role, readonly Verb[]>> = Object.freeze({
+  AUTHORITY: VERBS,
+  DELEGATE: VERBS.filter((v) => v !== 'DISSOLVE'),
+  OPERATOR: ['READ', 'WRITE', 'VOTE', 'ESCALATE', 'SPAWN'],
+  MEMBER: ['READ', 'VOTE', 'ESCALATE'],
+  OBSERVER: ['READ'],
+});
+
 /* -------------------------------------------------------------------------- */
 /* States                                                                      */
 /* -------------------------------------------------------------------------- */
