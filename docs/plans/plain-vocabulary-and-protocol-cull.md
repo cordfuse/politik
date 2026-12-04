@@ -447,7 +447,7 @@ both new resolution rules, the enact fix and distinctness).
 
 ---
 
-## Phase 4 — Dogfood: done (except the owner confirmation check)
+## Phase 4 — Dogfood: done
 
 Real agents: claude-code and codex-cli, seated with `politik run`, voting,
 vetoing and escalating from inside their own turns. Every protocol run to its
@@ -489,22 +489,21 @@ Agent behaviour worth noting for the research: agents refused to rubber-stamp.
 Claude voted against its own motions twice when they were weak; Codex escalated
 rather than follow a task that directed its vote.
 
-**Still open:** the owner confirmation check needs Steve at a real terminal
-(`politik confirm <id>` refuses inside a harness by design).
+**Owner confirmation check: passed.** Two acts staged from a harness; Steve, in
+his own terminal, confirmed one (`politik confirm` showed the act and required
+the id typed back, then recorded it) and rejected the other (nothing recorded).
 
 ## Handoff — next session starts here
 
 Branch `feat/v0.6.0`. Phases 1–4 done. Remaining:
 
-1. **Owner confirmation check** (Steve, a few commands): stage an act from a
-   harness under `--owner-confirmation required`, Steve runs `politik confirm
-   <id>` in his own terminal, then `politik reject` on a second staged act.
-2. **Phase 5 — documentation deep scan**, per the phase 5 section above:
+1. **Phase 5 — documentation deep scan**, per the phase 5 section above:
    README, POLITIK-ARCHITECTURE (approved targeted edits + amendment log),
    RUNTIME, PROTOCOLS, EXECUTION, RESEARCH (full rewrite as scoped), CLAUDE.md,
    protocols/CONTRIBUTING.md, docs/; ADR-0012 and ADR-0013; check every command
    against `politik --help` and every claim against the code. Note for the docs:
    exit policy semantics, `--removes`, resolution `owner` / `both-sides`, veto
-   rejects at tally, AGENT_TURN, the Charter lock on the opening entry.
-3. Then the single `feat/v0.6.0` PR + NAS description dump; release on Steve's
+   rejects at tally, AGENT_TURN, the Charter lock on the opening entry. Also
+   reword the confirm prompt heading "Constitutional act —" (leftover jargon).
+2. Then the single `feat/v0.6.0` PR + NAS description dump; release on Steve's
    explicit "ship it".
