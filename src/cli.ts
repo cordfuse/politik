@@ -2348,7 +2348,8 @@ const translateEntryType = (type: string): string => {
     STATE_SNAPSHOT: 'Checkpoint',
     SESSION_CLOSED: 'Session closed',
   };
-  return map[type] ?? type.toLowerCase().replace(/_/g, ' ');
+  const plain = type.toLowerCase().replace(/_/g, ' ');
+  return map[type] ?? plain.charAt(0).toUpperCase() + plain.slice(1);
 };
 
 /** `politik integrity` — read the record for bad-faith patterns (integrity.ts). */
