@@ -444,3 +444,67 @@ unanimous-vote       vote: rejected, nobody eliminated, session open | owner rem
 Tests: 746 → 737 (removed tests covered `mode`, `no_record`, archetypes and the
 cut protocols; added tests cover exit policy, removal votes, the Charter lock,
 both new resolution rules, the enact fix and distinctness).
+
+---
+
+## Phase 4 — Dogfood: done (except the owner confirmation check)
+
+Real agents: claude-code and codex-cli, seated with `politik run`, voting,
+vetoing and escalating from inside their own turns. Every protocol run to its
+distinguishing rule; ledger measured real cost (majority-vote run: $0.61, ~895k
+tokens).
+
+| Protocol | Result |
+|---|---|
+| majority-vote | agents tabled, voted, removed a member by removal vote; owner refused a solo removal; agent escalation suspended, ruling resumed; misconduct report; close |
+| unanimous-vote | a Codex NO blocked unanimity; enact of the rejected motion refused; removals refused; a unanimous vote closed the session (verdict) |
+| single-decider | vote refused; owner enacted directly; Codex declined to appeal (prompt says no appeals); owner removed alone |
+| elimination-rounds | Codex eliminated in round 1; a two-actor tie broken by the owner eliminated the loser and closed on the last one standing |
+| panel-review | removal vote kept the session open; a Codex veto rejected the paper; both agents independently voted NO on a revision with a weak method |
+| adversarial-review | Codex (opposing) voted NO and blocked a 1-0 proposing side; Charter edit refused |
+| shared session | vote cast from a second clone counted; the clone synced the result |
+
+Bugs found and fixed, one commit each (all with regression tests):
+
+1. Agents were told READ/WRITE/ESCALATE whatever their role, so voting roles
+   were told they could not vote (`931a4e2`).
+2. Codex's read-only sandbox blocked every CLI act (`bb3f5ae`, test `614cc78`).
+3. Every turn was recorded MOTION_TABLED, even a review (`2d39ea9`, now AGENT_TURN).
+4. Breaking a tie skipped the cull, removal votes and termination, so
+   elimination-rounds could never reach its last one standing (`ff67084`).
+5. A domain-veto role was not told it held VETO (`8d55ecb`).
+6. The prompt banned writing LOG.md without saying `politik` commands are how
+   to act; Codex declined a veto (`958001d`).
+7. A standing veto did not stop a vote carrying, so panel-review's veto did
+   nothing (`ae25773`).
+8. A vote could be tallied while the session was suspended — Codex caught this
+   one itself and escalated (`c2ab9d4`).
+9. adversarial-review had no DELEGATE seat, so the opposing side could never
+   vote (`a7d53c5`).
+
+Plus wording leftovers the rename missed because a line break split the phrase
+(`c0abb1a`, `958001d`).
+
+Agent behaviour worth noting for the research: agents refused to rubber-stamp.
+Claude voted against its own motions twice when they were weak; Codex escalated
+rather than follow a task that directed its vote.
+
+**Still open:** the owner confirmation check needs Steve at a real terminal
+(`politik confirm <id>` refuses inside a harness by design).
+
+## Handoff — next session starts here
+
+Branch `feat/v0.6.0`. Phases 1–4 done. Remaining:
+
+1. **Owner confirmation check** (Steve, a few commands): stage an act from a
+   harness under `--owner-confirmation required`, Steve runs `politik confirm
+   <id>` in his own terminal, then `politik reject` on a second staged act.
+2. **Phase 5 — documentation deep scan**, per the phase 5 section above:
+   README, POLITIK-ARCHITECTURE (approved targeted edits + amendment log),
+   RUNTIME, PROTOCOLS, EXECUTION, RESEARCH (full rewrite as scoped), CLAUDE.md,
+   protocols/CONTRIBUTING.md, docs/; ADR-0012 and ADR-0013; check every command
+   against `politik --help` and every claim against the code. Note for the docs:
+   exit policy semantics, `--removes`, resolution `owner` / `both-sides`, veto
+   rejects at tally, AGENT_TURN, the Charter lock on the opening entry.
+3. Then the single `feat/v0.6.0` PR + NAS description dump; release on Steve's
+   explicit "ship it".
