@@ -240,7 +240,7 @@ describe('the owner\'s confirmation — pending acts (ADR-0010 §2)', () => {
       await convene(dir);
       const rule = await runBin(['rule', '--dir', dir, '--actor', 'steve', '--outcome', 'UPHELD', '--body', 'sustained'], HARNESS);
       assert.equal(rule.code, 3, rule.err);
-      const pro = await runBin(['close', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY', '--trigger', 'objective_met'], HARNESS);
+      const pro = await runBin(['close', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY', '--trigger', 'TRIGGER_OWNER'], HARNESS);
       assert.equal(pro.code, 3, pro.err);
       assert.equal((await pendingIds(dir)).length, 2);
     });

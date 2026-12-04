@@ -265,3 +265,15 @@ describe('adversarial-review — the opposing side has a seat', () => {
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
 });
+
+describe('close', () => {
+  it('refuses a trigger that does not exist', async () => {
+    const dir = await open('majority-vote');
+    try {
+      const r = await run(['close', '--dir', dir, ...asOwner, '--trigger', 'TRIGGER_MADE_UP']);
+      assert.notEqual(r.code, 0);
+      assert.match(r.out, /--trigger must be one of/);
+      assert.match((await run(['status', '--dir', dir])).out, /CONVENED/);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+});

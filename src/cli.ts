@@ -69,7 +69,7 @@ import {
   type Protocol,
 } from './protocol.ts';
 import { reviewIntegrity } from './integrity.ts';
-import { checkTermination, isTerminationPolicy, lastStanding, closeSession, type Trigger } from './closing.ts';
+import { TRIGGERS, checkTermination, isTerminationPolicy, lastStanding, closeSession, type Trigger } from './closing.ts';
 import { RECORD_TYPES, appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import type { FileWrite } from './scm.ts';
 
@@ -2523,12 +2523,17 @@ const cmdClose = async (argv: readonly string[]): Promise<number> => {
     err(`close: no readable STATE.json in ${dir}`);
     return EXIT.USAGE;
   }
+  // Checked before staging, so an invalid trigger is never staged for confirmation.
+  const trigger = (values.trigger ?? 'TRIGGER_OWNER') as Trigger;
+  if (!(TRIGGERS as readonly string[]).includes(trigger)) {
+    err(`close: --trigger must be one of ${TRIGGERS.join(' | ')}`);
+    return EXIT.USAGE;
+  }
   const gated = await awaitOwner('close', argv, dir,
-    `Close the session as ${values.actor} (trigger: ${values.trigger ?? 'TRIGGER_OWNER'}) — seal the record`);
+    `Close the session as ${values.actor} (trigger: ${trigger}) — seal the record`);
   if (gated !== null) return gated;
 
   const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
-  const trigger = (values.trigger ?? 'TRIGGER_OWNER') as Trigger;
 
   try {
     const result = closeSession(

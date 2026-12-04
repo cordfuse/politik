@@ -62,7 +62,7 @@ describe('immutable Charter enforcement', () => {
       // Close remains available — a compromised session can still be closed.
       assert.equal(
         await run(['close', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
-          '--trigger', 'objective_met', '--summary', 'closing a tampered session']),
+          '--trigger', 'TRIGGER_OWNER', '--summary', 'closing a tampered session']),
         0,
         'close must stay available even when the immutable Charter was edited',
       );

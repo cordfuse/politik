@@ -59,7 +59,7 @@ describe('a governance act leaves nothing uncommitted', () => {
         'ruling file must be committed, not left untracked');
 
       await run(['close', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
-        '--trigger', 'objective_met', '--summary', 'done']);
+        '--trigger', 'TRIGGER_OWNER', '--summary', 'done']);
       assert.equal(await porcelain(dir), '',
         'closing seal must be committed — "the record is sealed" must be true on git');
     } finally {
