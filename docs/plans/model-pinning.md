@@ -1,7 +1,7 @@
 # Plan — Model Pinning, Actor and Role Files Removed
 
 **Attribution:** Steve Krisjanovs, Cordfuse
-**Status:** Scoped and decided; in progress
+**Status:** Built on `feat/v0.6.2-model-pinning`; awaiting merge
 **Target release:** v0.6.2 (breaking; acceptable pre-1.0 with no users yet)
 **Parent:** [`CLAUDE.md`](../../CLAUDE.md) · supersedes the capability half of
 [ADR-0013](../adr/0013-rule-defined-protocols.md)
@@ -117,3 +117,29 @@ arm puts three OPERATORs from three vendors in the same seat, so a single
 - Ranking or substituting models ("use the best available").
 - Per-turn model changes within one actor.
 - Usage parsing for antigravity and copilot (tracked separately).
+
+## Results
+
+Built as decided. Typecheck clean; 746 tests pass (capability tests removed; new
+`tests/model-pinning.test.ts`, model-pin end-to-end tests in
+`tests/run-turn.test.ts`, reinstate-keeps-model in `tests/actors.test.ts`).
+
+**Dogfood, real agents:**
+- claude-code hired with `--model claude-haiku-5-5` — the turn ran Haiku and was
+  recorded `claude-haiku-5-5 (verified)`.
+- codex-cli hired with `--model gpt-6-luna` — the model was passed; Codex's JSON
+  events (`thread.started`, `turn.started`, `item.completed`, `turn.completed`)
+  carry no model, so the turn was recorded `unverified`, as designed.
+- Forced mismatch: claude-code hired with the alias `haiku` — the agent reported
+  `claude-haiku-5-5`, `MODEL_MISMATCH` was appended and the turn failed. The error
+  now tells the user to pin the full id; ADR-0014 notes that aliases fail.
+- Both agents acted under their own handles. Neither voted, because the test
+  motion had no text to review (one declined, one escalated) — a gap in the test
+  setup, not the engine.
+
+## Follow-up
+
+- Codex verification: Codex writes the model to its own session files (keyed by
+  the `thread_id` it prints). Reading them would verify Codex pins, but depends
+  on another tool's private file layout.
+- Usage parsing (and so model verification) for antigravity and copilot.
