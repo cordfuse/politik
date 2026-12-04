@@ -106,7 +106,7 @@ Usage
   politik protocol new <name> [--out <dir>]
   politik validate <charter.md> [--protocol <name>]
   politik init --charter <path> --owner <handle> [--dir <dir>] [--guid <id>] [--standalone] [--remote <url>]
-  politik run --agent <id> --actor <h> --role <ROLE> (--task <text> | --claim)
+  politik run --actor <h> [--agent <id>] [--role <ROLE>] (--task <text> | --claim)   # agent and model come from the hire
   politik vote open --motion <id> --actor <h> --role <ROLE> [--reviewers a,b] [--removes <handle>]
   politik vote cast --motion <id> --actor <h> --role <ROLE> --vote YES|NO|ABSTAIN
   politik vote tally --motion <id>
@@ -118,7 +118,8 @@ Usage
   politik escalate --actor <h> --role <ROLE> --title <t> --body <text> [--seq <n>]
   politik rule --seq <n> --actor <h> --outcome UPHELD|REVERSED|NOTED --body <text>
   politik challenge --actor <delegate> --against <action> --grounds <text> [--window <min>]
-  politik actor hire|promote|demote|exit|veto|spawn ... (see below)
+  politik actor hire --subject <h> --seat <ROLE> [--agent <id> [--model <id>]] --actor <owner> --role AUTHORITY
+  politik actor promote|demote|exit|veto|spawn ... (see below)
   politik actor dispute --actor <removed> --grounds <text>          # challenge one's own removal
   politik actor reinstate --subject <h> --actor <owner> --ruling UPHELD|REVERSED
   politik actor list
@@ -1856,7 +1857,7 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
 
     if (verb === 'hire') {
       if (values.subject === undefined || values.seat === undefined) {
-        err('actor hire: --subject and --seat are required'); return EXIT.USAGE;
+        err('actor hire: --subject and --seat are required (machine actors also take --agent <id> [--model <id>])'); return EXIT.USAGE;
       }
       // The agent and model are fixed at hire and recorded in the log (ADR-0014).
       if (values.agent !== undefined) {
