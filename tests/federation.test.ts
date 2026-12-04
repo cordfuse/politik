@@ -110,7 +110,7 @@ describe('detectCascades — a fault repeating across siblings', () => {
   it('does not trigger for a single fault, or for different causes', () => {
     const one = buildTree([parent(), child('a', suspended('POINT_OF_ORDER'))], '/t');
     assert.equal(detectCascades(one, '2026-08-10T00:00:00Z').length, 0);
-    const mixed = buildTree([parent(), child('a', suspended('POINT_OF_ORDER')), child('b', suspended('CONSTITUTIONAL_CRISIS'))], '/t');
+    const mixed = buildTree([parent(), child('a', suspended('POINT_OF_ORDER')), child('b', suspended('MISCONDUCT'))], '/t');
     assert.equal(detectCascades(mixed, '2026-08-10T00:00:00Z').length, 0);
   });
 

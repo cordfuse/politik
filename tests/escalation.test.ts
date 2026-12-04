@@ -170,22 +170,22 @@ describe('constitutional constraints on ruling', () => {
   });
 
   it('refuses to lift a suspension raised for a different cause', () => {
-    const crisis = createState({
+    const misconduct = createState({
       session_guid: 'session-1',
       protocol: 'parliamentary',
       state: 'SUSPENDED',
       quorum: { required: 2, present: 2 },
       updated_at: '2026-04-08T14:30:00Z',
       suspension: {
-        cause: 'CONSTITUTIONAL_CRISIS',
+        cause: 'MISCONDUCT',
         since: '2026-04-08T14:30:00Z',
         record_ref: null,
         escalation_ref: null,
       },
     });
     assert.throws(
-      () => commitRuling({ ...base, role: 'AUTHORITY', state: crisis }, FILED.log),
-      /CONSTITUTIONAL_CRISIS/,
+      () => commitRuling({ ...base, role: 'AUTHORITY', state: misconduct }, FILED.log),
+      /MISCONDUCT/,
     );
   });
 });

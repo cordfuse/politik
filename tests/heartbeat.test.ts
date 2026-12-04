@@ -147,7 +147,7 @@ describe('resume', () => {
   });
 
   it('refuses to resume a SUSPENDED proceeding — that would route around governance', () => {
-    for (const cause of ['POINT_OF_ORDER', 'CONSTITUTIONAL_CRISIS', 'OWNER_ORDER'] as const) {
+    for (const cause of ['POINT_OF_ORDER', 'MISCONDUCT', 'OWNER_ORDER'] as const) {
       const suspended = createState({
         ...CONVENED,
         state: 'SUSPENDED',

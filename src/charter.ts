@@ -149,7 +149,7 @@ export interface Constituency {
 /**
  * Constitutional-capture mitigations (RUNTIME.md § Constitutional Capture).
  *
- * These were implemented in `src/crisis.ts` but never parsed, so the YAML the
+ * These were implemented in `src/misconduct.ts` but never parsed, so the YAML the
  * documentation shows was inert — an owner could declare a Witness Council and
  * get nothing. Parsed here so the declaration has effect.
  */

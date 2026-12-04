@@ -95,7 +95,7 @@ export type Verb = (typeof VERBS)[number];
 /* -------------------------------------------------------------------------- */
 
 /**
- * The five valid states of a proceeding. CONSTITUTIONAL_CRISIS is deliberately
+ * The five valid states of a proceeding. MISCONDUCT is deliberately
  * absent — it is a *cause of suspension*, not a state (ADR-0003).
  */
 export const STATES = [
@@ -122,7 +122,7 @@ export const SUSPENSION_CAUSES = [
   'POINT_OF_ORDER',
   'OWNER_ORDER',
   'DISPUTED_EXIT',
-  'CONSTITUTIONAL_CRISIS',
+  'MISCONDUCT',
   'DEADLOCK',
 ] as const;
 

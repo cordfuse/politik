@@ -38,9 +38,9 @@ describe('CANON shape', () => {
 });
 
 describe('ADR conformance', () => {
-  it('CONSTITUTIONAL_CRISIS is a suspension cause, not a state (ADR-0003)', () => {
-    assert.ok(!(STATES as readonly string[]).includes('CONSTITUTIONAL_CRISIS'));
-    assert.ok(isSuspensionCause('CONSTITUTIONAL_CRISIS'));
+  it('MISCONDUCT is a suspension cause, not a state (ADR-0003)', () => {
+    assert.ok(!(STATES as readonly string[]).includes('MISCONDUCT'));
+    assert.ok(isSuspensionCause('MISCONDUCT'));
   });
 
   it('DEADLOCK is a suspension cause (ADR-0004)', () => {
@@ -57,7 +57,7 @@ describe('ADR conformance', () => {
       'POINT_OF_ORDER',
       'OWNER_ORDER',
       'DISPUTED_EXIT',
-      'CONSTITUTIONAL_CRISIS',
+      'MISCONDUCT',
       'DEADLOCK',
     ]);
   });

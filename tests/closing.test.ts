@@ -216,7 +216,7 @@ describe('constraints', () => {
     );
   });
 
-  it('refuses to close a session in CONSTITUTIONAL_CRISIS', () => {
+  it('refuses to close a session in MISCONDUCT', () => {
     const captured = createState({
       session_guid: 'session-1',
       protocol: 'parliamentary',
@@ -224,7 +224,7 @@ describe('constraints', () => {
       quorum: { required: 2, present: 2 },
       updated_at: '2026-04-09T20:00:00Z',
       suspension: {
-        cause: 'CONSTITUTIONAL_CRISIS',
+        cause: 'MISCONDUCT',
         since: '2026-04-09T20:00:00Z',
         record_ref: null,
         escalation_ref: null,

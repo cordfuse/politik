@@ -99,7 +99,7 @@ describe('session opening — success', () => {
     assert.ok(!/paths:\s*\n\s*- 'escalations\/\*/.test(wf));
   });
 
-  it('resumes only a Point of Order — never a crisis or an owner order', () => {
+  it('resumes only a Point of Order — never a misconduct or an owner order', () => {
     const wf = files.get('.github/workflows/ruling.yml') ?? '';
     assert.match(wf, /CAUSE" = "POINT_OF_ORDER"/);
   });

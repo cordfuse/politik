@@ -62,7 +62,7 @@ describe('suspension invariant', () => {
       ...base,
       state: 'SUSPENDED',
       suspension: {
-        cause: 'CONSTITUTIONAL_CRISIS',
+        cause: 'MISCONDUCT',
         since: base.updated_at,
         record_ref: 'LOG.md#L482',
         escalation_ref: 'escalations/2026-04-08-001.md',

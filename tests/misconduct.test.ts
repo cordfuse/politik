@@ -2,14 +2,14 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  CrisisError,
+  MisconductError,
   checkCapture,
   externalReview,
-  fileCrisis,
+  reportMisconduct,
   filings,
-  suspendForCrisis,
+  suspendForMisconduct,
   type WitnessCouncil,
-} from '../src/crisis.ts';
+} from '../src/misconduct.ts';
 import { createState } from '../src/state.ts';
 import { closeSession } from '../src/closing.ts';
 
@@ -30,7 +30,7 @@ const file = (
   role: 'OPERATOR' | 'MEMBER' | 'OBSERVER' | 'AUTHORITY' | 'DELEGATE',
   witness: WitnessCouncil | null = null,
 ) =>
-  fileCrisis(
+  reportMisconduct(
     {
       at: AT,
       actor,
@@ -66,7 +66,7 @@ describe('standing to file', () => {
     const witness: WitnessCouncil = {
       enabled: true,
       roles: ['OBSERVER'],
-      can_file: 'CONSTITUTIONAL_CRISIS',
+      can_file: 'MISCONDUCT',
     };
     assert.equal(filings(file(BASE, 'gallery', 'OBSERVER', witness)).length, 1);
   });
@@ -74,7 +74,7 @@ describe('standing to file', () => {
   it('refuses a filing with no grounds', () => {
     assert.throws(
       () =>
-        fileCrisis(
+        reportMisconduct(
           { at: AT, actor: 'a', role: 'OPERATOR', grounds: '  ', against: 's', state: CONVENED },
           BASE,
         ),
@@ -115,7 +115,7 @@ describe('supermajority threshold', () => {
     const witness: WitnessCouncil = {
       enabled: true,
       roles: ['OBSERVER'],
-      can_file: 'CONSTITUTIONAL_CRISIS',
+      can_file: 'MISCONDUCT',
     };
     const check = checkCapture(file(BASE, 'gallery', 'OBSERVER', witness), 8, witness);
     assert.ok(check.triggered, 'a witness must trigger regardless of bench size');
@@ -141,27 +141,27 @@ describe('suspension', () => {
     return h;
   };
 
-  it('suspends with cause CONSTITUTIONAL_CRISIS', () => {
+  it('suspends with cause MISCONDUCT', () => {
     const h = captured();
-    const result = suspendForCrisis(checkCapture(h, 2), AT, CONVENED, h);
+    const result = suspendForMisconduct(checkCapture(h, 2), AT, CONVENED, h);
     assert.equal(result.state.state, 'SUSPENDED');
-    assert.equal(result.state.suspension?.cause, 'CONSTITUTIONAL_CRISIS');
+    assert.equal(result.state.suspension?.cause, 'MISCONDUCT');
   });
 
   it('refuses to suspend below the threshold', () => {
     const h = file(BASE, 'alpha', 'OPERATOR');
-    assert.throws(() => suspendForCrisis(checkCapture(h, 2), AT, CONVENED, h), CrisisError);
+    assert.throws(() => suspendForMisconduct(checkCapture(h, 2), AT, CONVENED, h), MisconductError);
   });
 
   it('attributes the suspension to RECORD, not to a participant', () => {
     const h = captured();
-    const result = suspendForCrisis(checkCapture(h, 2), AT, CONVENED, h);
+    const result = suspendForMisconduct(checkCapture(h, 2), AT, CONVENED, h);
     assert.equal(result.entry.actor, 'RECORD');
   });
 
   it('cannot be closed away — the receipts must survive', () => {
     const h = captured();
-    const suspended = suspendForCrisis(checkCapture(h, 2), AT, CONVENED, h);
+    const suspended = suspendForMisconduct(checkCapture(h, 2), AT, CONVENED, h);
     assert.throws(
       () =>
         closeSession(
@@ -177,7 +177,7 @@ describe('external review', () => {
   const suspended = () => {
     let h = file(BASE, 'alpha', 'OPERATOR');
     h = file(h, 'bravo', 'OPERATOR');
-    return suspendForCrisis(checkCapture(h, 2), AT, CONVENED, h);
+    return suspendForMisconduct(checkCapture(h, 2), AT, CONVENED, h);
   };
 
   const base = {
@@ -186,7 +186,7 @@ describe('external review', () => {
     reasons: 'The filings are made out on the record.',
   } as const;
 
-  it('refuses the accused ruling on their own crisis', () => {
+  it('refuses the accused ruling on their own misconduct', () => {
     const s = suspended();
     assert.throws(
       () =>
@@ -194,18 +194,18 @@ describe('external review', () => {
           { ...base, reviewer: 'corrupt-owner', ruling: 'DISMISSED', state: s.state },
           s.log,
         ),
-      /subject of this crisis and may not rule on it/,
+      /subject of this misconduct and may not rule on it/,
     );
   });
 
-  it('keeps the session suspended when the crisis is UPHELD', () => {
+  it('keeps the session suspended when the misconduct is UPHELD', () => {
     const s = suspended();
     const result = externalReview(
       { ...base, reviewer: 'external', ruling: 'UPHELD', state: s.state },
       s.log,
     );
     assert.equal(result.state.state, 'SUSPENDED');
-    assert.equal(result.state.suspension?.cause, 'CONSTITUTIONAL_CRISIS');
+    assert.equal(result.state.suspension?.cause, 'MISCONDUCT');
   });
 
   it('resumes the session only when DISMISSED', () => {
@@ -230,14 +230,14 @@ describe('external review', () => {
     );
   });
 
-  it('refuses to review a session that is not in crisis', () => {
+  it('refuses to review a session that is not in misconduct', () => {
     assert.throws(
       () =>
         externalReview(
           { ...base, reviewer: 'external', ruling: 'UPHELD', state: CONVENED },
           BASE,
         ),
-      /not in constitutional crisis/,
+      /not in misconduct/,
     );
   });
 });

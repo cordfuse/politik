@@ -318,7 +318,7 @@ jobs:
           STATE=$(node -e "console.log(JSON.parse(require('fs').readFileSync('STATE.json','utf8')).state)")
           CAUSE=$(node -e "const s=JSON.parse(require('fs').readFileSync('STATE.json','utf8'));console.log(s.suspension?.cause ?? '')")
 
-          # Only a Point of Order resumes this way. A constitutional crisis
+          # Only a Point of Order resumes this way. A misconduct
           # requires external review, and an owner order is the owner's to
           # lift — resuming around either would route past the governance that
           # stopped the session.

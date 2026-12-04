@@ -29,7 +29,7 @@ export * from './log.ts';
 export * from './heartbeat.ts';
 export * from './lockfs.ts';
 export * from './charter.ts';
-export * from './crisis.ts';
+export * from './misconduct.ts';
 export * from './init.ts';
 export * from './ledger.ts';
 export * from './scm.ts';

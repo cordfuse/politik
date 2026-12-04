@@ -290,7 +290,7 @@ export const exitActor = (input: ExitInput, log: string): {
   }
   if (seat.role === 'AUTHORITY') {
     throw new ActorError(
-      'AUTHORITY cannot be removed from within the session — that is a constitutional crisis, not an exit',
+      'AUTHORITY cannot be removed from within the session — that is a misconduct, not an exit',
     );
   }
 

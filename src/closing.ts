@@ -229,8 +229,8 @@ export interface CloseResult {
  *    authority.
  *  - An already-closed session cannot be closed twice — the record is
  *    sealed, and a second seal would be a post-seal write.
- *  - A session in CONSTITUTIONAL_CRISIS cannot be closed. RUNTIME.md is
- *    explicit that a crisis suspends rather than closes, precisely so a
+ *  - A session in MISCONDUCT cannot be closed. RUNTIME.md is
+ *    explicit that a misconduct suspends rather than closes, precisely so a
  *    captured AUTHORITY cannot dissolve the session before evidence
  *    accumulates. The substrate must survive a premature dissolution.
  */
@@ -246,9 +246,9 @@ export const closeSession = (
       `DISSOLVE is an AUTHORITY verb — ${input.actor} is ${input.role}`,
     );
   }
-  if (input.state.suspension?.cause === 'CONSTITUTIONAL_CRISIS') {
+  if (input.state.suspension?.cause === 'MISCONDUCT') {
     throw new CloseError(
-      'a session in CONSTITUTIONAL_CRISIS cannot be closed — it suspends pending external review',
+      'a session in MISCONDUCT cannot be closed — it suspends pending external review',
     );
   }
 

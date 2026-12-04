@@ -269,7 +269,7 @@ humans following a session they do not participate in, and for agents gathering
 context for a later sitting.
 
 A Charter may grant a specific Gallery member the right to file a
-CONSTITUTIONAL_CRISIS escalation. That is the one exception to "no floor
+MISCONDUCT escalation. That is the one exception to "no floor
 rights", and it exists so that capture of the House can be reported by someone
 outside it.
 
@@ -367,7 +367,7 @@ export const LABEL_TAXONOMY: readonly LabelSpec[] = Object.freeze([
   { name: 'vote', color: '1D76DB', description: 'BALLOT — a vote is opened' },
   { name: 'point-of-order', color: 'B60205', description: 'ESCALATION — awaiting an owner ruling' },
   { name: 'ruling', color: '5319E7', description: 'An owner ruling on a Point of Order' },
-  { name: 'constitutional-crisis', color: '000000', description: 'SUSPENSION — cause CONSTITUTIONAL_CRISIS; external review required' },
+  { name: 'constitutional-misconduct', color: '000000', description: 'SUSPENSION — cause MISCONDUCT; external review required' },
   { name: 'fault', color: 'D93F0B', description: 'SESSION_FAULT — an action failed' },
   { name: 'fault-critical', color: '990000', description: 'SESSION_FAULT_CRITICAL — irrecoverable' },
   { name: 'committee', color: 'FBCA04', description: 'SPAWN — referred to a sub-session' },
@@ -463,7 +463,7 @@ politik run --agent claude-code --actor <a> --role OPERATOR --task "..."
 \`\`\`
 
 More verbs: \`actor hire|promote|demote|exit|dispute|reinstate\`, \`escalate\` /
-\`rule\` (Points of Order), \`crisis\`, \`conflict\`, \`challenge\`, \`pair\` / \`match\`
+\`rule\` (Points of Order), \`misconduct\`, \`conflict\`, \`challenge\`, \`pair\` / \`match\`
 (tournaments), \`close\` (seal the session). \`politik --help\` lists everything,
 and the CLI's own errors name the flags each command needs.
 

@@ -57,9 +57,9 @@ import {
   spawnChild, veto, vetoOutstanding, type ExitType,
 } from './actors.ts';
 import {
-  checkCapture, externalReview, fileCrisis, suspendForCrisis,
-  type CrisisRuling,
-} from './crisis.ts';
+  checkCapture, externalReview, reportMisconduct, suspendForMisconduct,
+  type MisconductRuling,
+} from './misconduct.ts';
 import {
   breakDeadlock, openBallot, castVote, cull, ballotOpened, ballotDecided, enactMotion,
   isExitPolicy, isResolution, recordOutcome, suspendForDeadlock, tallyBallot, type Vote,
@@ -111,9 +111,9 @@ Usage
   politik vote tally --motion <id>
   politik vote break --motion <id> --actor <handle> --decide carry|reject   # break a DEADLOCK
   politik enact --motion <id> --actor <h> --role AUTHORITY
-  politik crisis file --actor <h> --role <ROLE> --against <owner> --grounds <text>
-  politik crisis check
-  politik crisis review --reviewer <h> --accused <owner> --ruling UPHELD|DISMISSED --reasons <text>
+  politik misconduct report --actor <h> --role <ROLE> --grounds <text>
+  politik misconduct status
+  politik misconduct rule --reviewer <h> [--accused <owner>] --ruling UPHELD|DISMISSED --reasons <text>
   politik escalate --actor <h> --role <ROLE> --title <t> --body <text> [--seq <n>]
   politik rule --seq <n> --actor <h> --outcome UPHELD|REVERSED|NOTED --body <text>
   politik challenge --actor <delegate> --against <action> --grounds <text> [--window <min>]
@@ -150,7 +150,7 @@ Commands
   run         Seat an agent, give it the business, record what it did.
   vote    Call a vote, cast a vote, or tally the result.
   enact      Enact a carried Motion. The vote decides; enact makes it law.
-  crisis      File, check, or externally review a constitutional crisis.
+  misconduct      File, check, or externally review a misconduct.
   escalate    Raise a Point of Order. Suspends the sitting.
   rule        Rule on a Point of Order as AUTHORITY. Resumes the sitting.
   challenge   A DELEGATE disputes an AUTHORITY action — recorded, attributable, non-binding.
@@ -1500,14 +1500,14 @@ const cmdEnact = async (argv: readonly string[]): Promise<number> => {
 };
 
 
-/** `politik crisis file|check|review`. */
-const cmdCrisis = async (argv: readonly string[]): Promise<number> => {
+/** `politik misconduct report|status|rule`. */
+const cmdMisconduct = async (argv: readonly string[]): Promise<number> => {
   const [verb, ...rest] = argv;
   const { values } = parseArgs({
     args: rest,
     options: {
       dir: { type: 'string' }, actor: { type: 'string' }, role: { type: 'string' },
-      against: { type: 'string' }, grounds: { type: 'string' },
+      grounds: { type: 'string' },
       reviewer: { type: 'string' }, accused: { type: 'string' },
       ruling: { type: 'string' }, reasons: { type: 'string' },
     },
@@ -1516,7 +1516,7 @@ const cmdCrisis = async (argv: readonly string[]): Promise<number> => {
   const dir = values.dir ?? '.';
   const { state, log, charter } = await loadSession(dir);
   if (state === null || charter === null) {
-    err(`crisis: ${dir} is not a session repo`);
+    err(`misconduct: ${dir} is not a session repo`);
     return EXIT.USAGE;
   }
 
@@ -1525,23 +1525,25 @@ const cmdCrisis = async (argv: readonly string[]): Promise<number> => {
     .reduce((n, c) => n + c.slots, 0);
 
   try {
-    if (verb === 'file') {
-      if (values.actor === undefined || values.against === undefined || values.grounds === undefined) {
-        err('crisis file: --actor, --against and --grounds are required');
+    if (verb === 'report') {
+      if (values.actor === undefined || values.grounds === undefined) {
+        err('misconduct report: --actor and --grounds are required');
         return EXIT.USAGE;
       }
-      if (badRole(values.role)) { err(`crisis file: "${values.role}" is not a CANON role`); return EXIT.USAGE; }
-      const result = fileCrisis({
+      const against = await openingOwner(dir);
+      if (against === null) { err('misconduct report: no owner on the record — the session never opened'); return EXIT.USAGE; }
+      if (badRole(values.role)) { err(`misconduct report: "${values.role}" is not a CANON role`); return EXIT.USAGE; }
+      const result = reportMisconduct({
         at: nowStamp(), actor: values.actor, role: (values.role ?? 'OPERATOR') as never,
-        grounds: values.grounds, against: values.against, state,
+        grounds: values.grounds, against, state,
         witness: charter.governance.witness_council.enabled
-          ? { ...charter.governance.witness_council, can_file: 'CONSTITUTIONAL_CRISIS' as const }
+          ? { ...charter.governance.witness_council, can_file: 'MISCONDUCT' as const }
           : null,
       }, log);
       await writeLog(dir, result.log);
-      await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'OPERATOR') as never, `CRISIS_FILED against ${values.against}`);
-      const rec = await commitAct(dir, `CONSTITUTIONAL_CRISIS_FILED — ${values.actor}`);
-      out(`CRISIS FILED by ${values.actor} against ${values.against}`);
+      await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'OPERATOR') as never, `MISCONDUCT_REPORTED against ${against}`);
+      const rec = await commitAct(dir, `MISCONDUCT_REPORTED — ${values.actor}`);
+      out(`MISCONDUCT REPORTED by ${values.actor} against the owner, ${against}`);
       reportCommit(rec);
 
       // The Charter's own declaration, not a hardcoded default. Until these
@@ -1550,18 +1552,18 @@ const cmdCrisis = async (argv: readonly string[]): Promise<number> => {
         result.log,
         operators,
         charter.governance.witness_council.enabled
-          ? { ...charter.governance.witness_council, can_file: 'CONSTITUTIONAL_CRISIS' as const }
+          ? { ...charter.governance.witness_council, can_file: 'MISCONDUCT' as const }
           : null,
         { ...charter.governance.consensus_suspension, resume_requires: 'external_review' as const },
       );
       if (check.triggered) {
-        const suspended = suspendForCrisis(check, nowStamp(), state, result.log);
+        const suspended = suspendForMisconduct(check, nowStamp(), state, result.log);
         await writeLog(dir, suspended.log);
         await writeState(dir, suspended.state);
-        const sealed = await commitAct(dir, 'CONSTITUTIONAL_CRISIS — session suspended');
+        const sealed = await commitAct(dir, 'MISCONDUCT — session suspended');
         out(`  ${check.reason}`);
         out('');
-        out('  CONSTITUTIONAL CRISIS — the session is SUSPENDED');
+        out('  MISCONDUCT — the session is SUSPENDED');
         out('  Resumption requires review by a human outside this session.');
         reportCommit(sealed);
       } else {
@@ -1570,12 +1572,12 @@ const cmdCrisis = async (argv: readonly string[]): Promise<number> => {
       return EXIT.OK;
     }
 
-    if (verb === 'check') {
+    if (verb === 'status') {
       const check = checkCapture(
         log,
         operators,
         charter.governance.witness_council.enabled
-          ? { ...charter.governance.witness_council, can_file: 'CONSTITUTIONAL_CRISIS' as const }
+          ? { ...charter.governance.witness_council, can_file: 'MISCONDUCT' as const }
           : null,
         { ...charter.governance.consensus_suspension, resume_requires: 'external_review' as const },
       );
@@ -1586,30 +1588,32 @@ const cmdCrisis = async (argv: readonly string[]): Promise<number> => {
       return check.triggered ? EXIT.REFUSED : EXIT.OK;
     }
 
-    if (verb === 'review') {
-      if (values.reviewer === undefined || values.accused === undefined || values.reasons === undefined) {
-        err('crisis review: --reviewer, --accused and --reasons are required');
+    if (verb === 'rule') {
+      if (values.reviewer === undefined || values.reasons === undefined) {
+        err('misconduct rule: --reviewer and --reasons are required');
         return EXIT.USAGE;
       }
+      const accused = values.accused ?? await openingOwner(dir);
+      if (accused === null) { err('misconduct rule: no owner on the record — pass --accused'); return EXIT.USAGE; }
       const result = externalReview({
-        at: nowStamp(), reviewer: values.reviewer, accused: values.accused,
-        ruling: ((values.ruling ?? 'UPHELD').toUpperCase()) as CrisisRuling,
+        at: nowStamp(), reviewer: values.reviewer, accused,
+        ruling: ((values.ruling ?? 'UPHELD').toUpperCase()) as MisconductRuling,
         reasons: values.reasons, state,
       }, log);
       await writeLog(dir, result.log);
       await writeState(dir, result.state);
-      await logAct(dir, values.reviewer ?? 'RECORD', 'OBSERVER' as never, `CRISIS_RULING ${values.ruling?.toUpperCase() ?? 'UPHELD'}`);
-      const rec = await commitAct(dir, `CONSTITUTIONAL_CRISIS_RULING — ${values.ruling?.toUpperCase() ?? 'UPHELD'}`);
+      await logAct(dir, values.reviewer ?? 'RECORD', 'OBSERVER' as never, `MISCONDUCT_RULING ${values.ruling?.toUpperCase() ?? 'UPHELD'}`);
+      const rec = await commitAct(dir, `MISCONDUCT_RULING — ${values.ruling?.toUpperCase() ?? 'UPHELD'}`);
       out(`EXTERNAL RULING — ${values.ruling?.toUpperCase() ?? 'UPHELD'}`);
       out(`  session is now ${result.state.state}`);
       reportCommit(rec);
       return EXIT.OK;
     }
 
-    err(`crisis: unknown verb "${verb ?? ''}" — expected file | check | review`);
+    err(`misconduct: unknown verb "${verb ?? ''}" — expected report | status | rule`);
     return EXIT.USAGE;
   } catch (error) {
-    err(`crisis refused: ${error instanceof Error ? error.message : String(error)}`);
+    err(`misconduct refused: ${error instanceof Error ? error.message : String(error)}`);
     return EXIT.REFUSED;
   }
 };
@@ -2867,8 +2871,8 @@ const dispatch = async (command: string | undefined, rest: readonly string[]): P
       return cmdValidate(rest);
     case 'init':
       return cmdInit(rest);
-    case 'crisis':
-      return cmdCrisis(rest);
+    case 'misconduct':
+      return cmdMisconduct(rest);
     case 'vote':
       return cmdVote(rest);
     case 'enact':

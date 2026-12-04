@@ -1,5 +1,5 @@
 /**
- * Constitutional crisis — the failure mode where AUTHORITY is the corruptor.
+ * misconduct — the failure mode where AUTHORITY is the corruptor.
  *
  * Every other defence in Politik routes to the owner: disputed exits,
  * promotion vetoes, hung votes, Points of Order. If the owner is the
@@ -52,13 +52,13 @@ export const DEFAULT_CONSENSUS: ConsensusSuspension = Object.freeze({
 export interface WitnessCouncil {
   readonly enabled: boolean;
   readonly roles: readonly Role[];
-  readonly can_file: 'CONSTITUTIONAL_CRISIS';
+  readonly can_file: 'MISCONDUCT';
 }
 
-export class CrisisError extends Error {
+export class MisconductError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'CrisisError';
+    this.name = 'MisconductError';
   }
 }
 
@@ -66,14 +66,14 @@ export class CrisisError extends Error {
 /* Filing                                                                      */
 /* -------------------------------------------------------------------------- */
 
-export interface CrisisFiling {
+export interface MisconductReport {
   readonly actor: string;
   readonly role: Role;
   readonly grounds: string;
   readonly at: string;
 }
 
-export interface FileCrisisInput {
+export interface ReportMisconductInput {
   readonly at: string;
   readonly actor: string;
   readonly role: Role;
@@ -86,23 +86,23 @@ export interface FileCrisisInput {
 }
 
 /**
- * File a constitutional crisis escalation against AUTHORITY.
+ * File a misconduct escalation against AUTHORITY.
  *
  * Who may file:
  *  - OPERATOR — needs a supermajority to trigger suspension
  *  - a designated witness role — triggers alone
  *
- * AUTHORITY may not file against itself. An owner declaring their own crisis
+ * AUTHORITY may not file against itself. An owner declaring their own misconduct
  * would be a route to suspending a session at will while appearing to submit to
  * scrutiny, which is a capture technique rather than a defence against one.
  */
-export const fileCrisis = (
-  input: FileCrisisInput,
+export const reportMisconduct = (
+  input: ReportMisconductInput,
   log: string,
 ): { readonly entry: RecordEntry; readonly log: string } => {
   if (input.role === 'AUTHORITY') {
-    throw new CrisisError(
-      'AUTHORITY may not file a constitutional crisis against itself',
+    throw new MisconductError(
+      'AUTHORITY may not file a misconduct against itself',
     );
   }
 
@@ -110,22 +110,22 @@ export const fileCrisis = (
     input.witness?.enabled === true && input.witness.roles.includes(input.role);
 
   if (input.role !== 'OPERATOR' && !isWitness) {
-    throw new CrisisError(
-      `${input.role} may not file a constitutional crisis — OPERATOR, or a designated witness role, only`,
+    throw new MisconductError(
+      `${input.role} may not file a misconduct — OPERATOR, or a designated witness role, only`,
     );
   }
 
   if (input.grounds.trim() === '') {
-    throw new CrisisError('a crisis filing must state its grounds');
+    throw new MisconductError('a misconduct filing must state its grounds');
   }
 
   const already = filings(log).find((f) => f.actor === input.actor);
   if (already !== undefined) {
-    throw new CrisisError(`${input.actor} has already filed`);
+    throw new MisconductError(`${input.actor} has already filed`);
   }
 
   const entry: RecordEntry = {
-    type: 'CONSTITUTIONAL_CRISIS_FILED',
+    type: 'MISCONDUCT_REPORTED',
     at: input.at,
     actor: input.actor,
     role: input.role,
@@ -140,10 +140,10 @@ export const fileCrisis = (
   return { entry, log: appendEntry(log, entry) };
 };
 
-/** Every crisis filing on the record. */
-export const filings = (log: string): readonly CrisisFiling[] =>
+/** Every misconduct filing on the record. */
+export const filings = (log: string): readonly MisconductReport[] =>
   parseEntries(log)
-    .filter((e) => e.type === 'CONSTITUTIONAL_CRISIS_FILED')
+    .filter((e) => e.type === 'MISCONDUCT_REPORTED')
     .map((e) => ({
       actor: e.actor,
       role: e.role as Role,
@@ -229,7 +229,7 @@ export const checkCapture = (
 /* -------------------------------------------------------------------------- */
 
 /**
- * Suspend the session for constitutional crisis.
+ * Suspend the session for misconduct.
  *
  * Suspends rather than closes, deliberately. A closed session is sealed
  * and archived — which is precisely what a captured AUTHORITY would want, since
@@ -237,7 +237,7 @@ export const checkCapture = (
  * proceeding open and the record live. `closeSession()` already refuses a session
  * in this state.
  */
-export const suspendForCrisis = (
+export const suspendForMisconduct = (
   check: CaptureCheck,
   at: string,
   state: SessionStateFile,
@@ -248,11 +248,11 @@ export const suspendForCrisis = (
   readonly state: SessionStateFile;
 } => {
   if (!check.triggered) {
-    throw new CrisisError(`threshold not met — ${check.reason}`);
+    throw new MisconductError(`threshold not met — ${check.reason}`);
   }
 
   const entry: RecordEntry = {
-    type: 'CONSTITUTIONAL_CRISIS',
+    type: 'MISCONDUCT',
     at,
     // The engine files this, not an actor: it is the mechanical consequence of
     // filings already attributed above, and attributing it to any participant
@@ -282,7 +282,7 @@ export const suspendForCrisis = (
       log_head: state.log_head,
       updated_at: at,
       suspension: {
-        cause: 'CONSTITUTIONAL_CRISIS',
+        cause: 'MISCONDUCT',
         since: at,
         record_ref: 'LOG.md',
         escalation_ref: null,
@@ -295,24 +295,24 @@ export const suspendForCrisis = (
 /* External review                                                             */
 /* -------------------------------------------------------------------------- */
 
-export type CrisisRuling = 'UPHELD' | 'DISMISSED';
+export type MisconductRuling = 'UPHELD' | 'DISMISSED';
 
 export interface ExternalReviewInput {
   readonly at: string;
   /** The external reviewer — a human from outside this session. */
   readonly reviewer: string;
-  /** The owner the crisis was filed against. */
+  /** The owner the misconduct was filed against. */
   readonly accused: string;
-  readonly ruling: CrisisRuling;
+  readonly ruling: MisconductRuling;
   readonly reasons: string;
   readonly state: SessionStateFile;
 }
 
 /**
- * Resolve a constitutional crisis by external review.
+ * Resolve a misconduct by external review.
  *
  * The one rule that makes this mechanism worth anything: **the accused may not
- * rule on their own crisis.** An owner who could dismiss the filings against
+ * rule on their own misconduct.** An owner who could dismiss the filings against
  * themselves would convert the whole apparatus into a formality that launders
  * capture as due process.
  *
@@ -328,22 +328,22 @@ export const externalReview = (
   readonly log: string;
   readonly state: SessionStateFile;
 } => {
-  if (input.state.suspension?.cause !== 'CONSTITUTIONAL_CRISIS') {
-    throw new CrisisError('this session is not in constitutional crisis');
+  if (input.state.suspension?.cause !== 'MISCONDUCT') {
+    throw new MisconductError('this session is not in misconduct');
   }
   if (input.reviewer === input.accused) {
-    throw new CrisisError(
-      `${input.reviewer} is the subject of this crisis and may not rule on it`,
+    throw new MisconductError(
+      `${input.reviewer} is the subject of this misconduct and may not rule on it`,
     );
   }
   if (input.reasons.trim() === '') {
-    throw new CrisisError('an external ruling must state its reasons');
+    throw new MisconductError('an external ruling must state its reasons');
   }
 
   const upheld = input.ruling === 'UPHELD';
 
   const entry: RecordEntry = {
-    type: 'CONSTITUTIONAL_CRISIS_RULING',
+    type: 'MISCONDUCT_RULING',
     at: input.at,
     actor: input.reviewer,
     role: 'AUTHORITY',
@@ -370,7 +370,7 @@ export const externalReview = (
       updated_at: input.at,
       suspension: upheld
         ? {
-            cause: 'CONSTITUTIONAL_CRISIS',
+            cause: 'MISCONDUCT',
             since: input.state.suspension.since,
             record_ref: 'LOG.md',
             escalation_ref: null,
