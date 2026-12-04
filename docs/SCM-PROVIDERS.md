@@ -18,7 +18,7 @@ API calls and returns typed handles.
 It is **not** responsible for governance. It does not decide whether a Motion
 carried, whether an actor may vote, or whether a session is suspended. Those
 questions are settled before a provider method is ever called. A provider that
-starts making governance decisions has moved logic out of the Hansard's reach,
+starts making governance decisions has moved logic out of the log's reach,
 which defeats the point of the framework.
 
 Concretely: `merge()` enacts a Motion. It does **not** check whether the Motion
@@ -34,8 +34,8 @@ interface ScmProvider {
 
   commit(message: string, files: readonly FileWrite[]): Promise<CommitRef>;
   openPR(title: string, body: string, branch: string): Promise<MotionRef>;
-  requestReview(pr: number, actors: readonly string[]): Promise<DivisionRef>;
-  merge(pr: number, strategy: MergeStrategy): Promise<AssentResult>;
+  requestReview(pr: number, actors: readonly string[]): Promise<BallotRef>;
+  merge(pr: number, strategy: MergeStrategy): Promise<EnactResult>;
   openIssue(title: string, body: string, labels: readonly string[]): Promise<EscalationRef>;
   openDiscussion(title: string, body: string, category: string): Promise<Ref>;
   closeMilestone(id: string): Promise<void>;
@@ -54,12 +54,12 @@ Full definitions in `src/scm.ts`.
 |---|---|---|
 | `commit` | RECORD write | git data API |
 | `openPR` | MOTION | pull request |
-| `requestReview` | DIVISION | review request |
-| `merge` | ASSENT | merge |
+| `requestReview` | BALLOT | review request |
+| `merge` | ENACT | merge |
 | `openIssue` | ESCALATION | issue |
 | `openDiscussion` | debate floor | discussion |
-| `closeMilestone` | prorogation step | milestone |
-| `notify` | Speaker notification | issue @-mention |
+| `closeMilestone` | closing step | milestone |
+| `notify` | owner notification | issue @-mention |
 | `triggerWorkflow` | Clerk automation | Actions dispatch |
 | `createLabel` | taxonomy | label |
 | `addCollaborator` | taking a Seat | collaborator |
@@ -70,12 +70,12 @@ Full definitions in `src/scm.ts`.
 
 **1. Every call is async.** Every provider is a network boundary.
 
-**2. Every mutation returns a typed handle.** Never a bare string. The Hansard
+**2. Every mutation returns a typed handle.** Never a bare string. The log
 writer needs something attributable to record — an opaque `id` plus a
 human-readable `url`. Identifiers stay opaque; the engine never parses them.
 
-**3. `commit()` is one commit for the whole file set.** A Writ Drop writes nine
-files. Landing that as nine commits would put nine Hansard-visible events on the
+**3. `commit()` is one commit for the whole file set.** A session opening writes nine
+files. Landing that as nine commits would put nine log-visible events on the
 record for one governance act. Use whatever batching your platform offers — on
 GitHub that is blobs → tree → commit → ref.
 
@@ -83,8 +83,8 @@ GitHub that is blobs → tree → commit → ref.
 the platform genuinely failed (auth rejected, host unreachable). Do not throw
 because a governance outcome was unfavourable.
 
-**5. Never leak credentials into an error.** Error messages reach the Hansard,
-and the Hansard is often public. The reference provider is tested for this: a
+**5. Never leak credentials into an error.** Error messages reach the log,
+and the log is often public. The reference provider is tested for this: a
 403 response must not put the token in the message.
 
 **6. Fail loudly on an unimplementable method.** If your platform genuinely
@@ -99,12 +99,12 @@ GitHub's mapping (`AUTHORITY`→admin, `DELEGATE`→maintain, `OPERATOR`/`MEMBER
 →push, `OBSERVER`→pull) is a **design decision, not a spec quotation**, and it
 is labelled as such in the code. OPERATOR and MEMBER deliberately collapse to
 one permission: the Charter separates their verbs, not the repo ACL. The SCM is
-the coarse outer gate; governance lives in the Hansard.
+the coarse outer gate; governance lives in the log.
 
 **8. Merge strategy mapping may be approximate — document it.** GitHub has no
 true fast-forward, so `fast_forward` maps to `rebase` (no merge node). ADR-0002
 rule 6 already confines fast_forward to quorum-1 sessions, where there is no
-Division to evidence. Say what you mapped and why.
+vote to evidence. Say what you mapped and why.
 
 ---
 
@@ -164,7 +164,7 @@ is the bar.
 ## What the framework guarantees you
 
 Everything above the provider is pure — no I/O, no clock, no randomness.
-Charter validation, state transitions, the Hansard, quorum, escalation and
-prorogation all run without touching a network. A provider therefore never has
+Charter validation, state transitions, the log, quorum, escalation and
+closing all run without touching a network. A provider therefore never has
 to reason about governance state; it receives a finished decision and a file
 set, and puts them somewhere.

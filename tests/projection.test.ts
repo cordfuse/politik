@@ -4,16 +4,16 @@ import assert from 'node:assert/strict';
 import {
   linkEntry,
   motionPr,
-  projectAssent,
-  projectDivision,
+  projectEnactment,
+  projectBallot,
   projectEscalation,
   projectionEntry,
   resolveProvider,
 } from '../src/projection.ts';
-import { appendEntry } from '../src/hansard.ts';
+import { appendEntry } from '../src/log.ts';
 import type { ScmProvider } from '../src/scm.ts';
 
-const BASE = '# HANSARD\n\n---\n';
+const BASE = '# LOG\n\n---\n';
 const AT = '2026-04-08T14:00:00Z';
 
 const linked = (motion = 'motion-001', pr = 7): string =>
@@ -80,7 +80,7 @@ describe('provider resolution', () => {
 });
 
 describe('motion ↔ pull request', () => {
-  it('reads the link back off the Hansard', () => {
+  it('reads the link back off the record', () => {
     assert.equal(motionPr(linked(), 'motion-001'), 7);
   });
 
@@ -96,17 +96,17 @@ describe('motion ↔ pull request', () => {
 });
 
 describe('projections with a provider', () => {
-  it('projects Assent onto a merge using the Charter strategy', async () => {
+  it('projects Enactment onto a merge using the Charter strategy', async () => {
     const { provider, calls } = stubProvider();
-    const result = await projectAssent(provider, linked(), 'motion-001', 'squash');
+    const result = await projectEnactment(provider, linked(), 'motion-001', 'squash');
     assert.ok(result.projected);
     assert.deepEqual(calls, ['merge:7:squash']);
     assert.match(result.detail, /#7 merged via squash/);
   });
 
-  it('projects a Division onto a review request', async () => {
+  it('projects a vote onto a review request', async () => {
     const { provider, calls } = stubProvider();
-    const result = await projectDivision(provider, linked(), 'motion-001', ['a', 'b']);
+    const result = await projectBallot(provider, linked(), 'motion-001', ['a', 'b']);
     assert.ok(result.projected);
     assert.deepEqual(calls, ['requestReview:7:a,b']);
   });
@@ -123,8 +123,8 @@ describe('projections with a provider', () => {
 describe('local-only is a supported mode, not a failure', () => {
   it('skips every projection with no provider', async () => {
     for (const result of [
-      await projectAssent(null, linked(), 'motion-001', 'merge_commit'),
-      await projectDivision(null, linked(), 'motion-001', ['a']),
+      await projectEnactment(null, linked(), 'motion-001', 'merge_commit'),
+      await projectBallot(null, linked(), 'motion-001', ['a']),
       await projectEscalation(null, 't', 'b'),
     ]) {
       assert.ok(!result.projected);
@@ -134,7 +134,7 @@ describe('local-only is a supported mode, not a failure', () => {
 
   it('skips when the Motion has no pull request', async () => {
     const { provider, calls } = stubProvider();
-    const result = await projectAssent(provider, BASE, 'motion-001', 'merge_commit');
+    const result = await projectEnactment(provider, BASE, 'motion-001', 'merge_commit');
     assert.ok(!result.projected);
     assert.match(result.detail, /not projected onto a pull request/);
     assert.deepEqual(calls, [], 'must not call the platform without a link');
@@ -148,16 +148,16 @@ describe('a projection failure never invalidates the act', () => {
         throw new Error('422 not mergeable');
       },
     });
-    const result = await projectAssent(provider, linked(), 'motion-001', 'merge_commit');
+    const result = await projectEnactment(provider, linked(), 'motion-001', 'merge_commit');
     assert.ok(!result.projected);
-    // The Assent already happened and was recorded; a network fault must not
+    // The enactment already happened and was recorded; a network fault must not
     // propagate to a caller that has nothing left to undo.
     assert.match(result.detail, /the governance act stands; the projection is behind/);
   });
 
   it('records the gap between decision and effect', () => {
     const entry = projectionEntry(
-      'ASSENT motion-001',
+      'ENACT motion-001',
       { projected: false, detail: 'merge failed: 422', ref: null },
       AT,
     );
@@ -167,7 +167,7 @@ describe('a projection failure never invalidates the act', () => {
 
   it('records a successful projection with its reference', () => {
     const entry = projectionEntry(
-      'ASSENT motion-001',
+      'ENACT motion-001',
       { projected: true, detail: '#7 merged', ref: 'abcdef12' },
       AT,
     );

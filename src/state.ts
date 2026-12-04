@@ -27,7 +27,7 @@ import {
 export const SESSION_STATES = [
   'CONVENED',
   'SUSPENDED',
-  'PROROGUED',
+  'CLOSED',
   'STALE',
   'INVALID',
 ] as const;
@@ -59,7 +59,7 @@ export const STATE_SCHEMA_VERSION = '1.0.0';
 export interface Suspension {
   readonly cause: SuspensionCause;
   readonly since: string;
-  /** Hansard anchor, e.g. `HANSARD.md#L482`. */
+  /** record anchor, e.g. `LOG.md#L482`. */
   readonly record_ref: string | null;
   /** Escalation file, e.g. `escalations/2026-04-08-001.md`. */
   readonly escalation_ref: string | null;
@@ -77,8 +77,8 @@ export interface SessionStateFile {
   readonly state: SessionState;
   readonly suspension: Suspension | null;
   readonly quorum: QuorumState;
-  /** Last Hansard commit this state reflects. Null before the first record. */
-  readonly hansard_head: string | null;
+  /** Last record commit this state reflects. Null before the first record. */
+  readonly log_head: string | null;
   readonly updated_at: string;
   readonly updated_by: string;
 }
@@ -94,7 +94,7 @@ export interface CreateStateInput {
   readonly quorum: QuorumState;
   readonly updated_at: string;
   readonly suspension?: Suspension | null;
-  readonly hansard_head?: string | null;
+  readonly log_head?: string | null;
   readonly updated_by?: string;
 }
 
@@ -109,7 +109,7 @@ export const createState = (input: CreateStateInput): SessionStateFile => ({
   state: input.state,
   suspension: input.suspension ?? null,
   quorum: input.quorum,
-  hansard_head: input.hansard_head ?? null,
+  log_head: input.log_head ?? null,
   updated_at: input.updated_at,
   updated_by: input.updated_by ?? 'RECORD',
 });

@@ -1,13 +1,13 @@
 /**
  * Committing the record.
  *
- * The Hansard is the session, and this framework's own Standing Orders tell
+ * The record is the session, and this framework's own Charter tell
  * every actor "commit your result; uncommitted work does not exist". That rule
  * binds the engine too: a governance act written to a file but never committed
  * has, by the framework's own definition, not happened.
  *
  * On a GitHub-backed session `ScmProvider.commit()` lands these writes. Local
- * sessions had no equivalent, so the Division and Assent cycle sat dirty in the
+ * sessions had no equivalent, so the vote and Enactment cycle sat dirty in the
  * working tree — a record that did not exist. This module closes that gap.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
@@ -48,8 +48,8 @@ const git = (
  *
  * Deliberately narrow: only the files named are staged. A governance command
  * must never sweep up whatever else happens to be dirty in the working tree —
- * an actor's half-finished work is not part of the record of a Division, and
- * committing it under the Speaker's name would misattribute it.
+ * an actor's half-finished work is not part of the record of a vote, and
+ * committing it under the owner's name would misattribute it.
  *
  * Silent no-ops rather than failures when the directory is not a git
  * repository: a session can legitimately be exercised outside git (tests,
@@ -58,7 +58,7 @@ const git = (
 export const commitRecord = async (
   dir: string,
   message: string,
-  paths: readonly string[] = ['HANSARD.md', 'STATE.json'],
+  paths: readonly string[] = ['LOG.md', 'STATE.json'],
   spawnFn: typeof spawn = spawn,
   opts: { readonly sign?: boolean } = {},
 ): Promise<CommitResult> => {
@@ -104,15 +104,15 @@ export const commitRecord = async (
 };
 
 /**
- * Make a session's directory record-bearing. Writ Drop "creates the session
+ * Make a session's directory record-bearing. session opening "creates the session
  * repo"; without a repo, `commitRecord` silently no-ops and no act is recorded.
  *
  * Two shapes, auto-detected (ADR-0008 — a session is a git-tracked *directory*,
  * standalone repo or subtree of one):
  *  - **Standalone**: the directory is not yet in a repo → `git init` it and land
- *    the writ drop, attributed to the Speaker.
+ *    the session opening, attributed to the owner.
  *  - **Monorepo**: the directory already sits inside a repo (a parent tree, or a
- *    clone) → commit the writ drop *to that repo* rather than nesting a new one.
+ *    clone) → commit the session opening *to that repo* rather than nesting a new one.
  *    Per-commit identity, so the enclosing repo's own config is untouched;
  *    no-ops if there is nothing to commit (e.g. a re-run on a clone).
  *
@@ -120,7 +120,7 @@ export const commitRecord = async (
  */
 export const initSessionRepo = async (
   dir: string,
-  speaker: string,
+  owner: string,
   guid: string,
   spawnFn: typeof spawn = spawn,
   opts: { readonly standalone?: boolean } = {},
@@ -131,23 +131,23 @@ export const initSessionRepo = async (
   // even inside an enclosing tree — for per-session GitHub projection or a
   // per-node permission boundary, the two cases standalone mode exists for.
   if (isRepo.code === 0 && opts.standalone !== true) {
-    // Monorepo: land the writ drop in the enclosing repo. `add .` stages only
+    // Monorepo: land the session opening in the enclosing repo. `add .` stages only
     // this session's subtree; the per-commit identity attributes it to the
-    // Speaker without rewriting the parent repo's config. Exclude `*.tmp` — an
+    // Owner without rewriting the parent repo's config. Exclude `*.tmp` — an
     // atomic write interrupted mid-flight can orphan one, and it must never enter
     // the record.
     await git(dir, ['add', '.', ':(exclude)*.tmp', ':(exclude).politik/pending'], spawnFn);
     const commit = await git(
       dir,
-      ['-c', `user.name=${speaker}`, '-c', `user.email=${speaker}@politik.local`,
-        'commit', '-m', `writ drop: session ${guid}`],
+      ['-c', `user.name=${owner}`, '-c', `user.email=${owner}@politik.local`,
+        'commit', '-m', `open: session ${guid}`],
       spawnFn,
     );
     if (commit.code !== 0) {
       return { committed: false, sha: null, reason: 'existing repository — nothing to commit' };
     }
     const sha = await git(dir, ['rev-parse', 'HEAD'], spawnFn);
-    return { committed: true, sha: sha.out || null, reason: 'writ drop committed to the enclosing repo' };
+    return { committed: true, sha: sha.out || null, reason: 'session opening committed to the enclosing repo' };
   }
   // A forced standalone inside an enclosing repo nests a fresh repo here — a
   // deliberate isolation boundary, not the accidental nested `.git` the
@@ -156,10 +156,10 @@ export const initSessionRepo = async (
   if ((await git(dir, ['init', '-q'], spawnFn)).code !== 0) {
     return { committed: false, sha: null, reason: 'git unavailable — local directory only' };
   }
-  await git(dir, ['config', 'user.name', speaker], spawnFn);
-  await git(dir, ['config', 'user.email', `${speaker}@politik.local`], spawnFn);
+  await git(dir, ['config', 'user.name', owner], spawnFn);
+  await git(dir, ['config', 'user.email', `${owner}@politik.local`], spawnFn);
   await git(dir, ['add', '-A', '.', ':(exclude)*.tmp', ':(exclude).politik/pending'], spawnFn);
-  const commit = await git(dir, ['commit', '-m', `writ drop: session ${guid}`], spawnFn);
+  const commit = await git(dir, ['commit', '-m', `open: session ${guid}`], spawnFn);
   if (commit.code !== 0) return { committed: false, sha: null, reason: 'repo initialized, nothing to commit' };
   const sha = await git(dir, ['rev-parse', 'HEAD'], spawnFn);
   return {

@@ -1,0 +1,19 @@
+# panel-review — a panel judges the work.
+#
+# A majority of the panel carries a motion. Panel members (OPERATOR) hold a
+# veto, members can be voted off, and the session closes at the first carried
+# motion: the panel has reached its verdict.
+#
+# Attribution: Steve Krisjanovs, Cordfuse
+protocol:
+  name: panel-review
+  version: 1.0.0
+  record_mode: anchored
+  domain_veto:
+    - OPERATOR
+  no_escalation: false
+  immutable_charter: false
+  mechanics:
+    resolution: majority
+    exit: vote
+    termination: verdict

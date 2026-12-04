@@ -9,7 +9,7 @@
  * Design rules applied here:
  *  - Every call is async. Every provider is a network boundary.
  *  - Nothing returns a bare string. Each mutation returns a typed handle so the
- *    Hansard writer has something attributable to record.
+ *    record writer has something attributable to record.
  *  - Provider-native identifiers stay opaque (`id`), with `url` carried
  *    alongside for the human-readable record.
  *
@@ -26,7 +26,7 @@ import type { MergeStrategy, Role } from './canon.ts';
 export interface Ref {
   /** Opaque provider identifier. Never parsed by the engine. */
   readonly id: string;
-  /** Human-readable location, recorded in the Hansard. */
+  /** Human-readable location, recorded in the log. */
   readonly url: string;
 }
 
@@ -41,19 +41,19 @@ export interface MotionRef extends Ref {
   readonly branch: string;
 }
 
-/** An ESCALATION — a Point of Order. */
+/** An ESCALATION — an escalation. */
 export interface EscalationRef extends Ref {
   readonly number: number;
 }
 
-/** A DIVISION requested against a MOTION. */
-export interface DivisionRef extends Ref {
+/** A BALLOT requested against a MOTION. */
+export interface BallotRef extends Ref {
   readonly motion: number;
   readonly reviewers: readonly string[];
 }
 
 /** The enactment of a carried MOTION. */
-export interface AssentResult extends Ref {
+export interface EnactResult extends Ref {
   readonly motion: number;
   readonly strategy: MergeStrategy;
   readonly merged: boolean;
@@ -89,7 +89,7 @@ export interface CollaboratorGrant {
  * below implements all eleven as listed in the architecture document.
  */
 export interface ScmProvider {
-  /** Provider identifier, e.g. `github`. Recorded in the Hansard header. */
+  /** Provider identifier, e.g. `github`. Recorded in the record header. */
   readonly name: string;
 
   /** Write files to the session repo. The underlying act of every MOTION. */
@@ -98,17 +98,17 @@ export interface ScmProvider {
   /** Table a MOTION. */
   openPR(title: string, body: string, branch: string): Promise<MotionRef>;
 
-  /** Call a DIVISION on a tabled MOTION. */
-  requestReview(pr: number, actors: readonly string[]): Promise<DivisionRef>;
+  /** Call a BALLOT on a tabled MOTION. */
+  requestReview(pr: number, actors: readonly string[]): Promise<BallotRef>;
 
   /**
-   * ASSENT — enact a carried MOTION. The Division decides; this enacts.
+   * ENACT — enact a carried MOTION. The vote decides; this enacts.
    * Callers must verify the Motion carried before invoking; providers reject
    * strategies the Charter did not permit.
    */
-  merge(pr: number, strategy: MergeStrategy): Promise<AssentResult>;
+  merge(pr: number, strategy: MergeStrategy): Promise<EnactResult>;
 
-  /** File an ESCALATION — a Point of Order. */
+  /** File an ESCALATION — an escalation. */
   openIssue(
     title: string,
     body: string,
@@ -122,10 +122,10 @@ export interface ScmProvider {
     category: string,
   ): Promise<Ref>;
 
-  /** Close a milestone — used by the prorogation workflow. */
+  /** Close a milestone — used by the closing workflow. */
   closeMilestone(id: string): Promise<void>;
 
-  /** Notify an actor out of band. Speaker email notification rides this. */
+  /** Notify an actor out of band. Owner email notification rides this. */
   notify(actor: string, message: string): Promise<void>;
 
   /** Trigger provider-side automation — the Clerk. */

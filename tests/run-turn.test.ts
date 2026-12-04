@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 const BIN = fileURLToPath(new URL('../bin/politik.js', import.meta.url));
 
 // The shim commits its work, so a well-behaved turn leaves a clean tree — the
-// same contract the Standing Orders put on a real agent.
+// same contract the Charter put on a real agent.
 const SHIM = `#!/usr/bin/env bash
 mkdir -p motions
 printf '# Motion: adopt the coding standard\\n' > motions/adopt-standard.md
@@ -57,7 +57,7 @@ describe('the agent turn, end to end', { skip: platform() === 'win32' ? 'POSIX s
       const binDir = join(root, 'bin');
       const dir = join(root, 'sess');
       await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
-      await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--speaker', 'steve', '--dir', dir]);
+      await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
 
       // Install the shim as `claude` and put it first on PATH for the run.
       await mkdir(binDir, { recursive: true });
@@ -75,8 +75,8 @@ describe('the agent turn, end to end', { skip: platform() === 'win32' ? 'POSIX s
       assert.match(out, /motions\/adopt-standard\.md/, 'the agent-touched file was not detected');
 
       // The turn is on the record...
-      const hansard = await readFile(join(dir, 'HANSARD.md'), 'utf8');
-      assert.match(hansard, /MOTION_TABLED/, 'the turn was not recorded in the Hansard');
+      const log = await readFile(join(dir, 'LOG.md'), 'utf8');
+      assert.match(log, /MOTION_TABLED/, 'the turn was not recorded in the record');
 
       // ...the ledger measured it from the agent's JSON (1200 + 340 tokens)...
       const ledger = await readFile(join(dir, 'LEDGER.md'), 'utf8');
@@ -84,6 +84,55 @@ describe('the agent turn, end to end', { skip: platform() === 'win32' ? 'POSIX s
 
       // ...and a well-behaved turn leaves a clean tree.
       assert.equal(await porcelain(dir), '', 'the turn left the tree dirty');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+  it('tells each role its own verbs — an OPERATOR is told it may VOTE', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'politik-verbs-'));
+    try {
+      const binDir = join(root, 'bin');
+      const dir = join(root, 'sess');
+      const promptFile = join(root, 'prompt.txt');
+      await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
+      await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
+      // A shim that saves the prompt it was given (the argument after -p).
+      await mkdir(binDir, { recursive: true });
+      await writeFile(join(binDir, 'claude'), `#!/usr/bin/env bash
+while [ $# -gt 0 ]; do if [ "$1" = "-p" ]; then printf '%s' "$2" > ${promptFile}; fi; shift; done
+echo '{"type":"result","result":"ok","usage":{"input_tokens":1,"output_tokens":1},"total_cost_usd":0}'
+`);
+      await chmod(join(binDir, 'claude'), 0o755);
+      const env = { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}` };
+      await runBin(['run', '--dir', dir, '--agent', 'claude-code', '--actor', 'bot', '--role', 'OPERATOR',
+        '--task', 'Review.'], env);
+      const prompt = await readFile(promptFile, 'utf8');
+      assert.match(prompt, /Verbs granted to your role: READ, WRITE, VOTE, ESCALATE, SPAWN\./);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('tells a domain-veto role it holds VETO', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'politik-veto-'));
+    try {
+      const binDir = join(root, 'bin');
+      const dir = join(root, 'sess');
+      const promptFile = join(root, 'prompt.txt');
+      await runBin(['scaffold', '--dir', dir, '--quorum', '1', '--protocol', 'panel-review']);
+      await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
+      // A shim that saves the prompt it was given (the argument after -p).
+      await mkdir(binDir, { recursive: true });
+      await writeFile(join(binDir, 'claude'), `#!/usr/bin/env bash
+while [ $# -gt 0 ]; do if [ "$1" = "-p" ]; then printf '%s' "$2" > ${promptFile}; fi; shift; done
+echo '{"type":"result","result":"ok","usage":{"input_tokens":1,"output_tokens":1},"total_cost_usd":0}'
+`);
+      await chmod(join(binDir, 'claude'), 0o755);
+      const env = { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}` };
+      await runBin(['run', '--dir', dir, '--agent', 'claude-code', '--actor', 'bot', '--role', 'OPERATOR',
+        '--task', 'Review.'], env);
+      const prompt = await readFile(promptFile, 'utf8');
+      assert.match(prompt, /Verbs granted to your role: READ, WRITE, VOTE, ESCALATE, SPAWN, VETO\./);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

@@ -3,7 +3,7 @@
  *
  * Reports whether this host can run a Politik session, and how. Exists because
  * the platform matrix (EXECUTION.md § Phase 6) is otherwise a list of claims
- * nobody can reproduce — a Speaker on an unknown machine should be able to ask
+ * nobody can reproduce — an owner on an unknown machine should be able to ask
  * the tool rather than trust a table written on someone else's laptop.
  *
  * Probing only. Nothing here mutates anything, and a failed check is reported,

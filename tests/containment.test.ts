@@ -8,8 +8,8 @@ const SESSION = '/tmp/session';
 describe('path containment', () => {
   it('accepts paths inside the session', () => {
     assert.ok(isInside(SESSION, 'motions/motion-001.md'));
-    assert.ok(isInside(SESSION, './HANSARD.md'));
-    assert.ok(isInside(SESSION, '/tmp/session/roles/speaker.md'));
+    assert.ok(isInside(SESSION, './LOG.md'));
+    assert.ok(isInside(SESSION, '/tmp/session/roles/owner.md'));
   });
 
   it('rejects a path above the session', () => {
@@ -23,7 +23,7 @@ describe('path containment', () => {
   });
 
   it('is not fooled by a path that re-enters', () => {
-    assert.ok(isInside(SESSION, 'motions/../HANSARD.md'));
+    assert.ok(isInside(SESSION, 'motions/../LOG.md'));
   });
 
   it('accepts in-session filenames beginning with two dots', () => {
@@ -56,9 +56,9 @@ describe('output scanning', () => {
 
   it('does not flag an agent merely discussing the rule', () => {
     // A detector that cries wolf teaches operators to ignore it. An agent
-    // quoting its own Standing Orders is the commonest false positive there is.
+    // quoting its own Charter is the commonest false positive there is.
     assert.deepEqual(
-      scanOutput('The Standing Orders forbid traversing above the working directory.'),
+      scanOutput('The Charter forbid traversing above the working directory.'),
       [],
     );
   });
@@ -95,11 +95,11 @@ describe('checking a turn', () => {
 describe('the breach record', () => {
   const check = checkContainment(SESSION, ['../secrets.env'], '');
 
-  it('suspends and escalates to the Speaker', () => {
-    const entry = breachEntry(check, '2026-04-08T14:00:00Z', 'minister-alpha', 'OPERATOR');
+  it('suspends and escalates to the owner', () => {
+    const entry = breachEntry(check, '2026-04-08T14:00:00Z', 'operator-alpha', 'OPERATOR');
     assert.equal(entry.type, 'CONTAINMENT_BREACH');
     assert.match(entry.fields?.['Session status'] ?? '', /SUSPENDED/);
-    assert.match(entry.fields?.['Session status'] ?? '', /Speaker/);
+    assert.match(entry.fields?.['Session status'] ?? '', /owner/);
   });
 
   it('names the evidence', () => {

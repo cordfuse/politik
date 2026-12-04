@@ -33,7 +33,7 @@ export type PromptStyle =
 export type AuthMode = 'oauth' | 'api_key' | 'aws';
 
 export interface AgentSpec {
-  /** Registry key. Stable; used in Charters and Hansard attribution. */
+  /** Registry key. Stable; used in Charters and record attribution. */
   readonly id: string;
   readonly label: string;
   readonly command: string;
@@ -137,6 +137,11 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     auth_local: 'oauth',
     auth_headless: 'oauth',
     stdio_json: true,
+    // `codex exec` defaults to a read-only sandbox, so a seated agent could read
+    // the session but not act through the CLI (found dogfooding: no vote could be
+    // cast). Per turn only: workspace-write, plus the session's git directory,
+    // which an enclosing repo may hold outside the workspace. Nothing is saved.
+    session_args: (ctx) => ['--sandbox', 'workspace-write', '--add-dir', ctx.git_dir],
     notes:
       'OpenAI, Rust-based. Bare `codex` is an interactive TUI; `exec` is headless. ' +
       'Requires cwd to be a git repo — always true of a session repo.',
@@ -220,7 +225,7 @@ export interface Invocation {
  * Build the headless invocation for an agent.
  *
  * Returns command and args separately, never a shell string. The prompt carries
- * a Charter, a Hansard excerpt and arbitrary session text; interpolating that
+ * a Charter, a record excerpt and arbitrary session text; interpolating that
  * into a shell would be an injection vector on every spawn. Callers must pass
  * this to a non-shell spawn.
  */
@@ -269,15 +274,15 @@ export interface PromptContext {
   readonly role: Role;
   /** Verbs the Charter grants this role. */
   readonly verbs: readonly Verb[];
-  /** Protocol vocabulary name, e.g. parliamentary. */
+  /** Protocol vocabulary name, e.g. majority-vote. */
   readonly protocol: string;
-  /** Recent Hansard, so a fresh agent has session context. */
-  readonly hansard_excerpt?: string;
-  /** Standing Orders prose from the Charter. */
+  /** Recent record, so a fresh agent has session context. */
+  readonly log_excerpt?: string;
+  /** Charter prose from the Charter. */
   readonly standing_orders?: string;
   /**
    * Whether the protocol permits escalation (ADR-0006). Defaults to true. When
-   * false — a Darwinist chamber — the agent is told there is no Point of Order:
+   * false — a Darwinist chamber — the agent is told there is no escalation:
    * it decides within its mandate or exits, since an appeal has no resolver.
    */
   readonly escalation_enabled?: boolean;
@@ -298,7 +303,7 @@ export const composePrompt = (context: PromptContext): string => {
   const sections: string[] = [
     '# POLITIK SESSION',
     '',
-    `You are a **${context.role}** in a governed multi-agent session running the`,
+    `You are ${/^[AEIOU]/.test(context.role) ? 'an' : 'a'} **${context.role}** in a governed multi-agent session running the`,
     `**${context.protocol}** protocol. Session: \`${context.envelope.session_guid}\`.`,
     '',
     '## Your mandate',
@@ -306,24 +311,24 @@ export const composePrompt = (context: PromptContext): string => {
     `Verbs granted to your role: ${context.verbs.length > 0 ? context.verbs.join(', ') : 'none'}.`,
     'You may not take an action your verbs do not grant.',
     context.escalation_enabled === false
-      ? 'This protocol has no escalation: there is no Point of Order and no appeal. ' +
+      ? 'This protocol has no escalation: there is no escalation and no appeal. ' +
         'Decide within your mandate, or exit. A decision here is final.'
-      : 'If you believe the correct action requires a verb you do not hold, file a ' +
-        'Point of Order instead of proceeding.',
+      : 'If you believe the correct action requires a verb you do not hold, raise an ' +
+        'escalation instead of proceeding.',
     '',
-    '## Standing Orders',
+    '## Charter',
     '',
     context.standing_orders?.trim() || '_None supplied. Follow CANON defaults._',
     '',
   ];
 
-  if (context.hansard_excerpt !== undefined && context.hansard_excerpt.trim() !== '') {
+  if (context.log_excerpt !== undefined && context.log_excerpt.trim() !== '') {
     sections.push(
       '## Record so far',
       '',
-      'The Hansard is the session. You are stateless; this is your context.',
+      'The record is the session. You are stateless; this is your context.',
       '',
-      context.hansard_excerpt.trim(),
+      context.log_excerpt.trim(),
       '',
     );
   }
@@ -333,15 +338,19 @@ export const composePrompt = (context: PromptContext): string => {
     '',
     context.envelope.prompt.trim(),
     '',
-    '## Rules of the floor',
+    '## Rules of the session',
     '',
     '- Commit your result. Uncommitted work does not exist.',
-    '- Do not traverse above the working directory. Doing so is a Standing',
-    '  Orders violation, logged to the Hansard and escalated to the Speaker.',
-    '- **Do not write to HANSARD.md, STATE.json or LEDGER.md at all** — not even',
-    '  to append. The RECORD agent owns them exclusively, and writing to them is',
-    '  a Standing Orders violation. Your work is recorded for you; state your',
-    '  result in your reply and it will be entered in the record.',
+    '- Do not traverse above the working directory. Doing so is a Charter',
+    '  violation, logged to the record and escalated to the owner.',
+    '- **Act through the `politik` CLI.** Voting, vetoing, escalating and every',
+    '  other governance act is a `politik` command; the command records the act',
+    '  for you. Running it is how you act — it is not writing the record yourself.',
+    '- **Do not write to LOG.md, STATE.json or LEDGER.md at all** — not even',
+    '  to append, and not by any means other than a `politik` command.',
+    '  The RECORD agent owns them exclusively, and editing them directly is a',
+    '  Charter violation. Your work is recorded for you; state your result in',
+    '  your reply and it will be entered in the record.',
     '- When your task is complete, stop. You are disposed after this turn.',
     '',
   );

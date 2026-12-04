@@ -1,9 +1,9 @@
 /**
- * CHARTER.md — parser and Writ Drop validator.
+ * CHARTER.md — parser and session opening validator.
  *
  * The Charter is the sovereign law of a session: markdown with a single YAML
  * frontmatter block. The frontmatter carries every machine-read field; the
- * markdown body carries human-readable Standing Orders which the engine never
+ * markdown body carries human-readable Charter which the engine never
  * parses.
  *
  * Schema and the eight validation rules are fixed by ADR-0002 (with rules 5-7
@@ -23,13 +23,13 @@ import {
   type Role,
 } from './canon.ts';
 import type { ProtocolRecordMode } from './protocol.ts';
-import { isResolution, isExitPolicy, type Resolution, type ExitPolicy } from './division.ts';
-import { isTerminationPolicy, type TerminationPolicy } from './prorogation.ts';
+import { isResolution, isExitPolicy, type Resolution, type ExitPolicy } from './ballot.ts';
+import { isTerminationPolicy, type TerminationPolicy } from './closing.ts';
 
 /**
  * A content fingerprint of a Charter's source text.
  *
- * Recorded on the WRIT_DROP entry at session open so an immutable-charter
+ * Recorded on the SESSION_OPENED entry at session open so an immutable-charter
  * protocol (ADR-0007 `immutable_charter`) can prove its constitution has not
  * been edited since. The raw CHARTER.md bytes are hashed — not the parsed
  * object — so any change the operator makes to the file, meaningful or not, is
@@ -77,7 +77,7 @@ export interface Endurance {
   readonly max_motions: number | null;
   readonly max_cost_usd: number | null;
   /**
-   * Spend at which the Speaker is warned, before the ceiling stops the session.
+   * Spend at which the owner is warned, before the ceiling stops the session.
    * The low-fuel light: a proceeding that dies at its ceiling with no warning
    * gives nobody the chance to extend the budget or wind down gracefully.
    */
@@ -96,13 +96,19 @@ export interface SessionBlock {
   readonly checkpoint_interval_hours: number | null;
   readonly deadline: string | null;
   readonly merge_strategy: MergeStrategy;
-  readonly assent: Role;
+  readonly enact: Role;
   /**
-   * ADR-0010: whether assent, rule and prorogue requested by an AI harness or a
-   * script are staged for the Speaker's confirmation. Absent means 'off', so every
+   * True when the Charter is locked once the session opens: any later edit to
+   * CHARTER.md refuses governance acts. Copied from the protocol at scaffold,
+   * and recorded on the SESSION_OPENED entry so editing this line cannot unlock it.
+   */
+  readonly immutable_charter: boolean;
+  /**
+   * ADR-0010: whether enact, rule and close requested by an AI harness or a
+   * script are staged for the owner's confirmation. Absent means 'off', so every
    * session convened before ADR-0010 behaves exactly as it did.
    */
-  readonly speaker_confirmation: 'required' | 'off';
+  readonly owner_confirmation: 'required' | 'off';
   /**
    * ADR-0011: whether a confirmed act's commit must be signed with the confirming
    * person's git signing key. Absent means 'off'.
@@ -149,8 +155,8 @@ export interface Constituency {
 /**
  * Constitutional-capture mitigations (RUNTIME.md § Constitutional Capture).
  *
- * These were implemented in `src/crisis.ts` but never parsed, so the YAML the
- * documentation shows was inert — a Speaker could declare a Witness Council and
+ * These were implemented in `src/misconduct.ts` but never parsed, so the YAML the
+ * documentation shows was inert — an owner could declare a Witness Council and
  * get nothing. Parsed here so the declaration has effect.
  */
 export interface Governance {
@@ -173,7 +179,7 @@ export interface Charter {
   readonly minimum_cast: Readonly<Partial<Record<Role, number>>>;
   readonly domain_veto: readonly Role[];
   /** Protocol override points (ADR-0007). Absent selections default to the
-   * parliamentary behavior, so an older Charter is unchanged. */
+   * default protocol (majority-vote) behavior. */
   readonly mechanics: {
     readonly resolution: Resolution;
     readonly exit: ExitPolicy;
@@ -186,7 +192,7 @@ export interface Charter {
     readonly auto_retry_delay_minutes: number;
   };
   readonly constituencies: readonly Constituency[];
-  /** Unparsed Standing Orders prose. Carried, never interpreted. */
+  /** Unparsed Charter prose. Carried, never interpreted. */
   readonly body: string;
 }
 
@@ -357,11 +363,12 @@ export const parseCharter = (source: string): ParseResult => {
         ? session['merge_strategy']
         : 'merge_commit',
       // Default only when absent. A present-but-invalid value is preserved so
-      // Writ Drop rule 7 can reject it — coercing it to AUTHORITY here masked the
-      // rule and let a bad assent silently open a session (AUDIT #8).
-      assent: session['assent'] === undefined ? 'AUTHORITY' : (session['assent'] as Role),
+      // session opening rule 7 can reject it — coercing it to AUTHORITY here masked the
+      // rule and let a bad enact silently open a session (AUDIT #8).
+      enact: session['enact'] === undefined ? 'AUTHORITY' : (session['enact'] as Role),
+      immutable_charter: session['immutable_charter'] === true,
       stale_action: session['stale_action'] === 'dissolve' ? 'dissolve' : 'suspend',
-      speaker_confirmation: session['speaker_confirmation'] === 'required' ? 'required' : 'off',
+      owner_confirmation: session['owner_confirmation'] === 'required' ? 'required' : 'off',
       signed_confirmations: session['signed_confirmations'] === 'required' ? 'required' : 'off',
       checkpoint_interval_hours: asNumberOrNull(session['checkpoint_interval_hours']),
       endurance: {
@@ -397,7 +404,7 @@ export const parseCharter = (source: string): ParseResult => {
       const m = isObject(raw['mechanics']) ? raw['mechanics'] : {};
       return {
         resolution: isResolution(m['resolution']) ? m['resolution'] : 'majority',
-        exit: isExitPolicy(m['exit']) ? m['exit'] : 'division',
+        exit: isExitPolicy(m['exit']) ? m['exit'] : 'vote',
         termination: isTerminationPolicy(m['termination']) ? m['termination'] : 'objective',
       };
     })(),
@@ -408,7 +415,7 @@ export const parseCharter = (source: string): ParseResult => {
       return {
         // RUNTIME.md's documented defaults. A Charter that says nothing gets
         // retry rather than an immediate escalation, because a rate limit is
-        // not something to wake a Speaker for.
+        // not something to wake an owner for.
         auto_retry_max: max !== null && max >= 0 ? max : 3,
         auto_retry_delay_minutes: delay !== null && delay >= 0 ? delay : 5,
       };
@@ -444,14 +451,14 @@ export const parseCharter = (source: string): ParseResult => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Validate — Writ Drop                                                        */
+/* Validate — session opening                                                        */
 /* -------------------------------------------------------------------------- */
 
 /**
- * Apply the Writ Drop validation rules (ADR-0002 § Validation rules).
+ * Apply the session opening validation rules (ADR-0002 § Validation rules).
  *
  * A failing result means SESSION_INVALID: the session never opens and the
- * issues are committed to the Hansard naming what failed.
+ * issues are committed to the record naming what failed.
  *
  * `protocol` is optional. Rule 2 (protocol resolution) and rule 5 (squash vs
  * distributed record mode) are only enforced when the resolved protocol is
@@ -487,7 +494,7 @@ export const validateCharter = (
   if (requiredAuthority !== undefined && requiredAuthority < 1) {
     issues.push({
       field: 'minimum_cast.AUTHORITY',
-      message: 'may never be overridden to 0 — a session with no Speaker cannot proceed',
+      message: 'may never be overridden to 0 — a session with no Owner cannot proceed',
       rule: 4,
     });
   }
@@ -503,7 +510,7 @@ export const validateCharter = (
     if (c.role === 'AUTHORITY' && c.agent !== null) {
       issues.push({
         field: `constituencies[${i}].agent`,
-        message: `AUTHORITY is always human — this Charter seats the agent "${c.agent}" as Speaker`,
+        message: `AUTHORITY is always human — this Charter seats the agent "${c.agent}" as Owner`,
       });
     }
   }
@@ -511,11 +518,11 @@ export const validateCharter = (
   // Rule 3 — declared constituencies must satisfy minimum_cast.
   //
   // ADR-0002 says "assigned constituencies", which reads ambiguously. It means
-  // the seats this Charter assigns, not actors sitting in them: Writ Drop runs
+  // the seats this Charter assigns, not actors session in them: session opening runs
   // *before* the session opens, so no actor has been seated yet and the other
   // reading would make the rule uncheckable at the only moment it runs.
   // Whether seats are actually filled is a runtime question, and quorum answers
-  // it at Division time.
+  // it at vote time.
   const slotsByRole = new Map<Role, number>();
   for (const c of charter.constituencies) {
     slotsByRole.set(c.role, (slotsByRole.get(c.role) ?? 0) + c.slots);
@@ -543,20 +550,20 @@ export const validateCharter = (
     });
   }
 
-  // Rule 6 — fast_forward leaves no merge node, so no evidence of a Division.
+  // Rule 6 — fast_forward leaves no merge node, so no evidence of a vote.
   if (charter.session.merge_strategy === 'fast_forward' && charter.session.quorum !== 1) {
     issues.push({
       field: 'session.merge_strategy',
-      message: `fast_forward requires session.quorum: 1 (declared ${charter.session.quorum}) — it leaves no merge node to evidence a Division`,
+      message: `fast_forward requires session.quorum: 1 (declared ${charter.session.quorum}) — it leaves no merge node to evidence a vote`,
       rule: 6,
     });
   }
 
-  // Rule 7 — assent must name a CANON role. Parsing now defaults only when the
+  // Rule 7 — enact must name a CANON role. Parsing now defaults only when the
   // key is absent, so a present-but-invalid value reaches here and is rejected.
-  if (!isRole(charter.session.assent)) {
+  if (!isRole(charter.session.enact)) {
     issues.push({
-      field: 'session.assent',
+      field: 'session.enact',
       message: 'must name a CANON role',
       rule: 7,
     });
@@ -575,10 +582,10 @@ export const validateCharter = (
 };
 
 /**
- * Parse and validate in one step — the Writ Drop entry point.
+ * Parse and validate in one step — the session opening entry point.
  * Rule 8: on pass, the caller sets `STATE.json.state = CONVENED`.
  */
-export const writDrop = (
+export const sessionOpening = (
   source: string,
   protocol?: ProtocolContext,
 ): ValidationResult & { readonly charter?: Charter } => {

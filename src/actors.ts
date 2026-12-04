@@ -5,22 +5,23 @@
  * DEMOTE, EXPEL, VETO, SPAWN and EXIT.
  *
  * The design constraint that shapes everything here is RUNTIME.md § Actor
- * Elimination: an immutable Hansard records *that* an actor was removed but not
+ * Elimination: an immutable record shows *that* an actor was removed but not
  * *why*, or whether the why was legitimate. So every removal must declare an
  * exit type, and the taxonomy deliberately distinguishes forms of leaving that
- * look identical in a naive log — a Minister who conceded on the merits and one
+ * look identical in a naive log — an operator who conceded on the merits and one
  * who was pressured out record differently, on purpose.
  *
- * Pure, like the rest of the governance layer. These functions produce Hansard
+ * Pure, like the rest of the governance layer. These functions produce record
  * entries; the caller commits them.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
  */
 
 import { ROLE_PRECEDENCE, isRole, type Role } from './canon.ts';
-import { appendEntry, parseEntries, type HansardEntry } from './hansard.ts';
+import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import { createState } from './state.ts';
 import type { SessionStateFile } from './state.ts';
+import type { ExitPolicy } from './ballot.ts';
 
 /* -------------------------------------------------------------------------- */
 /* Exit taxonomy                                                               */
@@ -29,12 +30,12 @@ import type { SessionStateFile } from './state.ts';
 export const EXIT_TYPES = [
   'EXIT_PERFORMANCE',
   'EXIT_PROTOCOL',
-  'EXIT_DIVISION',
+  'EXIT_VOTE',
   'EXIT_VOLUNTARY_CONCESSION',
   'EXIT_VOLUNTARY_STRATEGIC',
   'EXIT_VOLUNTARY_COERCED',
   'EXIT_DARWINIST',
-  'EXIT_SPEAKER',
+  'EXIT_OWNER',
   'EXIT_DISPUTED',
 ] as const;
 
@@ -70,16 +71,16 @@ export interface Seat {
 }
 
 /**
- * Who currently holds a seat, read back from the Hansard.
+ * Who currently holds a seat, read back from the record.
  *
- * The Hansard is the register: there is no separate roster to fall out of sync
+ * The record is the register: there is no separate roster to fall out of sync
  * with the record. An actor is seated if they were admitted and have not since
  * exited, and their role is whatever the most recent PROMOTE or DEMOTE made it.
  */
-export const seats = (hansard: string): readonly Seat[] => {
+export const seats = (log: string): readonly Seat[] => {
   const held = new Map<string, Seat>();
 
-  for (const entry of parseEntries(hansard)) {
+  for (const entry of parseEntries(log)) {
     const subject = entry.fields['Actor affected'];
     if (subject === undefined) continue;
 
@@ -111,8 +112,8 @@ export const seats = (hansard: string): readonly Seat[] => {
   return [...held.values()];
 };
 
-export const seatOf = (hansard: string, actor: string): Seat | null =>
-  seats(hansard).find((s) => s.actor === actor) ?? null;
+export const seatOf = (log: string, actor: string): Seat | null =>
+  seats(log).find((s) => s.actor === actor) ?? null;
 
 /* -------------------------------------------------------------------------- */
 /* Common guards                                                               */
@@ -162,9 +163,9 @@ export interface HireInput extends ActInput {
 }
 
 /** Bring a new actor into a convened proceeding. */
-export const hire = (input: HireInput, hansard: string): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+export const hire = (input: HireInput, log: string): {
+  readonly entry: RecordEntry;
+  readonly log: string;
 } => {
   requireConvened(input.state, 'HIRE');
   requireAuthority(input, 'HIRE');
@@ -174,14 +175,14 @@ export const hire = (input: HireInput, hansard: string): {
   }
   if (input.seat === 'AUTHORITY') {
     throw new ActorError(
-      'AUTHORITY cannot be granted by HIRE — the Speaker is constitutional, not appointed',
+      'AUTHORITY cannot be granted by HIRE — the owner is set when the session opens, not appointed',
     );
   }
-  if (seatOf(hansard, input.subject) !== null) {
+  if (seatOf(log, input.subject) !== null) {
     throw new ActorError(`${input.subject} already holds a seat`);
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'ACTOR_HIRED',
     at: input.at,
     actor: input.actor,
@@ -192,7 +193,7 @@ export const hire = (input: HireInput, hansard: string): {
       Reason: input.reason,
     },
   };
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
 /* -------------------------------------------------------------------------- */
@@ -207,13 +208,13 @@ export interface MoveInput extends ActInput {
 
 const move = (
   input: MoveInput,
-  hansard: string,
+  log: string,
   direction: 'PROMOTE' | 'DEMOTE',
-): { readonly entry: HansardEntry; readonly hansard: string } => {
+): { readonly entry: RecordEntry; readonly log: string } => {
   requireConvened(input.state, direction);
   requireAuthority(input, direction);
 
-  const seat = seatOf(hansard, input.subject);
+  const seat = seatOf(log, input.subject);
   if (seat === null) throw new ActorError(`${input.subject} holds no seat`);
 
   if (!isRole(input.to)) {
@@ -234,7 +235,7 @@ const move = (
     throw new ActorError(`${input.to} is not below ${seat.role} — that is a PROMOTE`);
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: direction === 'PROMOTE' ? 'ACTOR_PROMOTED' : 'ACTOR_DEMOTED',
     at: input.at,
     actor: input.actor,
@@ -246,11 +247,11 @@ const move = (
       Reason: input.reason,
     },
   };
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
-export const promote = (input: MoveInput, hansard: string) => move(input, hansard, 'PROMOTE');
-export const demote = (input: MoveInput, hansard: string) => move(input, hansard, 'DEMOTE');
+export const promote = (input: MoveInput, log: string) => move(input, log, 'PROMOTE');
+export const demote = (input: MoveInput, log: string) => move(input, log, 'DEMOTE');
 
 /* -------------------------------------------------------------------------- */
 /* EXIT — removal and withdrawal                                               */
@@ -262,6 +263,8 @@ export interface ExitInput extends ActInput {
   readonly reason: string;
   /** True when the Charter requires a concession statement for voluntary exits. */
   readonly require_concession?: boolean;
+  /** The Charter's exit policy. Absent means `owner`: the owner may remove alone. */
+  readonly exit_policy?: ExitPolicy;
 }
 
 /**
@@ -277,20 +280,20 @@ export interface ExitInput extends ActInput {
  * RUNTIME.md calls the most dangerous exit type — it produces the outcome of an
  * expulsion while generating none of the evidence one would leave.
  */
-export const exitActor = (input: ExitInput, hansard: string): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+export const exitActor = (input: ExitInput, log: string): {
+  readonly entry: RecordEntry;
+  readonly log: string;
 } => {
   requireConvened(input.state, 'EXIT');
 
-  const seat = seatOf(hansard, input.subject);
+  const seat = seatOf(log, input.subject);
   if (seat === null) throw new ActorError(`${input.subject} holds no seat`);
   if (!isExitType(input.exit_type)) {
     throw new ActorError(`not a CANON exit type: ${String(input.exit_type)}`);
   }
   if (seat.role === 'AUTHORITY') {
     throw new ActorError(
-      'AUTHORITY cannot be removed from within the session — that is a constitutional crisis, not an exit',
+      'AUTHORITY cannot be removed from within the session — that is a misconduct, not an exit',
     );
   }
 
@@ -304,6 +307,27 @@ export const exitActor = (input: ExitInput, hansard: string): {
   if (!isVoluntary(input.exit_type) && !selfDeclared) {
     requireAuthority(input, 'removal');
   }
+
+  // The exit policy decides who can remove an actor. Leaving voluntarily is
+  // always allowed: no policy can force someone to stay.
+  if (!isVoluntary(input.exit_type)) {
+    const policy = input.exit_policy ?? 'owner';
+    if (policy === 'none') {
+      throw new ActorError(
+        'this session removes no one (exit: none) — an actor may only leave voluntarily',
+      );
+    }
+    if (policy === 'elimination') {
+      throw new ActorError(
+        'under exit: elimination only the cull after a vote removes actors — an actor may otherwise only leave voluntarily',
+      );
+    }
+    if (policy === 'vote') {
+      throw new ActorError(
+        `under exit: vote only a carried vote removes an actor — politik vote open --motion <id> --removes ${input.subject}`,
+      );
+    }
+  }
   if (input.require_concession === true && isVoluntary(input.exit_type) && input.reason.trim() === '') {
     throw new ActorError(
       'this Charter requires a concession statement for a voluntary exit',
@@ -313,7 +337,7 @@ export const exitActor = (input: ExitInput, hansard: string): {
     throw new ActorError('an exit must state its reason — an unexplained removal is not attributable');
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'ACTOR_EXITED',
     at: input.at,
     actor: input.actor,
@@ -324,21 +348,21 @@ export const exitActor = (input: ExitInput, hansard: string): {
       'Exit type': input.exit_type,
       Declared: selfDeclared ? 'by the actor' : `by ${input.actor} (${input.role})`,
       Reason: input.reason,
-      Appealable: input.exit_type === 'EXIT_DISPUTED' ? 'under appeal' : 'yes — file a Point of Order',
+      Appealable: input.exit_type === 'EXIT_DISPUTED' ? 'under appeal' : 'yes — escalate',
     },
   };
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
 /**
  * An elimination exit, declared by the engine rather than an actor (ADR-0007,
- * exit: elimination). A Battle Royale culls the losing side of a Division; the
+ * exit: elimination). A Battle Royale culls the losing side of a vote; the
  * cull is EXIT_DARWINIST and final, so it does not pass through the guarded
  * exit() path — no actor is declaring it and there is nothing to appeal.
- * AUTHORITY is never culled: the Speaker holds no seat in the register, so a
+ * AUTHORITY is never culled: the owner holds no seat in the register, so a
  * caller can never reach this with one.
  */
-export const darwinistExit = (subject: string, seat: Role, at: string): HansardEntry => ({
+export const darwinistExit = (subject: string, seat: Role, at: string): RecordEntry => ({
   type: 'ACTOR_EXITED',
   at,
   actor: subject,
@@ -348,7 +372,7 @@ export const darwinistExit = (subject: string, seat: Role, at: string): HansardE
     'Seat held': seat,
     'Exit type': 'EXIT_DARWINIST',
     Declared: 'by the protocol — elimination',
-    Reason: 'eliminated: backed the losing side of a Division under an elimination protocol',
+    Reason: 'eliminated: backed the losing side of a vote under an elimination protocol',
     Appealable: 'no — elimination is final',
   },
 });
@@ -372,9 +396,9 @@ export interface VetoInput extends ActInput {
  * a statistical reviewer in Peer Review. The second is a declared inversion of
  * the trust hierarchy, never inferred from it.
  */
-export const veto = (input: VetoInput, hansard: string): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+export const veto = (input: VetoInput, log: string): {
+  readonly entry: RecordEntry;
+  readonly log: string;
 } => {
   requireConvened(input.state, 'VETO');
 
@@ -389,24 +413,24 @@ export const veto = (input: VetoInput, hansard: string): {
     throw new ActorError('a veto must state its grounds');
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'VETO_EXERCISED',
     at: input.at,
     actor: input.actor,
     role: input.role,
     fields: {
       Motion: input.motion,
-      Basis: constitutional ? 'constitutional (AUTHORITY)' : 'DOMAIN_VETO granted by Charter',
+      Basis: constitutional ? 'owner (AUTHORITY)' : 'DOMAIN_VETO granted by Charter',
       Grounds: input.reason,
-      Effect: 'the Motion may not receive Assent while this veto stands',
+      Effect: 'the Motion may not receive Enactment while this veto stands',
     },
   };
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
-/** Is there an outstanding veto against this Motion? (ADR-0004 Assent condition.) */
-export const vetoOutstanding = (hansard: string, motion: string): boolean =>
-  parseEntries(hansard).some(
+/** Is there an outstanding veto against this Motion? (ADR-0004 Enactment condition.) */
+export const vetoOutstanding = (log: string, motion: string): boolean =>
+  parseEntries(log).some(
     (e) => e.type === 'VETO_EXERCISED' && e.fields['Motion'] === motion,
   );
 
@@ -424,12 +448,12 @@ export interface SpawnInput extends ActInput {
  * Refer business to a sub-session.
  *
  * Records the referral only. Creating the child repo is the caller's job — this
- * layer never performs I/O — but the parent's Hansard carries the referral so
+ * layer never performs I/O — but the parent's record carries the referral so
  * the chain from parent to child is on the record at both ends.
  */
-export const spawnChild = (input: SpawnInput, hansard: string): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+export const spawnChild = (input: SpawnInput, log: string): {
+  readonly entry: RecordEntry;
+  readonly log: string;
 } => {
   requireConvened(input.state, 'SPAWN');
   if (input.role === 'MEMBER' || input.role === 'OBSERVER') {
@@ -439,7 +463,7 @@ export const spawnChild = (input: SpawnInput, hansard: string): {
     throw new ActorError('a referral must state the committee mandate');
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'COMMITTEE_SPAWNED',
     at: input.at,
     actor: input.actor,
@@ -450,69 +474,69 @@ export const spawnChild = (input: SpawnInput, hansard: string): {
       Parent: input.state.session_guid,
     },
   };
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
 /* -------------------------------------------------------------------------- */
-/* Speaker order                                                               */
+/* Owner order                                                               */
 /* -------------------------------------------------------------------------- */
 
 /**
- * Suspend the sitting by Speaker order.
+ * Suspend the session by Owner order.
  *
  * The plainest of the suspension causes and, until now, unreachable: AUTHORITY
- * halting proceedings for a stated reason. Distinct from a Point of Order (an
- * actor asks) and from staleness (nobody acted) — here the Speaker decides, and
+ * halting proceedings for a stated reason. Distinct from an escalation (an
+ * actor asks) and from staleness (nobody acted) — here the owner decides, and
  * the record should say so rather than borrowing another cause's label.
  */
-export const speakerOrder = (
+export const ownerOrder = (
   at: string,
   actor: string,
   role: Role,
   reason: string,
   state: SessionStateFile,
-  hansard: string,
+  log: string,
 ): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+  readonly entry: RecordEntry;
+  readonly log: string;
   readonly state: SessionStateFile;
 } => {
   if (role !== 'AUTHORITY') {
-    throw new ActorError(`only AUTHORITY may suspend the sitting — ${actor} is ${role}`);
+    throw new ActorError(`only AUTHORITY may suspend the session — ${actor} is ${role}`);
   }
   if (state.state !== 'CONVENED') {
     throw new ActorError(`the session is already ${state.state}`);
   }
   if (reason.trim() === '') {
-    throw new ActorError('a Speaker order must state its reason');
+    throw new ActorError('an owner order must state its reason');
   }
 
-  const entry: HansardEntry = {
-    type: 'SPEAKER_ORDER',
+  const entry: RecordEntry = {
+    type: 'OWNER_ORDER',
     at,
     actor,
     role,
     fields: {
       Reason: reason,
-      'Session status': 'SUSPENDED — by order of the Speaker',
-      Resolution: 'the Speaker resumes the sitting',
+      'Session status': 'SUSPENDED — by order of the owner',
+      Resolution: 'the owner resumes the session',
     },
   };
 
   return {
     entry,
-    hansard: appendEntry(hansard, entry),
+    log: appendEntry(log, entry),
     state: createState({
       session_guid: state.session_guid,
       protocol: state.protocol,
       state: 'SUSPENDED',
       quorum: state.quorum,
-      hansard_head: state.hansard_head,
+      log_head: state.log_head,
       updated_at: at,
       suspension: {
-        cause: 'SPEAKER_ORDER',
+        cause: 'OWNER_ORDER',
         since: at,
-        record_ref: 'HANSARD.md',
+        record_ref: 'LOG.md',
         escalation_ref: null,
       },
     }),
@@ -527,7 +551,7 @@ export const speakerOrder = (
  * Dispute one's own removal.
  *
  * RUNTIME.md § Actor Elimination: an actor may challenge their removal, and the
- * challenge suspends the sitting pending a Speaker ruling. Only the removed
+ * challenge suspends the session pending an owner ruling. Only the removed
  * actor may file — a third party disputing on someone's behalf would be the
  * mirror image of the voluntold problem, manufacturing a grievance the actor
  * never raised.
@@ -537,13 +561,13 @@ export const disputeExit = (
   actor: string,
   grounds: string,
   state: SessionStateFile,
-  hansard: string,
+  log: string,
 ): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+  readonly entry: RecordEntry;
+  readonly log: string;
   readonly state: SessionStateFile;
 } => {
-  const removal = parseEntries(hansard)
+  const removal = parseEntries(log)
     .filter((e) => e.type === 'ACTOR_EXITED' && e.fields['Actor affected'] === actor)
     .at(-1);
 
@@ -557,7 +581,7 @@ export const disputeExit = (
     throw new ActorError('a disputed exit must state its grounds');
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'EXIT_DISPUTED',
     at,
     actor,
@@ -567,24 +591,24 @@ export const disputeExit = (
       'Removed by': removal.actor,
       'Original exit type': removal.fields['Exit type'] ?? 'unknown',
       Grounds: grounds,
-      'Session status': 'SUSPENDED — awaiting a Speaker ruling on the removal',
+      'Session status': 'SUSPENDED — awaiting an owner ruling on the removal',
     },
   };
 
   return {
     entry,
-    hansard: appendEntry(hansard, entry),
+    log: appendEntry(log, entry),
     state: createState({
       session_guid: state.session_guid,
       protocol: state.protocol,
       state: 'SUSPENDED',
       quorum: state.quorum,
-      hansard_head: state.hansard_head,
+      log_head: state.log_head,
       updated_at: at,
       suspension: {
         cause: 'DISPUTED_EXIT',
         since: at,
-        record_ref: 'HANSARD.md',
+        record_ref: 'LOG.md',
         escalation_ref: null,
       },
     }),
@@ -592,12 +616,12 @@ export const disputeExit = (
 };
 
 /**
- * AUTHORITY rules on a disputed exit, and the sitting resumes.
+ * AUTHORITY rules on a disputed exit, and the session resumes.
  *
- * The dispute suspended the sitting pending a ruling; this supplies it. UPHELD
+ * The dispute suspended the session pending a ruling; this supplies it. UPHELD
  * overturns the removal and reinstates the actor to the seat they held; REVERSED
  * lets the removal stand. Either way the ruling lifts the suspension — the record
- * carries the decision and the House goes back to work. Only AUTHORITY rules
+ * carries the decision and the session goes back to work. Only AUTHORITY rules
  * (the CLI gates the role); a bad-faith ruling is visible to everyone who can
  * read the repo, which is the only check on a captured chair the framework claims.
  */
@@ -607,17 +631,17 @@ export const resolveDispute = (
   ruling: 'UPHELD' | 'REVERSED',
   subject: string,
   state: SessionStateFile,
-  hansard: string,
+  log: string,
 ): {
-  readonly entries: readonly HansardEntry[];
-  readonly hansard: string;
+  readonly entries: readonly RecordEntry[];
+  readonly log: string;
   readonly reinstated: boolean;
   readonly state: SessionStateFile;
 } => {
   if (state.state !== 'SUSPENDED' || state.suspension?.cause !== 'DISPUTED_EXIT') {
     throw new ActorError('the session is not under a disputed exit — there is nothing to rule on');
   }
-  const entries = parseEntries(hansard);
+  const entries = parseEntries(log);
   const dispute = entries
     .filter((e) => e.type === 'EXIT_DISPUTED' && e.fields['Actor affected'] === subject)
     .at(-1);
@@ -630,7 +654,7 @@ export const resolveDispute = (
   const seat = (removal?.fields['Seat held'] ?? 'MEMBER') as Role;
   const upheld = ruling === 'UPHELD';
 
-  const rulingEntry: HansardEntry = {
+  const rulingEntry: RecordEntry = {
     type: 'EXIT_RULING',
     at,
     actor: ruler,
@@ -642,11 +666,11 @@ export const resolveDispute = (
       Outcome: upheld
         ? `the removal is overturned — ${subject} is reinstated to ${seat}`
         : `the removal stands — ${subject} remains out`,
-      'Session status': 'CONVENED — the sitting resumes',
+      'Session status': 'CONVENED — the session resumes',
     },
   };
 
-  const out: HansardEntry[] = [rulingEntry];
+  const out: RecordEntry[] = [rulingEntry];
   if (upheld) {
     // Re-seat with a fresh ACTOR_HIRED so seats() counts the actor again. Not
     // the hire() helper — that requires a CONVENED session, and we are resolving
@@ -664,19 +688,19 @@ export const resolveDispute = (
     });
   }
 
-  let doc = hansard;
+  let doc = log;
   for (const entry of out) doc = appendEntry(doc, entry);
 
   return {
     entries: out,
-    hansard: doc,
+    log: doc,
     reinstated: upheld,
     state: createState({
       session_guid: state.session_guid,
       protocol: state.protocol,
       state: 'CONVENED',
       quorum: state.quorum,
-      hansard_head: state.hansard_head,
+      log_head: state.log_head,
       updated_at: at,
       updated_by: ruler,
       suspension: null,
@@ -710,10 +734,10 @@ export const challengeAction = (
   against: string,
   grounds: string,
   windowMinutes: number,
-  hansard: string,
+  log: string,
 ): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+  readonly entry: RecordEntry;
+  readonly log: string;
 } => {
   if (challengerRole !== 'DELEGATE') {
     throw new ActorError('only a DELEGATE may challenge an AUTHORITY action');
@@ -725,7 +749,7 @@ export const challengeAction = (
     throw new ActorError('a challenge must state its grounds');
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'DELEGATE_CHALLENGE',
     at,
     actor: challenger,
@@ -738,5 +762,5 @@ export const challengeAction = (
     },
   };
 
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };

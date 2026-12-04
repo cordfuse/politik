@@ -14,12 +14,12 @@
  *    otherwise race to represent the same constituency. First to acquire the
  *    lock becomes the Constituency broadcaster; the rest defer.
  *
- *  - **Global (not this module):** "Slot claimed atomically via Hansard
- *    commit." Across machines, the Hansard is the arbiter — a commit either
+ *  - **Global (not this module):** "Slot claimed atomically via record
+ *    commit." Across machines, the record is the arbiter — a commit either
  *    lands or it does not.
  *
  * Winning the local lock therefore grants the right to *attempt* a claim. It is
- * not the claim. A broadcaster that wins the mutex can still lose the Hansard
+ * not the claim. A broadcaster that wins the mutex can still lose the record
  * commit to an agent on another machine, and that is correct.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
@@ -76,7 +76,7 @@ export const lockPath = (dir: string, sessionGuid: string, role: Role): string =
 /* -------------------------------------------------------------------------- */
 
 export type ElectionOutcome =
-  /** This agent is the Constituency broadcaster. It may attempt the Hansard claim. */
+  /** This agent is the Constituency broadcaster. It may attempt the record claim. */
   | { readonly elected: true; readonly holder: LockHolder }
   /** Another agent on this machine holds the constituency. */
   | { readonly elected: false; readonly reason: 'DEFERRED'; readonly holder: LockHolder | null }

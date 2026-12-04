@@ -9,18 +9,18 @@ import {
   resume,
   snapshot,
 } from '../src/heartbeat.ts';
-import { appendEntry } from '../src/hansard.ts';
+import { appendEntry } from '../src/log.ts';
 import { createState } from '../src/state.ts';
 
 const CONVENED = createState({
   session_guid: 'hb',
-  protocol: 'parliamentary',
+  protocol: 'majority-vote',
   state: 'CONVENED',
   quorum: { required: 2, present: 2 },
   updated_at: '2026-04-08T14:00:00Z',
 });
 
-const BASE = '# HANSARD\n\n---\n';
+const BASE = '# LOG\n\n---\n';
 
 const withBeat = (at: string): string =>
   appendEntry(BASE, {
@@ -31,7 +31,7 @@ const withBeat = (at: string): string =>
   });
 
 describe('heartbeat', () => {
-  it('reads the last Hansard entry as the beat', () => {
+  it('reads the last record entry as the beat', () => {
     const check = checkHeartbeat(withBeat('2026-04-08T14:00:00Z'), 4, '2026-04-08T15:00:00Z');
     assert.ok(!check.stale);
     assert.equal(check.last_beat, '2026-04-08T14:00:00Z');
@@ -41,7 +41,7 @@ describe('heartbeat', () => {
   it('goes stale at the timeout', () => {
     const check = checkHeartbeat(withBeat('2026-04-08T14:00:00Z'), 4, '2026-04-08T18:00:00Z');
     assert.ok(check.stale);
-    assert.match(check.reason, /no Hansard commit/);
+    assert.match(check.reason, /no record commit/);
   });
 
   it('is not stale one minute short', () => {
@@ -86,7 +86,7 @@ describe('marking stale', () => {
       ...CONVENED,
       state: 'SUSPENDED',
       updated_at: '2026-04-08T14:00:00Z',
-      suspension: { cause: 'POINT_OF_ORDER', since: '2026-04-08T14:00:00Z', record_ref: null, escalation_ref: null },
+      suspension: { cause: 'ESCALATION', since: '2026-04-08T14:00:00Z', record_ref: null, escalation_ref: null },
     });
     assert.throws(() => markStale(stale(), '2026-04-08T20:00:00Z', suspended, BASE), HeartbeatError);
   });
@@ -125,8 +125,8 @@ describe('snapshots', () => {
   });
 
   it('is retrievable as the latest snapshot', () => {
-    let h = snapshot(data, '2026-04-08T14:00:00Z', CONVENED, BASE).hansard;
-    h = snapshot({ ...data, completed: ['later'] }, '2026-04-08T22:00:00Z', CONVENED, h).hansard;
+    let h = snapshot(data, '2026-04-08T14:00:00Z', CONVENED, BASE).log;
+    h = snapshot({ ...data, completed: ['later'] }, '2026-04-08T22:00:00Z', CONVENED, h).log;
     const latest = lastSnapshot(h);
     assert.ok(latest);
     assert.match(latest, /later/);
@@ -141,13 +141,13 @@ describe('resume', () => {
   const staleState = createState({ ...CONVENED, state: 'STALE', updated_at: '2026-04-08T20:00:00Z' });
 
   it('brings a STALE proceeding back to CONVENED', () => {
-    const result = resume('2026-04-08T21:00:00Z', 'speaker', staleState, BASE);
+    const result = resume('2026-04-08T21:00:00Z', 'owner', staleState, BASE);
     assert.equal(result.state.state, 'CONVENED');
     assert.equal(result.entry.type, 'SESSION_RESUMED');
   });
 
   it('refuses to resume a SUSPENDED proceeding — that would route around governance', () => {
-    for (const cause of ['POINT_OF_ORDER', 'CONSTITUTIONAL_CRISIS', 'SPEAKER_ORDER'] as const) {
+    for (const cause of ['ESCALATION', 'MISCONDUCT', 'OWNER_ORDER'] as const) {
       const suspended = createState({
         ...CONVENED,
         state: 'SUSPENDED',
@@ -155,16 +155,16 @@ describe('resume', () => {
         suspension: { cause, since: '2026-04-08T20:00:00Z', record_ref: null, escalation_ref: null },
       });
       assert.throws(
-        () => resume('2026-04-08T21:00:00Z', 'speaker', suspended, BASE),
+        () => resume('2026-04-08T21:00:00Z', 'owner', suspended, BASE),
         /do not resume around it/,
         `${cause} must not be resumable`,
       );
     }
   });
 
-  it('refuses to resume a PROROGUED proceeding', () => {
-    const done = createState({ ...CONVENED, state: 'PROROGUED', updated_at: '2026-04-08T20:00:00Z' });
-    assert.throws(() => resume('2026-04-08T21:00:00Z', 'speaker', done, BASE), HeartbeatError);
+  it('refuses to resume a CLOSED proceeding', () => {
+    const done = createState({ ...CONVENED, state: 'CLOSED', updated_at: '2026-04-08T20:00:00Z' });
+    assert.throws(() => resume('2026-04-08T21:00:00Z', 'owner', done, BASE), HeartbeatError);
   });
 
   it('names the snapshot as the resumption point when one exists', () => {
@@ -173,8 +173,8 @@ describe('resume', () => {
       '2026-04-08T19:00:00Z',
       CONVENED,
       BASE,
-    ).hansard;
-    const result = resume('2026-04-08T21:00:00Z', 'speaker', staleState, h);
+    ).log;
+    const result = resume('2026-04-08T21:00:00Z', 'owner', staleState, h);
     assert.match(result.entry.fields?.['Resumed from'] ?? '', /STATE_SNAPSHOT/);
   });
 });

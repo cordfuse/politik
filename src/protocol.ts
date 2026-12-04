@@ -11,7 +11,7 @@
  * (POLITIK-ARCHITECTURE.md § Protocol Schema Format).
  *
  * Translation is presentation only. Nothing here changes engine behaviour: a
- * DIVISION is a DIVISION whether it renders as "Division" or "Sprint Review".
+ * BALLOT is a BALLOT whether it renders as "vote" or "Sprint Review".
  * The four behavioural flags below are the sole exception, and they are
  * declared, never inferred.
  *
@@ -26,41 +26,24 @@ import { isRole, ROLES, type Primitive, type Role, type Verb } from './canon.ts'
 /* Schema                                                                      */
 /* -------------------------------------------------------------------------- */
 
-export const PROTOCOL_MODES = [
-  'constitutional',
-  'authoritarian',
-  'darwinist',
-  'ephemeral',
-  'immutable',
-] as const;
-
-export type ProtocolMode = (typeof PROTOCOL_MODES)[number];
-
-export const RECORD_MODES = ['distributed', 'anchored', 'ephemeral'] as const;
+export const RECORD_MODES = ['distributed', 'anchored'] as const;
 
 export type ProtocolRecordMode = (typeof RECORD_MODES)[number];
 
 export interface Protocol {
   readonly name: string;
   readonly version: string;
-  readonly mode: ProtocolMode;
   readonly record_mode: ProtocolRecordMode;
-  /** CANON role -> industry term. Every role should be mapped. */
-  readonly roles: Readonly<Partial<Record<Role, string>>>;
-  /** CANON primitive or verb -> industry term. Partial by design. */
-  readonly primitives: Readonly<Record<string, string>>;
   readonly domain_veto: readonly Role[];
-  /** True for Darwinist/Authoritarian — no appeals. */
+  /** True when the protocol allows no appeals: escalation is refused. */
   readonly no_escalation: boolean;
-  /** True for Ephemeral — no RECORD by design. */
-  readonly no_record: boolean;
-  /** True when Standing Orders cannot be amended mid-session. */
+  /** True when Charter cannot be amended mid-session. */
   readonly immutable_charter: boolean;
   /**
    * Protocol override points (ADR-0007), declared so a Charter can inherit them.
    * Kept as plain strings here: the manifest declares a protocol's default
-   * behavior, and the Charter — validated strictly at Writ Drop — is the runtime
-   * authority. Defaults reproduce Parliament.
+   * behavior, and the Charter — validated strictly at session opening — is the runtime
+   * authority. Defaults are the default protocol's rules.
    */
   readonly mechanics: {
     readonly resolution: string;
@@ -131,32 +114,12 @@ export const parseProtocol = (source: string): ProtocolParseResult => {
   const name = typeof block['name'] === 'string' ? block['name'] : '';
   if (name === '') issues.push({ field: 'name', message: 'required' });
 
-  const mode = block['mode'];
-  if (!(PROTOCOL_MODES as readonly unknown[]).includes(mode)) {
-    issues.push({
-      field: 'mode',
-      message: `must be one of ${PROTOCOL_MODES.join(' | ')}`,
-    });
-  }
-
   const recordMode = block['record_mode'];
   if (!(RECORD_MODES as readonly unknown[]).includes(recordMode)) {
     issues.push({
       field: 'record_mode',
       message: `must be one of ${RECORD_MODES.join(' | ')}`,
     });
-  }
-
-  const roleMap = stringMap(block['roles']);
-  const roles: Partial<Record<Role, string>> = {};
-  for (const [key, value] of Object.entries(roleMap)) {
-    if (isRole(key)) roles[key] = value;
-    else issues.push({ field: `roles.${key}`, message: 'not a CANON role' });
-  }
-  for (const role of ROLES) {
-    if (roles[role] === undefined) {
-      warnings.push({ field: `roles.${role}`, message: 'unmapped — falls back to the CANON term' });
-    }
   }
 
   const domain_veto: Role[] = [];
@@ -167,17 +130,6 @@ export const parseProtocol = (source: string): ProtocolParseResult => {
     }
   }
 
-  const no_record = block['no_record'] === true;
-
-  // An ephemeral record mode and a recording protocol are contradictory. The
-  // Hansard either exists or it does not; a manifest cannot have it both ways.
-  if (recordMode === 'ephemeral' && !no_record) {
-    warnings.push({
-      field: 'record_mode',
-      message: 'ephemeral record_mode with no_record: false — the record will not persist',
-    });
-  }
-
   if (issues.length > 0) return { ok: false, issues };
 
   return {
@@ -186,13 +138,9 @@ export const parseProtocol = (source: string): ProtocolParseResult => {
     protocol: {
       name,
       version: typeof block['version'] === 'string' ? block['version'] : '0.0.0',
-      mode: mode as ProtocolMode,
       record_mode: recordMode as ProtocolRecordMode,
-      roles,
-      primitives: stringMap(block['primitives']),
       domain_veto,
       no_escalation: block['no_escalation'] === true,
-      no_record,
       immutable_charter: block['immutable_charter'] === true,
       mechanics: (() => {
         const m = (typeof block['mechanics'] === 'object' && block['mechanics'] !== null
@@ -200,7 +148,7 @@ export const parseProtocol = (source: string): ProtocolParseResult => {
           : {}) as Record<string, unknown>;
         return {
           resolution: typeof m['resolution'] === 'string' ? m['resolution'] : 'majority',
-          exit: typeof m['exit'] === 'string' ? m['exit'] : 'division',
+          exit: typeof m['exit'] === 'string' ? m['exit'] : 'vote',
           termination: typeof m['termination'] === 'string' ? m['termination'] : 'objective',
         };
       })(),
@@ -208,33 +156,15 @@ export const parseProtocol = (source: string): ProtocolParseResult => {
   };
 };
 
-/* -------------------------------------------------------------------------- */
-/* Translation                                                                 */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Render a CANON role in the protocol's vocabulary.
- * Falls back to the CANON term, which is always readable by design.
- */
-export const roleTerm = (protocol: Protocol, role: Role): string =>
-  protocol.roles[role] ?? role;
-
-/** Render a CANON primitive or verb in the protocol's vocabulary. */
-export const term = (protocol: Protocol, canon: Primitive | Verb | string): string =>
-  protocol.primitives[canon] ?? canon;
-
 /**
  * Does this protocol permit escalation?
  *
- * Darwinist and Authoritarian protocols set `no_escalation`. A Point of Order
+ * A protocol with no appeals sets `no_escalation`. An escalation
  * filed under one of those is not a governance event — it is a category error,
  * and the engine must refuse it rather than suspend a session that has no
  * appeal mechanism to resume from.
  */
 export const allowsEscalation = (protocol: Protocol): boolean => !protocol.no_escalation;
-
-/** Does this protocol keep a Hansard? False only for Ephemeral protocols. */
-export const keepsRecord = (protocol: Protocol): boolean => !protocol.no_record;
 
 /** May the Charter be amended mid-session? */
 export const allowsCharterAmendment = (protocol: Protocol): boolean =>

@@ -11,17 +11,17 @@ import {
   rulingPath,
 } from '../src/escalation.ts';
 import { createState } from '../src/state.ts';
-import { lastEntry, parseEntries } from '../src/hansard.ts';
+import { lastEntry, parseEntries } from '../src/log.ts';
 
 const CONVENED = createState({
   session_guid: 'session-1',
-  protocol: 'parliamentary',
+  protocol: 'majority-vote',
   state: 'CONVENED',
   quorum: { required: 2, present: 2 },
   updated_at: '2026-04-08T14:00:00Z',
 });
 
-const HANSARD = '# HANSARD\n\n---\n';
+const LOG = '# LOG\n\n---\n';
 
 const FILED = fileEscalation(
   {
@@ -30,10 +30,10 @@ const FILED = fileEscalation(
     actor: 'MEMBER-1',
     role: 'MEMBER',
     title: 'Ambiguous mandate on schema migration',
-    body: 'The Charter does not say whether destructive migrations require a Division.',
+    body: 'The Charter does not say whether destructive migrations require a vote.',
     state: CONVENED,
   },
-  HANSARD,
+  LOG,
 );
 
 describe('paths', () => {
@@ -47,11 +47,11 @@ describe('paths', () => {
   });
 });
 
-describe('filing a Point of Order', () => {
+describe('filing an escalation', () => {
   it('writes the escalation file', () => {
     assert.equal(FILED.files.length, 1);
     assert.equal(FILED.files[0]?.path, 'escalations/2026-04-08T141500Z.md');
-    assert.match(FILED.files[0]?.content ?? '', /# POINT OF ORDER/);
+    assert.match(FILED.files[0]?.content ?? '', /# ESCALATION/);
     assert.match(FILED.files[0]?.content ?? '', /\*\*Filed by:\*\* MEMBER-1 \(MEMBER\)/);
   });
 
@@ -59,9 +59,9 @@ describe('filing a Point of Order', () => {
     assert.match(FILED.files[0]?.content ?? '', /escalations\/ruling-001\.md/);
   });
 
-  it('suspends the session with cause POINT_OF_ORDER', () => {
+  it('suspends the session with cause ESCALATION', () => {
     assert.equal(FILED.state.state, 'SUSPENDED');
-    assert.equal(FILED.state.suspension?.cause, 'POINT_OF_ORDER');
+    assert.equal(FILED.state.suspension?.cause, 'ESCALATION');
     assert.equal(FILED.state.suspension?.escalation_ref, FILED.escalation_path);
   });
 
@@ -70,15 +70,15 @@ describe('filing a Point of Order', () => {
     assert.deepEqual(FILED.state.quorum, { required: 2, present: 2 });
   });
 
-  it('records the escalation in the Hansard, attributed', () => {
-    const entry = lastEntry(FILED.hansard);
-    assert.equal(entry?.type, 'POINT_OF_ORDER');
+  it('records the escalation in the record, attributed', () => {
+    const entry = lastEntry(FILED.log);
+    assert.equal(entry?.type, 'ESCALATION');
     assert.equal(entry?.actor, 'MEMBER-1');
-    assert.equal(entry?.fields['Session status'], 'SUSPENDED — awaiting Speaker ruling');
+    assert.equal(entry?.fields['Session status'], 'SUSPENDED — awaiting Owner ruling');
   });
 
-  it('builds a Speaker notification naming the ruling path', () => {
-    assert.match(FILED.notification, /A Point of Order has been raised/);
+  it('builds an owner notification naming the ruling path', () => {
+    assert.match(FILED.notification, /An escalation has been raised/);
     assert.match(FILED.notification, /escalations\/ruling-001\.md/);
     assert.match(FILED.notification, /Session is paused/);
   });
@@ -89,20 +89,20 @@ describe('ruling', () => {
     {
       sequence: 1,
       at: '2026-04-08T15:00:00Z',
-      actor: 'speaker',
+      actor: 'owner',
       role: 'AUTHORITY',
       outcome: 'UPHELD',
-      body: 'Destructive migrations require a Division. Charter amended next session.',
+      body: 'Destructive migrations require a vote. Charter amended next session.',
       escalation_path: FILED.escalation_path,
       state: FILED.state,
     },
-    FILED.hansard,
+    FILED.log,
   );
 
   it('writes the ruling file', () => {
     assert.equal(ruling.ruling_path, 'escalations/ruling-001.md');
     assert.match(ruling.files[0]?.content ?? '', /# RULING 001 — UPHELD/);
-    assert.match(ruling.files[0]?.content ?? '', /\*\*Ruled by:\*\* speaker \(AUTHORITY\)/);
+    assert.match(ruling.files[0]?.content ?? '', /\*\*Ruled by:\*\* owner \(AUTHORITY\)/);
   });
 
   it('resumes the session', () => {
@@ -110,15 +110,15 @@ describe('ruling', () => {
     assert.equal(ruling.state.suspension, null);
   });
 
-  it('records the ruling permanently in the Hansard', () => {
-    const entry = lastEntry(ruling.hansard);
+  it('records the ruling permanently in the record', () => {
+    const entry = lastEntry(ruling.log);
     assert.equal(entry?.type, 'RULING');
     assert.equal(entry?.fields['Outcome'], 'UPHELD');
   });
 
   it('keeps the original escalation entry — the record is append-only', () => {
-    const types = parseEntries(ruling.hansard).map((e) => e.type);
-    assert.deepEqual(types, ['POINT_OF_ORDER', 'RULING']);
+    const types = parseEntries(ruling.log).map((e) => e.type);
+    assert.deepEqual(types, ['ESCALATION', 'RULING']);
   });
 
   it('accepts every documented outcome', () => {
@@ -127,14 +127,14 @@ describe('ruling', () => {
         {
           sequence: 2,
           at: '2026-04-08T15:00:00Z',
-          actor: 'speaker',
+          actor: 'owner',
           role: 'AUTHORITY',
           outcome,
           body: 'x',
           escalation_path: FILED.escalation_path,
           state: FILED.state,
         },
-        FILED.hansard,
+        FILED.log,
       );
       assert.match(result.files[0]?.content ?? '', new RegExp(outcome));
     }
@@ -155,7 +155,7 @@ describe('constitutional constraints on ruling', () => {
   it('refuses a ruling from anyone but AUTHORITY', () => {
     for (const role of ['DELEGATE', 'OPERATOR', 'MEMBER', 'OBSERVER'] as const) {
       assert.throws(
-        () => commitRuling({ ...base, role }, FILED.hansard),
+        () => commitRuling({ ...base, role }, FILED.log),
         RulingError,
         `${role} must not be able to rule`,
       );
@@ -164,43 +164,43 @@ describe('constitutional constraints on ruling', () => {
 
   it('refuses to rule on a session that is not suspended', () => {
     assert.throws(
-      () => commitRuling({ ...base, role: 'AUTHORITY', state: CONVENED }, FILED.hansard),
+      () => commitRuling({ ...base, role: 'AUTHORITY', state: CONVENED }, FILED.log),
       /expected SUSPENDED/,
     );
   });
 
   it('refuses to lift a suspension raised for a different cause', () => {
-    const crisis = createState({
+    const misconduct = createState({
       session_guid: 'session-1',
-      protocol: 'parliamentary',
+      protocol: 'majority-vote',
       state: 'SUSPENDED',
       quorum: { required: 2, present: 2 },
       updated_at: '2026-04-08T14:30:00Z',
       suspension: {
-        cause: 'CONSTITUTIONAL_CRISIS',
+        cause: 'MISCONDUCT',
         since: '2026-04-08T14:30:00Z',
         record_ref: null,
         escalation_ref: null,
       },
     });
     assert.throws(
-      () => commitRuling({ ...base, role: 'AUTHORITY', state: crisis }, FILED.hansard),
-      /CONSTITUTIONAL_CRISIS/,
+      () => commitRuling({ ...base, role: 'AUTHORITY', state: misconduct }, FILED.log),
+      /MISCONDUCT/,
     );
   });
 });
 
-describe('a Point of Order may only be raised from a live sitting', () => {
-  const stateIn = (s: 'PROROGUED' | 'SUSPENDED' | 'STALE' | 'INVALID') =>
+describe('an escalation may only be raised from a live session', () => {
+  const stateIn = (s: 'CLOSED' | 'SUSPENDED' | 'STALE' | 'INVALID') =>
     createState({
       session_guid: 'session-1',
-      protocol: 'parliamentary',
+      protocol: 'majority-vote',
       state: s,
       quorum: { required: 2, present: 2 },
       updated_at: '2026-04-08T14:00:00Z',
     });
 
-  for (const s of ['PROROGUED', 'SUSPENDED', 'STALE', 'INVALID'] as const) {
+  for (const s of ['CLOSED', 'SUSPENDED', 'STALE', 'INVALID'] as const) {
     it(`refuses to file while the session is ${s}`, () => {
       assert.throws(
         () =>
@@ -214,7 +214,7 @@ describe('a Point of Order may only be raised from a live sitting', () => {
               body: 'too late',
               state: stateIn(s),
             },
-            HANSARD,
+            LOG,
           ),
         (error: unknown) =>
           error instanceof EscalationError && new RegExp(s).test(error.message),
@@ -241,11 +241,11 @@ describe('a Point of Order may only be raised from a live sitting', () => {
             state: CONVENED,
             escalation_disabled: true,
           },
-          HANSARD,
+          LOG,
         ),
       (error: unknown) =>
         error instanceof EscalationError && /no escalation/.test(error.message),
-      'a Darwinist chamber has no mechanism to resolve a Point of Order',
+      'a Darwinist chamber has no mechanism to resolve an escalation',
     );
   });
 });

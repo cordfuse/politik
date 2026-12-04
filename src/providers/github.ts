@@ -15,10 +15,10 @@
 
 import type { MergeStrategy, Role } from '../canon.ts';
 import type {
-  AssentResult,
+  EnactResult,
   CollaboratorGrant,
   CommitRef,
-  DivisionRef,
+  BallotRef,
   EscalationRef,
   FileWrite,
   MotionRef,
@@ -52,7 +52,7 @@ export interface GitHubProviderOptions {
  * GitHub describes repository capability, and they are not the same axis.
  * The mapping is deliberately conservative — OPERATOR and MEMBER both receive
  * `push` because the Charter, not the SCM ACL, is what separates their verbs.
- * Governance is enforced in the Hansard; this is only the coarse outer gate.
+ * Governance is enforced in the record; this is only the coarse outer gate.
  */
 export const ROLE_PERMISSIONS: Readonly<Record<Role, string>> = Object.freeze({
   AUTHORITY: 'admin',
@@ -147,8 +147,8 @@ export class GitHubProvider implements ScmProvider {
 
   /**
    * Write files as a single commit via the git data API: blobs -> tree ->
-   * commit -> ref update. One commit for the whole file set, because a Writ
-   * Drop that lands as eight separate commits is eight Hansard-visible events
+   * commit -> ref update. One commit for the whole file set, because a Opening
+   * Drop that lands as eight separate commits is eight record-visible events
    * for one governance act.
    */
   async commit(message: string, files: readonly FileWrite[]): Promise<CommitRef> {
@@ -194,7 +194,7 @@ export class GitHubProvider implements ScmProvider {
   }
 
   /* ---------------------------------------------------------------------- */
-  /* Motions and Divisions                                                   */
+  /* Motions and votes                                                   */
   /* ---------------------------------------------------------------------- */
 
   async openPR(title: string, body: string, branch: string): Promise<MotionRef> {
@@ -211,7 +211,7 @@ export class GitHubProvider implements ScmProvider {
     };
   }
 
-  async requestReview(pr: number, actors: readonly string[]): Promise<DivisionRef> {
+  async requestReview(pr: number, actors: readonly string[]): Promise<BallotRef> {
     const result = await this.#request<{ html_url: string; id: number }>(
       'POST',
       `${this.#repoPath}/pulls/${pr}/requested_reviewers`,
@@ -226,13 +226,13 @@ export class GitHubProvider implements ScmProvider {
   }
 
   /**
-   * ASSENT — enact a carried Motion.
+   * ENACT — enact a carried Motion.
    *
    * Note: `fast_forward` maps to GitHub's `rebase` method, the closest
    * available behaviour (no merge node). Charter rule 6 already restricts
-   * fast_forward to quorum-1 sessions, where no Division needs evidencing.
+   * fast_forward to quorum-1 sessions, where no vote needs evidencing.
    */
-  async merge(pr: number, strategy: MergeStrategy): Promise<AssentResult> {
+  async merge(pr: number, strategy: MergeStrategy): Promise<EnactResult> {
     const result = await this.#request<{ sha: string; merged: boolean; message: string }>(
       'PUT',
       `${this.#repoPath}/pulls/${pr}/merge`,
@@ -301,8 +301,8 @@ export class GitHubProvider implements ScmProvider {
    *
    * GitHub has no direct-message API, so this opens a labelled issue
    * @-mentioning the actor. GitHub's own notification settings turn that into
-   * the Speaker's email — which is the delivery path the architecture assumes
-   * ("Receives Points of Order — SCM Issues + email").
+   * the owner's email — which is the delivery path the architecture assumes
+   * ("Receives escalations — SCM Issues + email").
    */
   async notify(actor: string, message: string): Promise<void> {
     await this.#request('POST', `${this.#repoPath}/issues`, {

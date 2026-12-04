@@ -1,15 +1,15 @@
 /**
- * Point of Order — escalation workflow.
+ * escalation — escalation workflow.
  *
- * The flow (RUNTIME.md § POINT OF ORDER — ESCALATION FLOW):
+ * The flow (RUNTIME.md — the escalation flow):
  *
  *     Agent hits a decision requiring human judgement
  *       -> commits escalation to escalations/[timestamp].md
- *       -> Speaker notified
+ *       -> Owner notified
  *       -> session pauses
- *       -> Speaker commits ruling
+ *       -> Owner commits ruling
  *       -> session resumes
- *       -> ruling recorded permanently in Hansard
+ *       -> ruling recorded permanently in record
  *
  * Pure, like the initializer: this module produces the files and the next state,
  * and the caller commits them. Notification is the caller's job too — it is an
@@ -18,14 +18,14 @@
  *
  * Note on vocabulary: RUNTIME.md predates ADR-0003 and describes the pause as
  * `STATE.json → paused: true`. ADR-0003 supersedes that mapping: the session
- * becomes SUSPENDED with `suspension.cause: POINT_OF_ORDER`. This module
+ * becomes SUSPENDED with `suspension.cause: ESCALATION`. This module
  * implements the ADR.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
  */
 
 import type { Role } from './canon.ts';
-import { RECORD_TYPES, appendEntry, type HansardEntry } from './hansard.ts';
+import { RECORD_TYPES, appendEntry, type RecordEntry } from './log.ts';
 import type { FileWrite } from './scm.ts';
 import { createState, type SessionStateFile } from './state.ts';
 
@@ -48,20 +48,20 @@ export interface EscalationInput {
   /**
    * True when the Charter's protocol declares `session.escalation: disabled`
    * (ADR-0006). A protocol with no appeals — a Darwinist chamber — has no
-   * mechanism to resolve a Point of Order, so it refuses to raise one at all.
+   * mechanism to resolve an escalation, so it refuses to raise one at all.
    */
   readonly escalation_disabled?: boolean;
 }
 
 export interface EscalationResult {
   readonly escalation_path: string;
-  /** Where the Speaker must commit their ruling. */
+  /** Where the owner must commit their ruling. */
   readonly ruling_path: string;
-  /** SUSPENDED, cause POINT_OF_ORDER. */
+  /** SUSPENDED, cause ESCALATION. */
   readonly state: SessionStateFile;
   readonly files: readonly FileWrite[];
-  readonly hansard_entry: HansardEntry;
-  /** Message body for the Speaker notification. The caller delivers it. */
+  readonly log_entry: RecordEntry;
+  /** Message body for the owner notification. The caller delivers it. */
   readonly notification: string;
 }
 
@@ -73,7 +73,7 @@ export const rulingPath = (sequence: number): string =>
   `escalations/ruling-${String(sequence).padStart(3, '0')}.md`;
 
 /**
- * File a Point of Order.
+ * File an escalation.
  *
  * Suspends the session. Every actor reads STATE.json before acting, so agents
  * halt as soon as this state is committed — the pause is a consequence of the
@@ -88,22 +88,22 @@ export class EscalationError extends Error {
 
 export const fileEscalation = (
   input: EscalationInput,
-  hansard: string,
-): EscalationResult & { readonly hansard: string } => {
-  // A protocol that declares no escalation has no mechanism to resolve a Point
-  // of Order (ADR-0006). Refusing to raise one is what makes a Darwinist chamber
+  log: string,
+): EscalationResult & { readonly log: string } => {
+  // A protocol that declares no escalation has no mechanism to resolve an
+  // escalation (ADR-0006). Refusing to raise one is what makes a no-appeals session
   // behave like one: the decision stands, and a dissenting actor exits.
   if (input.escalation_disabled === true) {
-    throw new EscalationError('this protocol declares no escalation — a Point of Order cannot be raised');
+    throw new EscalationError('this protocol declares no escalation — an escalation cannot be raised');
   }
 
-  // A Point of Order suspends a live sitting, so it can only be raised from one.
-  // Without this guard it would fire on any state — reopening a PROROGUED
+  // An escalation suspends a live session, so it can only be raised from one.
+  // Without this guard it would fire on any state — reopening a CLOSED
   // (sealed) session, or clobbering the pending ruling of a session already
-  // SUSPENDED for an earlier Point of Order. Mirrors the Division/Assent guard.
+  // SUSPENDED for an earlier escalation. Mirrors the vote/Enactment guard.
   if (input.state.state !== 'CONVENED') {
     throw new EscalationError(
-      `cannot raise a Point of Order while the session is ${input.state.state}`,
+      `cannot raise an escalation while the session is ${input.state.state}`,
     );
   }
 
@@ -111,7 +111,7 @@ export const fileEscalation = (
   const ruling_path = rulingPath(input.sequence);
 
   const document = [
-    `# POINT OF ORDER — ${input.title}`,
+    `# ESCALATION — ${input.title}`,
     '',
     `**Filed by:** ${input.actor} (${input.role})`,
     `**Filed at:** ${input.at}`,
@@ -128,31 +128,31 @@ export const fileEscalation = (
     protocol: input.state.protocol,
     state: 'SUSPENDED',
     quorum: input.state.quorum,
-    hansard_head: input.state.hansard_head,
+    log_head: input.state.log_head,
     updated_at: input.at,
     suspension: {
-      cause: 'POINT_OF_ORDER',
+      cause: 'ESCALATION',
       since: input.at,
       record_ref: escalation_path,
       escalation_ref: escalation_path,
     },
   });
 
-  const hansard_entry: HansardEntry = {
-    type: 'POINT_OF_ORDER',
+  const log_entry: RecordEntry = {
+    type: 'ESCALATION',
     at: input.at,
     actor: input.actor,
     role: input.role,
     fields: {
       Escalation: escalation_path,
       'Ruling expected': ruling_path,
-      'Session status': 'SUSPENDED — awaiting Speaker ruling',
+      'Session status': 'SUSPENDED — awaiting Owner ruling',
     },
     body: input.title,
   };
 
   const notification = [
-    'A Point of Order has been raised.',
+    'An escalation has been raised.',
     '',
     `Filed by: ${input.actor} (${input.role})`,
     `Subject:  ${input.title}`,
@@ -168,9 +168,9 @@ export const fileEscalation = (
     ruling_path,
     state,
     files: [{ path: escalation_path, content: document }],
-    hansard_entry,
+    log_entry,
     notification,
-    hansard: appendEntry(hansard, hansard_entry),
+    log: appendEntry(log, log_entry),
   };
 };
 
@@ -183,7 +183,7 @@ export type RulingOutcome = 'UPHELD' | 'REVERSED' | 'NOTED';
 export interface RulingInput {
   readonly sequence: number;
   readonly at: string;
-  /** The Speaker. Only AUTHORITY may rule. */
+  /** The owner. Only AUTHORITY may rule. */
   readonly actor: string;
   readonly role: Role;
   readonly outcome: RulingOutcome;
@@ -206,23 +206,23 @@ export interface RulingResult {
   /** CONVENED — the suspension is lifted. */
   readonly state: SessionStateFile;
   readonly files: readonly FileWrite[];
-  readonly hansard: string;
+  readonly log: string;
 }
 
 /**
- * Commit a Speaker's ruling and resume the session.
+ * Commit an owner's ruling and resume the session.
  *
  * Two constitutional constraints are enforced rather than assumed:
- *  - Only AUTHORITY may rule. A Point of Order exists precisely because a
- *    machine could not make the call; letting a non-Speaker resolve it would
+ *  - Only AUTHORITY may rule. An escalation exists precisely because a
+ *    machine could not make the call; letting a non-Owner resolve it would
  *    defeat the mechanism.
- *  - The session must actually be suspended for a Point of Order. Resuming a
+ *  - The session must actually be suspended for an escalation. Resuming a
  *    session suspended by a *different* cause would silently discard that cause.
  */
-export const commitRuling = (input: RulingInput, hansard: string): RulingResult => {
+export const commitRuling = (input: RulingInput, log: string): RulingResult => {
   if (input.role !== 'AUTHORITY') {
     throw new RulingError(
-      `only AUTHORITY may rule on a Point of Order — ${input.actor} is ${input.role}`,
+      `only AUTHORITY may rule on an escalation — ${input.actor} is ${input.role}`,
     );
   }
   if (input.state.state !== 'SUSPENDED') {
@@ -230,9 +230,9 @@ export const commitRuling = (input: RulingInput, hansard: string): RulingResult 
       `cannot rule on a session in state ${input.state.state} — expected SUSPENDED`,
     );
   }
-  if (input.state.suspension?.cause !== 'POINT_OF_ORDER') {
+  if (input.state.suspension?.cause !== 'ESCALATION') {
     throw new RulingError(
-      `session is suspended for ${input.state.suspension?.cause ?? 'an unknown cause'}, not POINT_OF_ORDER`,
+      `session is suspended for ${input.state.suspension?.cause ?? 'an unknown cause'}, not ESCALATION`,
     );
   }
 
@@ -256,7 +256,7 @@ export const commitRuling = (input: RulingInput, hansard: string): RulingResult 
     protocol: input.state.protocol,
     state: 'CONVENED',
     quorum: input.state.quorum,
-    hansard_head: input.state.hansard_head,
+    log_head: input.state.log_head,
     updated_at: input.at,
     suspension: null,
   });
@@ -265,7 +265,7 @@ export const commitRuling = (input: RulingInput, hansard: string): RulingResult 
     ruling_path,
     state,
     files: [{ path: ruling_path, content: document }],
-    hansard: appendEntry(hansard, {
+    log: appendEntry(log, {
       type: 'RULING',
       at: input.at,
       actor: input.actor,
@@ -300,7 +300,7 @@ export interface FaultInput {
  * Render a SESSION_FAULT record in the shape RUNTIME.md specifies.
  * Critical faults (PATH_C) use the SESSION_FAULT_CRITICAL type.
  */
-export const faultEntry = (input: FaultInput): HansardEntry => ({
+export const faultEntry = (input: FaultInput): RecordEntry => ({
   type:
     input.resolution_path === 'PATH_C'
       ? RECORD_TYPES.SESSION_FAULT_CRITICAL

@@ -7,10 +7,10 @@
  *
  *   CONFLICT — mechanical, routine, resolved by any actor holding WRITE.
  *              **Not a governance failure.**
- *   DEADLOCK — no valid Division outcome. A governance failure.
+ *   DEADLOCK — no valid vote outcome. A governance failure.
  *
  * A merge conflict is an ordinary event in concurrent work. Treating it as a
- * fault would suspend sessions for something two Ministers can settle between
+ * fault would suspend sessions for something two operators can settle between
  * themselves, train actors to escalate routine work, and bury the genuinely
  * undecidable cases in noise. So nothing here suspends, nothing escalates, and
  * nothing reaches for AUTHORITY.
@@ -23,7 +23,7 @@
  */
 
 import { VERBS, type Role, type Verb } from './canon.ts';
-import { appendEntry, parseEntries, type HansardEntry } from './hansard.ts';
+import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 
 /* -------------------------------------------------------------------------- */
 /* Detection                                                                   */
@@ -78,9 +78,9 @@ export const detectConflicts = (motions: readonly MotionFiles[]): readonly Confl
  * one unit, and the conflict between them, the very overlap this detects, was
  * lost. This is governance logic, so it lives here rather than in the CLI.
  */
-export const detectRecordConflicts = (hansard: string): readonly Conflict[] => {
+export const detectRecordConflicts = (log: string): readonly Conflict[] => {
   const touched = new Map<string, string[]>();
-  for (const entry of parseEntries(hansard)) {
+  for (const entry of parseEntries(log)) {
     const files = entry.fields['Files touched'];
     if (files === undefined || files === 'none') continue;
     const motion = entry.fields['Motion'] ?? `${entry.actor}@${entry.at}`;
@@ -105,7 +105,7 @@ export class ConflictError extends Error {
  *
  * Any actor holding WRITE — which is the substance of the CANON entry, and the
  * reason a conflict is not a governance event. Requiring AUTHORITY would turn
- * every merge conflict into a Speaker interruption.
+ * every merge conflict into an owner interruption.
  */
 export const mayResolve = (verbs: readonly Verb[]): boolean => verbs.includes('WRITE');
 
@@ -125,7 +125,7 @@ export const conflictEntry = (
   at: string,
   actor: string,
   role: Role,
-): HansardEntry => ({
+): RecordEntry => ({
   type: 'CONFLICT',
   at,
   actor,
@@ -160,8 +160,8 @@ export interface ResolutionInput {
  */
 export const resolveConflict = (
   input: ResolutionInput,
-  hansard: string,
-): { readonly entry: HansardEntry; readonly hansard: string } => {
+  log: string,
+): { readonly entry: RecordEntry; readonly log: string } => {
   if (!mayResolve(input.verbs)) {
     throw new ConflictError(
       `resolving a conflict requires WRITE — ${input.actor} (${input.role}) holds ${
@@ -176,7 +176,7 @@ export const resolveConflict = (
     throw new ConflictError('a resolution must state how the conflict was settled');
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'CONFLICT_RESOLVED',
     at: input.at,
     actor: input.actor,
@@ -184,18 +184,18 @@ export const resolveConflict = (
     fields: {
       Motions: input.motions.join(', '),
       'Resolved by': `${input.actor} (${input.role}) — holding WRITE`,
-      'Speaker intervention': 'none — a conflict is not a governance failure',
+      'Owner intervention': 'none — a conflict is not a governance failure',
     },
     body: input.resolution.trim(),
   };
 
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
 /** Conflicts recorded and not yet resolved. */
-export const openConflicts = (hansard: string): readonly string[] => {
+export const openConflicts = (log: string): readonly string[] => {
   const open = new Set<string>();
-  for (const entry of parseEntries(hansard)) {
+  for (const entry of parseEntries(log)) {
     const motions = entry.fields['Motions'];
     if (motions === undefined) continue;
     if (entry.type === 'CONFLICT') open.add(motions);

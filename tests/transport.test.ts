@@ -9,7 +9,7 @@ import { parseEnvelope, type Envelope } from '../src/envelope.ts';
 
 const envelope = (guid = 'session-1', task = 'Review motion-003.'): Envelope => {
   const result = parseEnvelope(
-    `# [${guid}]\n## target-actor: OPERATOR\n## slots-remaining: 2\n## protocol: parliamentary\n## prompt: |\n  ${task}\n`,
+    `# [${guid}]\n## target-actor: OPERATOR\n## slots-remaining: 2\n## protocol: majority-vote\n## prompt: |\n  ${task}\n`,
   );
   assert.ok(result.ok);
   return result.envelope;
@@ -111,7 +111,7 @@ describe('git transport', () => {
       const bus = new GitTransport({ dir });
       const sent = envelope();
       await bus.publish(sent);
-      await bus.ack(sent, 'minister-alpha');
+      await bus.ack(sent, 'operator-alpha');
 
       // The ack is advisory: polling is unaffected by who acked.
       assert.equal((await bus.poll('session-1')).length, 1);
@@ -151,7 +151,7 @@ describe('null transport', () => {
 });
 
 describe('transport is never authoritative', () => {
-  it('publishing does not touch the Hansard or state', async () => {
+  it('publishing does not touch the record or state', async () => {
     const dir = await scratch();
     try {
       await new GitTransport({ dir }).publish(envelope());

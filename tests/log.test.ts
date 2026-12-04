@@ -2,17 +2,17 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  HansardError,
+  RecordError,
   RECORD_TYPES,
   appendEntries,
   appendEntry,
   lastEntry,
   parseEntries,
   renderEntry,
-  type HansardEntry,
-} from '../src/hansard.ts';
+  type RecordEntry,
+} from '../src/log.ts';
 
-const ENTRY: HansardEntry = {
+const ENTRY: RecordEntry = {
   type: RECORD_TYPES.SESSION_FAULT,
   at: '2026-04-08T14:04:00Z',
   actor: 'OPERATOR-1',
@@ -24,7 +24,7 @@ const ENTRY: HansardEntry = {
   },
 };
 
-const HEADER = '# HANSARD\n\nAppend-only attributed record.\n\n---\n';
+const HEADER = '# LOG\n\nAppend-only attributed record.\n\n---\n';
 
 describe('rendering', () => {
   const rendered = renderEntry(ENTRY);
@@ -64,15 +64,15 @@ describe('rendering', () => {
 
 describe('attribution is mandatory', () => {
   it('refuses an entry with no actor', () => {
-    assert.throws(() => renderEntry({ ...ENTRY, actor: '  ' }), HansardError);
+    assert.throws(() => renderEntry({ ...ENTRY, actor: '  ' }), RecordError);
   });
 
   it('refuses an entry with no record type', () => {
-    assert.throws(() => renderEntry({ ...ENTRY, type: '' }), HansardError);
+    assert.throws(() => renderEntry({ ...ENTRY, type: '' }), RecordError);
   });
 
   it('refuses an entry with no timestamp', () => {
-    assert.throws(() => renderEntry({ ...ENTRY, at: '' }), HansardError);
+    assert.throws(() => renderEntry({ ...ENTRY, at: '' }), RecordError);
   });
 });
 
@@ -99,17 +99,17 @@ describe('append-only guarantee', () => {
   });
 
   it('normalises a document with no trailing newline', () => {
-    const doc = appendEntry('# HANSARD', ENTRY);
-    assert.ok(doc.includes('# HANSARD\n'));
+    const doc = appendEntry('# LOG', ENTRY);
+    assert.ok(doc.includes('# LOG\n'));
   });
 
   it('appends several entries in order', () => {
     const doc = appendEntries(HEADER, [
-      { ...ENTRY, type: 'WRIT_DROP', at: '2026-04-08T14:00:00Z' },
+      { ...ENTRY, type: 'SESSION_OPENED', at: '2026-04-08T14:00:00Z' },
       { ...ENTRY, type: 'SESSION_FAULT', at: '2026-04-08T14:04:00Z' },
     ]);
     const parsed = parseEntries(doc);
-    assert.deepEqual(parsed.map((e) => e.type), ['WRIT_DROP', 'SESSION_FAULT']);
+    assert.deepEqual(parsed.map((e) => e.type), ['SESSION_OPENED', 'SESSION_FAULT']);
   });
 });
 
@@ -135,13 +135,13 @@ describe('reading back', () => {
 
   it('returns the most recent entry', () => {
     const doc = appendEntries(HEADER, [
-      { ...ENTRY, type: 'WRIT_DROP', at: '2026-04-08T14:00:00Z' },
+      { ...ENTRY, type: 'SESSION_OPENED', at: '2026-04-08T14:00:00Z' },
       { ...ENTRY, type: 'FAULT_RESOLVED', at: '2026-04-08T15:00:00Z' },
     ]);
     assert.equal(lastEntry(doc)?.type, 'FAULT_RESOLVED');
   });
 
-  it('returns null for an empty Hansard', () => {
+  it('returns null for an empty record', () => {
     assert.equal(lastEntry(HEADER), null);
   });
 });

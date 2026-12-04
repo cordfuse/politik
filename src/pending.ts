@@ -1,9 +1,9 @@
 /**
- * Pending acts — the Speaker's confirmation (ADR-0010 §2).
+ * Pending acts — the owner's confirmation (ADR-0010 §2).
  *
- * Under `speaker_confirmation: required`, a constitutional act (assent, rule,
- * prorogue) requested by an AI harness or a script is not executed. It is staged
- * here, and only `politik confirm <id>`, run by the Speaker at a terminal,
+ * Under `owner_confirmation: required`, a constitutional act (enact, rule,
+ * close) requested by an AI harness or a script is not executed. It is staged
+ * here, and only `politik confirm <id>`, run by the owner at a terminal,
  * executes it. Nothing staged ever reaches the record: these files live under
  * `.politik/pending/`, which no governance commit stages, and are deleted once
  * confirmed or rejected.
@@ -16,15 +16,15 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promise
 import { join } from 'node:path';
 import { deletePendingRef, readPendingRefs, syncConfig, writePendingRef } from './remote.ts';
 
-/** The acts that exercise the Speaker's constitutional authority. */
-export const CONSTITUTIONAL_ACTS = ['assent', 'rule', 'prorogue'] as const;
+/** The acts that exercise the owner's constitutional authority. */
+export const CONSTITUTIONAL_ACTS = ['enact', 'rule', 'close'] as const;
 export type ConstitutionalAct = (typeof CONSTITUTIONAL_ACTS)[number];
 
 export const isConstitutionalAct = (name: string): name is ConstitutionalAct =>
   (CONSTITUTIONAL_ACTS as readonly string[]).includes(name);
 
 export interface PendingAct {
-  /** Short id the Speaker types to confirm, e.g. `assent-3f9a2c`. */
+  /** Short id the owner types to confirm, e.g. `enact-3f9a2c`. */
   readonly id: string;
   readonly act: ConstitutionalAct;
   /** The exact arguments, replayed verbatim by `politik confirm`. */
@@ -58,8 +58,8 @@ const newId = (act: ConstitutionalAct): string => `${act}-${randomBytes(3).toStr
 
 /**
  * Stage an act. In a shared session (ADR-0011) it is pushed as a pending ref so
- * the Speaker sees it from any machine; throws if it cannot be shared, so an act
- * is never staged where the Speaker cannot reach it. Otherwise it is written
+ * the owner sees it from any machine; throws if it cannot be shared, so an act
+ * is never staged where the owner cannot reach it. Otherwise it is written
  * atomically to `.politik/pending/`.
  */
 export const stagePending = async (

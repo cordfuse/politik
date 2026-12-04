@@ -6,6 +6,13 @@ Phased implementation plan (phases 0–11) and the Politik Tree hierarchical arc
 
 See [POLITIK-ARCHITECTURE.md](POLITIK-ARCHITECTURE.md) for CANON and the engine layer.
 
+> **v0.6.0:** completed phases below are a historical record and keep their
+> original wording — the parliamentary vocabulary, the twelve-protocol library,
+> `mode`, archetypes. All of these were replaced in v0.6.0: one plain vocabulary
+> (ADR-0012) and six rule-defined protocols (ADR-0013). The plan for that work and
+> its dogfood results are in [docs/plans/plain-vocabulary-and-protocol-cull.md](docs/plans/plain-vocabulary-and-protocol-cull.md).
+> Open phases (9 and 10) are updated to the current thesis — see RESEARCH.md.
+
 ---
 
 ## EXECUTION PLAN
@@ -52,8 +59,8 @@ recorded **and** nothing blocks it.
 
 1. **`mode` / `record_mode`** are protocol-level keys only. The `session:` block
    never legitimately owned them — `quorum: 1` already declares a solo session,
-   and the Hansard is required by default. Corrected in RUNTIME.md. See ADR-0002.
-2. **`CONSTITUTIONAL_CRISIS` is a cause of suspension**, not a sixth state and
+   and the log is required by default. Corrected in RUNTIME.md. See ADR-0002.
+2. **`MISCONDUCT` is a cause of suspension**, not a sixth state and
    not a free-standing fault. RUNTIME.md § Constitutional Capture already
    specifies that it auto-suspends the session. CANON stays at five states. See
    ADR-0003.
@@ -61,7 +68,7 @@ recorded **and** nothing blocks it.
 **Settled in the scaffold.** The SCM provider interface named its methods but no
 return types — a signature exercise rather than a governance decision. Return
 types are now fixed in `src/scm.ts`, where every call is async and every mutation
-returns a typed handle so the Hansard writer has something attributable to
+returns a typed handle so the log writer has something attributable to
 record.
 
 *Correction:* this section previously said the interface names *ten* methods.
@@ -77,15 +84,15 @@ no I/O, no clock, no randomness.
 ```
 [x] Scaffold cordfuse/politik private repo        — package.json, tsconfig, CI-ready
 [x] Implement CHARTER.md parser and validator     — src/charter.ts (ADR-0002 rules 1-8)
-[x] Implement session repo initializer (Writ Drop)— src/init.ts
+[x] Implement session repo initializer (session opening)— src/init.ts
 [x] Implement GitHub SCM provider                 — src/providers/github.ts (see note)
 [x] Implement broadcast envelope parser           — src/envelope.ts
 [x] Implement first-actor-per-constituency election— src/election.ts + src/lockfs.ts
-[x] Implement Hansard commit writer               — src/hansard.ts
-[x] Implement Point of Order workflow             — src/escalation.ts
-[x] Implement Speaker email notification          — provider notify() + session workflow
+[x] Implement log commit writer               — src/hansard.ts
+[x] Implement escalation workflow             — src/escalation.ts
+[x] Implement owner email notification          — provider notify() + session workflow
 [x] Implement quorum check                        — src/quorum.ts
-[x] Implement prorogation workflow                — src/prorogation.ts
+[x] Implement closing workflow                — src/closing.ts
 ```
 
 **Note — `openDiscussion` is deferred to Phase 4.** GitHub exposes discussion
@@ -95,19 +102,19 @@ protocol and a second auth path inside an otherwise REST-only provider. Nothing
 in Phase 2 exercises the debate floor. The method throws a 501 rather than
 silently succeeding.
 
-**Note — Speaker notification has two delivery paths.** `ScmProvider.notify()`
+**Note — owner notification has two delivery paths.** `ScmProvider.notify()`
 opens a labelled issue @-mentioning the actor, which GitHub turns into email via
 the recipient's own notification settings. Separately, the session repo
 initializer installs `.github/workflows/point-of-order.yml` (RUNTIME.md § Point
 of Order Workflow) for direct SMTP delivery on push to `escalations/`. The
-workflow's path filter excludes rulings — a ruling is the Speaker's own reply,
+workflow's path filter excludes rulings — a ruling is the owner's own reply,
 and notifying them of it would loop. It requires three repository secrets
 (`MAIL_USERNAME`, `MAIL_PASSWORD`, `SPEAKER_EMAIL`) and fails loudly without
 them, because an escalation nobody hears is the exact failure this flow exists
 to prevent.
 
 **Verified live.** The provider was exercised against a real GitHub repository:
-Writ Drop committed as a single commit (blobs → tree → commit → ref), label
+session opening committed as a single commit (blobs → tree → commit → ref), label
 created, escalation issue filed, suspension state committed, notification
 delivered, `openDiscussion` refused as designed.
 
@@ -200,7 +207,7 @@ live and added to both the table and the registry.
    the caller.
 
 **Prompt injection format.** One format for every agent: role and mandate,
-granted verbs, Standing Orders, Hansard excerpt (agents are stateless — the
+granted verbs, Charter, log excerpt (agents are stateless — the
 record is their context), the business at hand, then the rules of the floor.
 Deliberately uniform: per-agent prompt tuning would void the cross-protocol
 comparisons the research layer depends on.
@@ -210,11 +217,11 @@ comparisons the research layer depends on.
 ```
 [x] Implement CANON → Parliamentary vocabulary mapping — src/protocol.ts + protocols/parliamentary.yml
 [x] CHARTER.md template (Parliamentary)                — src/templates/parliamentary.ts
-[x] Role templates (Speaker, Minister, Backbencher, …) — one per CANON role, five in total
-[x] Standing Orders template                           — prose body of the Charter template
-[x] Hansard format spec                                — ADR-0005 (Accepted)
+[x] Role templates (owner, Minister, Backbencher, …) — one per CANON role, five in total
+[x] Charter template                           — prose body of the Charter template
+[x] log format spec                                — ADR-0005 (Accepted)
 [x] GitHub label taxonomy                              — LABEL_TAXONOMY, nine labels
-[x] GitHub Projects Order Paper template               — ORDER-PAPER.md
+[x] GitHub Projects agenda template               — AGENDA.md
 [x] GitHub Milestone workflow                          — a Milestone is a sitting; see note
 ```
 
@@ -222,11 +229,11 @@ comparisons the research layer depends on.
 terms to an industry vocabulary for the interface and for humans. Nothing in a
 manifest changes engine behaviour except four declared flags — `no_escalation`,
 `no_record`, `immutable_charter`, and the `record_mode` that ADR-0002 rule 5
-tests against. A DIVISION is a DIVISION whether it renders as "Division" or
+tests against. A BALLOT is a BALLOT whether it renders as "vote" or
 "Sprint Review".
 
 **Record types stay in CANON.** A Parliamentary session records
-`POINT_OF_ORDER`, never "Point of Order" (ADR-0005 ruling 3). Translation is
+`ESCALATION`, never "escalation" (ADR-0005 ruling 3). Translation is
 presentation; the record must stay machine-comparable across protocols, which is
 what makes the research layer possible at all.
 
@@ -234,7 +241,7 @@ what makes the research layer possible at all.
 back to the CANON word, which is readable by design. Refusing to load an
 incomplete manifest would make authoring a protocol needlessly brittle.
 
-**Hansard format settled.** ADR-0005 ratifies the two choices Phase 2 had to
+**log format settled.** ADR-0005 ratifies the two choices Phase 2 had to
 make provisionally — entries at H2 under the document's H1 title, and an open
 record-type set — and adds five further rulings covering the heading format,
 mandatory attribution, single-line fields, mechanical append-only, and the
@@ -242,19 +249,19 @@ principle that reading the record is never authoritative (git history is).
 `src/hansard.ts` needed no change.
 
 **Milestone workflow.** A Milestone is a sitting: the business intended for one
-continuous stretch of a proceeding, mapped in ORDER-PAPER.md. Closing it is part
-of prorogation — `prorogue()` returns `milestone_to_close` and the GitHub
+continuous stretch of a proceeding, mapped in AGENDA.md. Closing it is part
+of closing — `close()` returns `milestone_to_close` and the GitHub
 provider implements `closeMilestone()`. No separate automation is required.
 
 **Verified end to end** through the CLI: `scaffold` → `validate` → `init` →
-`status`. The scaffolded Charter passes Writ Drop validation against the
+`status`. The scaffolded Charter passes session opening validation against the
 Parliamentary protocol, including rule 5 — the template uses `merge_commit`
 because Parliamentary declares `record_mode: distributed`, under which squash is
 rejected. A test asserts this so the template and the validator cannot drift.
 
 **New CLI command:** `politik scaffold --out <dir> [--quorum <n>]` writes the
-Charter, Order Paper and role files for editing. Deliberately separate from
-`init`: scaffolding produces prose for a Speaker to read and edit, `init` drops
+Charter, agenda and role files for editing. Deliberately separate from
+`init`: scaffolding produces prose for an owner to read and edit, `init` drops
 the Writ and opens the session. Conflating them would convene a session on an
 unread template.
 
@@ -291,7 +298,7 @@ baseline RESEARCH.md measures the others against, available and never the defaul
 
 **Power inversions are declared, never inferred.** `jury-deliberation.yml` and
 `peer-review.yml` let a lower-trust role — a juror, a reviewer — override the
-final Division on domain grounds. Both contradict the trust hierarchy, which is
+final vote on domain grounds. Both contradict the trust hierarchy, which is
 exactly why CANON models them as `domain_veto` rather than deriving them.
 
 **Compose your own.** The eleven are exemplars, not a fixed set: CANON plus a
@@ -370,7 +377,7 @@ Linux bare metal: `doctor` reports READY with six agents installed
 those were driven live in Phase 3.
 
 Linux Docker: `doctor` → `scaffold` → `validate` → `init` → `status` →
-`prorogue` all completed inside `node:22-alpine`, and the full test suite ran
+`close` all completed inside `node:22-alpine`, and the full test suite ran
 green in the container. `doctor` correctly reported NOT READY (exit 1) in a
 container *without* git, which is the check earning its keep.
 
@@ -429,7 +436,7 @@ side.
 a Motion carried, whether an actor may vote, or whether a session is suspended —
 those are settled before a provider method is called. `merge()` enacts a Motion;
 it does not check that the Motion carried, because that answer belongs in the
-Hansard. A provider making governance decisions has moved logic out of the
+log. A provider making governance decisions has moved logic out of the
 record's reach, which defeats the framework.
 
 **Eight contracts** are documented: async everywhere, typed handles rather than
@@ -449,8 +456,8 @@ never get run.
 **Not in the original plan, and its absence was the plan's most serious gap.**
 
 Phases 2–7 delivered components: Charter parser, validator, initializer, SCM
-provider, envelope parser, election mutex, Hansard writer, quorum, escalation,
-prorogation, agent registry, spawner, protocol layer, templates. Every one
+provider, envelope parser, election mutex, log writer, quorum, escalation,
+closing, agent registry, spawner, protocol layer, templates. Every one
 tested. Not one of them *runs a session* — and nothing in `src/` called
 `spawnAgent`, `composePrompt` or `standForElection` outside their own tests.
 
@@ -472,16 +479,16 @@ session repo. Claude Code seated twice as OPERATOR — `minister-alpha` and
 `minister-bravo` — each tabling a Motion:
 
 - `motions/motion-001.md` — every Motion must state its Rollback Plan
-- `motions/motion-002.md` — Points of Order must cite the Standing Order invoked
+- `motions/motion-002.md` — escalations must cite the Standing Order invoked
 
 Both drafted in Parliamentary vocabulary, both committed by the agent itself,
-both recorded as attributed `MOTION_TABLED` entries in an append-only Hansard.
+both recorded as attributed `MOTION_TABLED` entries in an append-only log.
 The framework governed a session.
 
 **The live run found a bug nothing else could have.** Turn 1 recorded
 `Files touched: none` while the agent had in fact written *and committed* a
 Motion. Change detection used `git status --porcelain`, which is clean precisely
-*because* the agent committed — and the Standing Orders this framework ships
+*because* the agent committed — and the Charter this framework ships
 tell agents "commit your result; uncommitted work does not exist". The runner's
 detection contradicted the framework's own instructions. Now diffs committed
 work (`HEAD` before/after) as well as the working tree.
@@ -506,9 +513,9 @@ A full source-vs-documentation audit was run and recorded in
 The two that mattered — both real, both fixed:
 
 1. **The SCM provider was dead code at runtime.** Eleven methods, 21 tests, a
-   live verification — and nothing in `src/` ever called it, so `ASSENT`
+   live verification — and nothing in `src/` ever called it, so `ENACT`
    recorded a decision that changed nothing. Now wired: a Motion carried by
-   Division and enacted by Assent **merged a real pull request** (`#1` on
+   vote and enacted by enactment **merged a real pull request** (`#1` on
    `politik-live-002`, merge commit `c6b48c91`).
 2. **The transport was equally unwired.** `runTurn` synthesized its envelope, so
    no broadcast had ever been *received*. Now wired: `politik broadcast`
@@ -522,7 +529,7 @@ meaningless `quorum.present`, and three unreachable suspension causes —
 `DEADLOCK`, `SPEAKER_ORDER` and `DISPUTED_EXIT` are now all constructible.
 
 One audit finding was **rejected**: rule 3 counting declared slots rather than
-seated actors is correct, because Writ Drop runs before any actor is seated.
+seated actors is correct, because session opening runs before any actor is seated.
 
 ### Shipped since — 0.3.0 (2026-08-10)
 
@@ -572,7 +579,7 @@ Phase 8 is not meaningfully started — the npm package is published (`@cordfuse
 
 **What it is:** An optional visual layer on top of the Politik tree. Each node in the 1:N hierarchy is represented as a markdown file in an Obsidian vault. Obsidian's native graph view renders the tree visually — nodes, parent-child relationships, sibling clusters, STATE.json status as frontmatter tags.
 
-**Why it matters:** A Speaker managing a complex Politik tree with dozens of sessions across multiple micro layers needs a map. Obsidian is that map. GitHub is the territory. With the MCP bridge, Claude Code has both open simultaneously.
+**Why it matters:** A owner managing a complex Politik tree with dozens of sessions across multiple micro layers needs a map. Obsidian is that map. GitHub is the territory. With the MCP bridge, Claude Code has both open simultaneously.
 
 **The toolchain:**
 ```
@@ -584,23 +591,23 @@ obsidian-mcp plugin    ← MCP server exposing vault to Claude Code
                           semantic search across the tree
                           read/write vault files via MCP protocol
 
-GitHub MCP             ← the actual Hansard, LEDGER, STATE.json data
+GitHub MCP             ← the actual log, LEDGER, STATE.json data
                           live session data from the repos
 
-Claude Code (Speaker)  ← both MCPs connected simultaneously
+Claude Code (owner)  ← both MCPs connected simultaneously
                           "show all FAULT_ACTOR sessions under saas-backend
                            in the last 30 days" → reads Obsidian graph +
-                           GitHub Hansard data to answer
+                           GitHub log data to answer
 ```
 
-**The sync script:** A Politik CLI command (`politik sync-vault`) reads all repos in the tree and regenerates the Obsidian vault markdown. Not real-time — on-demand or scheduled. Adds frontmatter tags for STATE.json status so Obsidian's graph view can colour-code by state: green (`CONVENED`), amber (`SUSPENDED`), grey (`PROROGUED`), red (`SUSPENDED` with `suspension.cause: CONSTITUTIONAL_CRISIS`). Constitutional crisis is a cause of suspension, not a state of its own — see ADR-0003.
+**The sync script:** A Politik CLI command (`politik sync-vault`) reads all repos in the tree and regenerates the Obsidian vault markdown. Not real-time — on-demand or scheduled. Adds frontmatter tags for STATE.json status so Obsidian's graph view can colour-code by state: green (`CONVENED`), amber (`SUSPENDED`), grey (`CLOSED`), red (`SUSPENDED` with `suspension.cause: MISCONDUCT`). Constitutional crisis is a cause of suspension, not a state of its own — see ADR-0003.
 
 **Existing MCP options (all open source, as of 2025):**
 - `obsidian-mcp-tools` — Claude Desktop integration, semantic search, template execution
 - `obsidian-claude-code-mcp` — Claude Code + Claude Desktop simultaneous connection via WebSocket and HTTP/SSE
 - `mcp-obsidian` — simple REST API bridge, works with any MCP client
 
-**Not a v1 requirement.** The tree works without visualisation. Sessions run. Hansards commit. LEDGER tracks cost. The Obsidian layer is a Speaker tooling convenience — valuable once the tree has enough nodes to benefit from a visual map.
+**Not a v1 requirement.** The tree works without visualisation. Sessions run. logs commit. LEDGER tracks cost. The Obsidian layer is an owner tooling convenience — valuable once the tree has enough nodes to benefit from a visual map.
 
 **Versioning target:** v1.x.x — ships as an optional community integration after v1.0.0 stable.
 
@@ -613,10 +620,10 @@ Claude Code (Speaker)  ← both MCPs connected simultaneously
     → arXiv cs.SE recent papers on agent collaboration
     → Target: university CS departments with empirical SE focus
 
-[ ] Identify game theory researcher candidates
-    → Google Scholar: "mechanism design" "multi-agent"
-    → arXiv cs.GT recent papers
-    → EC conference author lists
+[ ] Identify social choice researcher candidates
+    → Google Scholar: "computational social choice" "jury theorem"
+    → arXiv cs.GT and cs.MA recent papers on voting and aggregation
+    → COMSOC workshop and AAMAS author lists
 ```
 
 **Collaboration structure:**
@@ -624,34 +631,30 @@ Claude Code (Speaker)  ← both MCPs connected simultaneously
 [ ] Align on authorship order before writing begins
 [ ] Agree on IP ownership — framework stays Cordfuse
 [ ] Agree on paper scope — one unified paper, framework + experiment inseparable
-[ ] Agree on venue targets: arXiv cs.MA + cs.SE, then ICSE or EC
+[ ] Agree on venue targets: arXiv cs.MA (cross-list cs.GT, cs.SE), then a peer-reviewed venue
 [ ] Establish working cadence
 ```
 
 ### PHASE 10 — Research & Publication
 
-**One Unified Paper — Framework + Experiment + Game Theory:**
+**One Unified Paper — Framework + Experiment:**
 ```
 [ ] Draft abstract and introduction
-[ ] CANON primitive layer formal description
-[ ] Protocol taxonomy formal description
+[ ] CANON primitive layer and rule-defined protocols — formal description
 [ ] Git substrate design rationale
-[ ] Game theory formal models per protocol (game theorist leads)
-[ ] Nash Equilibrium predictions documented before experiments run
-[ ] Identical engineering problems selected as test cases
-[ ] Politik sessions run under each protocol
+[ ] Hypotheses H1–H4 pre-registered before runs (RESEARCH.md)
+[ ] Tasks with a known right answer selected (hidden test suites)
+[ ] Sessions run: protocol × team size × single-model vs mixed-vendor, repeated
 [ ] Results measured:
-    - Code quality (defect rate, test coverage, complexity)
-    - Speed (time to completion)
-    - Collaboration patterns (escalation rate, Division rate, deadlock rate)
-    - LEDGER cost-per-outcome across protocols
-    - Nash Eq convergence — did agents behave as predicted?
+    - Accuracy against the hidden answer (H1, H4)
+    - Bad decisions caught vs deadlocks and rejected good motions (H2)
+    - Vote-order agreement — herding (H3)
+    - Time and LEDGER cost per correct decision
 [ ] Statistical analysis (SE researcher leads)
-[ ] Discussion: which protocols suit which problem types
-[ ] Agile comparison — is it optimal or just default?
-[ ] Submit to arXiv cs.MA + cs.SE simultaneously (SE researcher provides endorsement)
+[ ] Discussion: which decision rules suit which task types
+[ ] Submit to arXiv (SE / social choice collaborator provides endorsement)
 [ ] arXiv DOI recorded — update Zenodo entry to cross-reference
-[ ] Target venue submission: ICSE or EC (Economics and Computation)
+[ ] Peer-reviewed venue submission
 ```
 
 ---
@@ -664,7 +667,7 @@ Claude Code (Speaker)  ← both MCPs connected simultaneously
 
 ### The 1:N Node Architecture
 
-Every node in Politik is a Proceeding. A leaf node — one with no children — is a session. A node with children is a parent. The tree has no fixed depth — as shallow as Universe → Session or as deep as Organisation → Division → Department → Team → Sub-team → Sprint → Ticket → Sub-ticket → Task. There is no architectural limit.
+Every node in Politik is a Proceeding. A leaf node — one with no children — is a session. A node with children is a parent. The tree has no fixed depth — as shallow as Universe → Session or as deep as Organisation → vote → Department → Team → Sub-team → Sprint → Ticket → Sub-ticket → Task. There is no architectural limit.
 
 ```
 Any node can be:
@@ -688,7 +691,7 @@ org/politik-root                          ← constitutional layer
                 └── org/politik-PROJ-112a ← sub-ticket (if scope expands)
 ```
 
-Every node has a Charter (inheriting from parent), a Hansard (scoped to its level), a STATE.json, and a LEDGER. The moment a leaf gains a child it becomes a parent — no special migration, no architectural change, just a new node with `inherits_from` pointing at its parent.
+Every node has a Charter (inheriting from parent), a log (scoped to its level), a STATE.json, and a LEDGER. The moment a leaf gains a child it becomes a parent — no special migration, no architectural change, just a new node with `inherits_from` pointing at its parent.
 
 > **Storage model (ADR-0008, shipped).** The example above draws each node as its own repository, but that is now the *opt-in* mode. The **default is a monorepo tree**: nodes are nested directories in one repository, `inherits_from` is a relative path to the parent directory, and the whole hierarchy shares one clone, one CI, one history. A node opts out into its own repository with `politik init --standalone` when it needs per-session pull requests or a hard permission boundary. And the GLOBAL / federation layer below is **built, not roadmap** — `politik registry` is the "session open/close registry" and state-of-everything roll-up; `politik cascade` records the `CASCADE_ALERT`. Federation is local traversal over the one tree (`src/federation.ts`), not cross-repo orchestration.
 
@@ -700,67 +703,67 @@ An actor declared at the team MICRO level is available to any session under that
 - **Demoted downward** — an actor scoped to a specific sub-ticket because their hard skills are only relevant there
 - **Transferred laterally** — an actor moved from one branch of the tree to another by AUTHORITY at the appropriate parent node
 
-All mobility is Hansard-attributed at the node level where the decision was made.
+All mobility is log-attributed at the node level where the decision was made.
 
-### Every Node Has a Scoped Hansard
+### Every Node Has a Scoped log
 
 ```
-ROOT Hansard      ← constitutional events: CASCADE_ALERT, QUARANTINE, 
+ROOT log      ← constitutional events: CASCADE_ALERT, QUARANTINE, 
                      RESTRUCTURE, PROMOTE_SCOPE, DEMOTE_SCOPE
                      
-GLOBAL Hansard    ← org-wide: actor profile changes, constraint modifications,
+GLOBAL log    ← org-wide: actor profile changes, constraint modifications,
                      sprint gates, session open/close registry
 
-MICRO Hansard     ← team-level: sub-team decisions, actor assignments,
+MICRO log     ← team-level: sub-team decisions, actor assignments,
                      local fault patterns, performance summaries
 
-LEAF Hansard      ← full session record: every motion, division, escalation,
-                     fault, cost entry (the Hansard already fully designed)
+LEAF log      ← full session record: every motion, division, escalation,
+                     fault, cost entry (the log already fully designed)
 ```
 
-The chain of Hansards from leaf to root is the complete forensic record of how any decision was made, propagated, or failed at every level of the organisation.
+The chain of logs from leaf to root is the complete forensic record of how any decision was made, propagated, or failed at every level of the organisation.
 
 ### Cascade Failure and Recovery — Within the Human/Organisational Domain
 
-The tree structure makes cascade failure visible and containable in a way no previous governance framework has achieved. When a leaf node hits CONSTITUTIONAL_CRISIS, the failure propagates upward through the Hansard chain. Each parent node records its piece of the cascade. The root either quarantines the branch or restructures it.
+The tree structure makes cascade failure visible and containable in a way no previous governance framework has achieved. When a leaf node hits MISCONDUCT, the failure propagates upward through the log chain. Each parent node records its piece of the cascade. The root either quarantines the branch or restructures it.
 
 **Organisational examples where this pattern is directly applicable:**
 
 **2008 financial crisis** — Bear Stearns was a leaf node that hit FAULT_CRITICAL. The cascade propagated to Lehman Brothers (sibling leaf), then to the US financial system (parent GLOBAL), then to global capital markets (ROOT). No CASCADE_ALERT mechanism existed. No QUARANTINE was issued in time. RESTRUCTURE (TARP) cost $700 billion. A Politik tree with CASCADE_ALERT would have flagged the pattern when Bear Stearns first showed fault signals.
 
-**Enron 2001** — GLOBAL CONSTITUTIONAL_CRISIS through deliberate AUTHORITY fraud. QUARANTINE (SEC freeze). RESTRUCTURE (bankruptcy). The physical audit records — the closest human analog to a Hansard — were destroyed by Arthur Andersen. Criminal charges followed. The Hansard, being append-only and cryptographically linked, cannot be destroyed.
+**Enron 2001** — GLOBAL MISCONDUCT through deliberate AUTHORITY fraud. QUARANTINE (SEC freeze). RESTRUCTURE (bankruptcy). The physical audit records — the closest human analog to a log — were destroyed by Arthur Andersen. Criminal charges followed. The log, being append-only and cryptographically linked, cannot be destroyed.
 
 **The 2003 Northeast blackout** — a SESSION-level alarm failure in an Ohio utility cascaded to 55 million people in 8 seconds because the tree had no CASCADE_ALERT and no QUARANTINE mechanism. Circuit breakers (the human equivalent of QUARANTINE) triggered too slowly.
 
-**Agile methodology adoption** — a MICRO-level protocol developed by small software teams was PROMOTE_SCOPE'd to a universal knowledge-work practice without Hansard evidence to justify it at that scale. The performance data that would have bounded the appropriate scope did not exist. Politik produces exactly that data.
+**Agile methodology adoption** — a MICRO-level protocol developed by small software teams was PROMOTE_SCOPE'd to a universal knowledge-work practice without log evidence to justify it at that scale. The performance data that would have bounded the appropriate scope did not exist. Politik produces exactly that data.
 
-**Healthy organisational cascade (upward propagation):** Double-blind peer review was invented in one small corner of physics in the 1930s. It produced demonstrably better outcomes (the Hansard showed it). It was PROMOTE_SCOPE'd to the scientific GLOBAL and eventually to all academic domains. This is how proven protocols should propagate — up the tree, backed by evidence.
+**Healthy organisational cascade (upward propagation):** Double-blind peer review was invented in one small corner of physics in the 1930s. It produced demonstrably better outcomes (the log showed it). It was PROMOTE_SCOPE'd to the scientific GLOBAL and eventually to all academic domains. This is how proven protocols should propagate — up the tree, backed by evidence.
 
 ### CASCADE_ALERT and Pattern Detection
 
-When a failure pattern appears in multiple sibling nodes — same archetype configuration, same protocol, same fault signature — the parent node issues CASCADE_ALERT. This is the equivalent of an epidemiological R₀ calculation: if one failure is producing more than one downstream failure across siblings, the pattern is self-sustaining and requires intervention before it reaches the parent level.
+When a failure pattern appears in multiple sibling nodes — same configuration, same protocol, same fault signature — the parent node issues CASCADE_ALERT. This is the equivalent of an epidemiological R₀ calculation: if one failure is producing more than one downstream failure across siblings, the pattern is self-sustaining and requires intervention before it reaches the parent level.
 
 ```yaml
 cascade_alert:
   trigger: same_fault_signature_in_siblings >= 2
   window_days: 30
-  action: warn_at_writ_drop
+  action: warn_at_session_opening
   notify: AUTHORITY
 ```
 
-Future sessions chartering the flagged configuration receive a Writ Drop warning. The Speaker can proceed — but the risk is documented and attributed. Over time, the ROOT Hansard becomes a pattern library of governance failures and their signatures, available to every node in the tree.
+Future sessions chartering the flagged configuration receive a session opening warning. The owner can proceed — but the risk is documented and attributed. Over time, the ROOT log becomes a pattern library of governance failures and their signatures, available to every node in the tree.
 
 ### Broader Implications — An Invitation to Other Researchers
 
-The hierarchical cascade inheritance model formalised in this work — configurable constraint propagation, attributed Hansard recording at every node level, and pattern detection across sibling nodes — shares structural properties with a broad class of complex adaptive systems studied across disciplines. The authors note these structural parallels without claiming them as contributions of this work, and invite researchers in adjacent fields to evaluate whether the formal model has utility beyond the software engineering and organisational governance domain for which it was designed:
+The hierarchical cascade inheritance model formalised in this work — configurable constraint propagation, attributed log recording at every node level, and pattern detection across sibling nodes — shares structural properties with a broad class of complex adaptive systems studied across disciplines. The authors note these structural parallels without claiming them as contributions of this work, and invite researchers in adjacent fields to evaluate whether the formal model has utility beyond the software engineering and organisational governance domain for which it was designed:
 
-**Epidemiology** — cascade propagation from index case through community clusters to regional outbreaks maps directly to the SESSION → MICRO → GLOBAL → ROOT cascade model. The CASCADE_ALERT threshold is mathematically analogous to R₀. QUARANTINE is the public health intervention. The Hansard is the contact tracing record.
+**Epidemiology** — cascade propagation from index case through community clusters to regional outbreaks maps directly to the SESSION → MICRO → GLOBAL → ROOT cascade model. The CASCADE_ALERT threshold is mathematically analogous to R₀. QUARANTINE is the public health intervention. The log is the contact tracing record.
 
-**Organisational science and management theory** — the actor capability profile system (personality archetype, soft skills, hard skills, model grade, performance history) with Hansard feedback loops represents a formal model of team composition and organisational learning that could be empirically evaluated against existing theories of team performance and institutional memory.
+**Organisational science and management theory** — the actor capability profile system (hard skills, model grade, performance history) with log feedback loops represents a formal model of team composition and organisational learning that could be empirically evaluated against existing theories of team performance and institutional memory.
 
 **Network science and complex systems** — the failure propagation model through inheritance hierarchies with configurable quarantine thresholds may be of interest to researchers studying cascades in interconnected networks, including power grids, financial systems, and supply chains.
 
-**Political science and institutional theory** — the Constitutional Capture failure mode, the virtue/vice actor model, and the PROMOTE/DEMOTE/HIRE/FIRE doctrine with full Hansard attribution represent a formal computational model of institutional corruption and recovery that may be of interest to researchers in democratic theory and comparative politics.
+**Political science and institutional theory** — the Constitutional Capture failure mode, the good-faith / bad-faith actor model, and the PROMOTE/DEMOTE/HIRE/FIRE doctrine with full log attribution represent a formal computational model of institutional corruption and recovery that may be of interest to researchers in democratic theory and comparative politics.
 
 The authors make no claims about these domains. The formal model is presented for the software engineering and multi-agent AI research community. The structural parallels are noted as invitations, not contributions.
 

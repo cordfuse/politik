@@ -2,7 +2,7 @@
  * CANON — the canonical primitive layer.
  *
  * The engine speaks these terms. Protocols translate them to industry
- * vocabulary; nothing below this layer knows what "Speaker" or "Sprint" means.
+ * vocabulary; nothing below this layer knows what "Owner" or "Sprint" means.
  *
  * This module is types and frozen constants only — no logic, no I/O. It is the
  * single source of truth for CANON in code, so that any drift from
@@ -32,7 +32,7 @@ export type Role = (typeof ROLES)[number];
 
 /**
  * The one hard constitutional rule: AUTHORITY is always human. A Charter
- * declaring a machine as AUTHORITY is invalid and fails Writ Drop validation.
+ * declaring a machine as AUTHORITY is invalid and fails session opening validation.
  */
 export const HUMAN_ONLY_ROLES: readonly Role[] = Object.freeze(['AUTHORITY']);
 
@@ -55,7 +55,7 @@ export const PRIMITIVES = [
   'CHARTER',
   'RECORD',
   'MOTION',
-  'DIVISION',
+  'BALLOT',
   'MATCH',
   'ESCALATION',
   'SUSPENSION',
@@ -74,7 +74,7 @@ export const VERBS = [
   'READ',
   'WRITE',
   'VOTE',
-  'ASSENT',
+  'ENACT',
   'ESCALATE',
   'PROMOTE',
   'DEMOTE',
@@ -90,18 +90,31 @@ export const VERBS = [
 
 export type Verb = (typeof VERBS)[number];
 
+/**
+ * The verbs each role holds by default — the same table the role files state.
+ * A Charter may grant more; an agent is told exactly these unless the caller
+ * passes its own list.
+ */
+export const ROLE_VERBS: Readonly<Record<Role, readonly Verb[]>> = Object.freeze({
+  AUTHORITY: VERBS,
+  DELEGATE: VERBS.filter((v) => v !== 'DISSOLVE'),
+  OPERATOR: ['READ', 'WRITE', 'VOTE', 'ESCALATE', 'SPAWN'],
+  MEMBER: ['READ', 'VOTE', 'ESCALATE'],
+  OBSERVER: ['READ'],
+});
+
 /* -------------------------------------------------------------------------- */
 /* States                                                                      */
 /* -------------------------------------------------------------------------- */
 
 /**
- * The five valid states of a proceeding. CONSTITUTIONAL_CRISIS is deliberately
+ * The five valid states of a proceeding. MISCONDUCT is deliberately
  * absent — it is a *cause of suspension*, not a state (ADR-0003).
  */
 export const STATES = [
   'STATE_CONVENED',
   'STATE_SUSPENDED',
-  'STATE_PROROGUED',
+  'STATE_CLOSED',
   'STATE_STALE',
   'STATE_INVALID',
 ] as const;
@@ -119,10 +132,10 @@ export type State = (typeof STATES)[number];
  *    quiet".
  */
 export const SUSPENSION_CAUSES = [
-  'POINT_OF_ORDER',
-  'SPEAKER_ORDER',
+  'ESCALATION',
+  'OWNER_ORDER',
   'DISPUTED_EXIT',
-  'CONSTITUTIONAL_CRISIS',
+  'MISCONDUCT',
   'DEADLOCK',
 ] as const;
 
@@ -133,7 +146,7 @@ export type SuspensionCause = (typeof SUSPENSION_CAUSES)[number];
 /* -------------------------------------------------------------------------- */
 
 /**
- * How a carried Motion is enacted on ASSENT. Declared in the Charter; Writ Drop
+ * How a carried Motion is enacted on ENACT. Declared in the Charter; session opening
  * enforces the squash/fast_forward constraints (ADR-0002).
  */
 export const MERGE_STRATEGIES = [

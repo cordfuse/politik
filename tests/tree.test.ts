@@ -12,10 +12,10 @@ import {
   scopeMove,
 } from '../src/tree.ts';
 import { parseCharter, type Charter } from '../src/charter.ts';
-import { appendEntry } from '../src/hansard.ts';
+import { appendEntry } from '../src/log.ts';
 
 const charter = (frontmatter: string): Charter => {
-  const result = parseCharter(`---\ncharter_version: 1.0.0\nprotocol: parliamentary\n${frontmatter}---\n\n# Standing Orders\n`);
+  const result = parseCharter(`---\ncharter_version: 1.0.0\nprotocol: majority-vote\n${frontmatter}---\n\n# Charter\n`);
   assert.ok(result.ok, `charter failed to parse: ${JSON.stringify(result)}`);
   return result.charter;
 };
@@ -195,8 +195,8 @@ describe('cascade record', () => {
     );
     const entry = cascadeEntry(alert, '2026-04-30T00:00:00Z');
     assert.equal(entry.type, 'CASCADE_ALERT');
-    assert.match(entry.fields?.['Action'] ?? '', /warn at Writ Drop/);
-    assert.match(entry.body ?? '', /Speaker may proceed/);
+    assert.match(entry.fields?.['Action'] ?? '', /warn at session opening/);
+    assert.match(entry.body ?? '', /owner may proceed/);
   });
 
   it('refuses to record an alert that did not trigger', () => {
@@ -211,8 +211,8 @@ describe('cascade record', () => {
       ],
       '2026-04-30T00:00:00Z',
     );
-    const hansard = appendEntry('# HANSARD\n\n---\n', cascadeEntry(alert, '2026-04-30T00:00:00Z'));
-    assert.deepEqual([...cascadeAlerts(hansard)], ['sig']);
+    const log = appendEntry('# LOG\n\n---\n', cascadeEntry(alert, '2026-04-30T00:00:00Z'));
+    assert.deepEqual([...cascadeAlerts(log)], ['sig']);
   });
 });
 
@@ -221,9 +221,9 @@ describe('scope mobility and quarantine', () => {
     const entry = scopeMove(
       {
         at: '2026-04-08T14:00:00Z',
-        actor: 'sprint-speaker',
+        actor: 'sprint-owner',
         role: 'AUTHORITY',
-        subject: 'minister-alpha',
+        subject: 'operator-alpha',
         to_node: 'org/politik-sprint-2026-04',
         reason: 'consistently exceeded the leaf mandate',
       },
@@ -244,7 +244,7 @@ describe('scope mobility and quarantine', () => {
   });
 
   it('records a quarantine on the parent', () => {
-    const entry = quarantineEntry('org/politik-team-x', '2026-04-08T14:00:00Z', 'root-speaker', 'cascade unresolved');
+    const entry = quarantineEntry('org/politik-team-x', '2026-04-08T14:00:00Z', 'root-owner', 'cascade unresolved');
     assert.equal(entry.type, 'QUARANTINE');
     assert.match(entry.fields?.['Effect'] ?? '', /no further sessions convene/);
   });

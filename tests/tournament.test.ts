@@ -6,7 +6,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { appendEntry } from '../src/hansard.ts';
+import { appendEntry } from '../src/log.ts';
 import {
   TournamentError, gamesToWin, isPairingFormat, matchCreatedEntry, matches,
   pairRound, reportMatch,
@@ -108,7 +108,7 @@ describe('reportMatch — best of one', () => {
     assert.equal(r.decided, true);
     assert.equal(r.entry.fields?.['Winner'], 'a');
     assert.equal(r.entry.fields?.['Loser'], 'b');
-    assert.equal(matches(r.hansard)[0]?.winner, 'a');
+    assert.equal(matches(r.log)[0]?.winner, 'a');
   });
 
   it('refuses a winner who is not in the match', () => {
@@ -120,7 +120,7 @@ describe('reportMatch — best of one', () => {
   });
 
   it('refuses to re-decide a settled match', () => {
-    const decided = reportMatch('r1-a-b', 'a', T, 'ref', withMatch()).hansard;
+    const decided = reportMatch('r1-a-b', 'a', T, 'ref', withMatch()).log;
     assert.throws(() => reportMatch('r1-a-b', 'b', T, 'ref', decided), /already decided/);
   });
 });
@@ -139,32 +139,32 @@ describe('reportMatch — best of N', () => {
     assert.equal(g1.entry.type, 'MATCH_GAME');
     assert.equal(g1.decided, false);
     assert.deepEqual(g1.games, { a: 1, b: 0 });
-    assert.equal(matches(g1.hansard)[0]?.winner, null, 'one game does not decide a best-of-three');
+    assert.equal(matches(g1.log)[0]?.winner, null, 'one game does not decide a best-of-three');
 
     // b levels it, then a takes the third game and the match.
-    const g2 = reportMatch('r1-a-b', 'b', T, 'ref', g1.hansard);
+    const g2 = reportMatch('r1-a-b', 'b', T, 'ref', g1.log);
     assert.deepEqual(g2.games, { a: 1, b: 1 });
     assert.equal(g2.decided, false);
 
-    const g3 = reportMatch('r1-a-b', 'a', T, 'ref', g2.hansard);
+    const g3 = reportMatch('r1-a-b', 'a', T, 'ref', g2.log);
     assert.deepEqual(g3.games, { a: 2, b: 1 });
     assert.equal(g3.decided, true);
-    assert.equal(matches(g3.hansard)[0]?.winner, 'a');
+    assert.equal(matches(g3.log)[0]?.winner, 'a');
   });
 
   it('a sweep settles in the minimum number of games', () => {
     let h = bo3();
-    h = reportMatch('r1-a-b', 'b', T, 'ref', h).hansard;
+    h = reportMatch('r1-a-b', 'b', T, 'ref', h).log;
     const clincher = reportMatch('r1-a-b', 'b', T, 'ref', h);
     assert.equal(clincher.decided, true);
     assert.deepEqual(clincher.games, { a: 0, b: 2 });
-    assert.equal(matches(clincher.hansard)[0]?.winner, 'b');
+    assert.equal(matches(clincher.log)[0]?.winner, 'b');
   });
 
   it('refuses another game once the match is settled', () => {
     let h = bo3();
-    h = reportMatch('r1-a-b', 'a', T, 'ref', h).hansard;
-    h = reportMatch('r1-a-b', 'a', T, 'ref', h).hansard; // a wins 2-0
+    h = reportMatch('r1-a-b', 'a', T, 'ref', h).log;
+    h = reportMatch('r1-a-b', 'a', T, 'ref', h).log; // a wins 2-0
     assert.throws(() => reportMatch('r1-a-b', 'b', T, 'ref', h), /already decided/);
   });
 });

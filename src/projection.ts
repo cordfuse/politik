@@ -2,12 +2,12 @@
  * SCM projection — governance acts projected onto a hosting platform.
  *
  * A Politik session is a git repository. That much is mandatory: the Charter,
- * the Hansard, STATE.json and the audit trail all live there, and a session
+ * the record, STATE.json and the audit trail all live there, and a session
  * without git has no substrate.
  *
  * A **provider** is optional, and this module is the seam. When one is
  * configured, governance acts are additionally projected onto the platform —
- * a Motion becomes a Pull Request, a Division becomes a review request, an
+ * a Motion becomes a Pull Request, a vote becomes a review request, an
  * Escalation becomes an Issue. When none is configured the session is complete
  * and correct without them.
  *
@@ -20,12 +20,12 @@
  *
  * Both hold under this split: git is the session, the platform is a projection
  * of it. Local sessions get the whole governance model; hosted sessions also
- * get the platform objects. Nothing about a Division changes because it was
+ * get the platform objects. Nothing about a vote changes because it was
  * mirrored to a review.
  *
  * ## The rule this module exists to keep
  *
- * **A projection failure must never invalidate a governance act.** The Hansard
+ * **A projection failure must never invalidate a governance act.** The record
  * is the record. If a Motion carried and the merge call fails, the Motion still
  * carried — the projection is behind, not the decision. Every function here
  * therefore reports what happened and refuses to throw its caller's governance
@@ -35,7 +35,7 @@
  */
 
 import type { MergeStrategy } from './canon.ts';
-import { parseEntries, type HansardEntry } from './hansard.ts';
+import { parseEntries, type RecordEntry } from './log.ts';
 import { GitHubProvider } from './providers/github.ts';
 import type { ScmProvider } from './scm.ts';
 
@@ -103,14 +103,14 @@ export const resolveProvider = (
 /**
  * The platform object a Motion is projected onto.
  *
- * Read back from the Hansard rather than held in a side table: the record is
+ * Read back from the record rather than held in a side table: the record is
  * the register, exactly as it is for actor seats. A Motion tabled before a
  * provider was configured simply has no link, which is a legitimate state.
  */
-export const motionPr = (hansard: string, motion: string): number | null => {
+export const motionPr = (log: string, motion: string): number | null => {
   // Latest link wins: a Motion re-projected after a branch was recreated should
   // resolve to its current pull request, not its first.
-  for (const entry of [...parseEntries(hansard)].reverse()) {
+  for (const entry of [...parseEntries(log)].reverse()) {
     if (entry.fields['Motion'] !== motion) continue;
     const pr = entry.fields['Pull request'];
     if (pr === undefined) continue;
@@ -126,7 +126,7 @@ export const linkEntry = (
   pr: number,
   url: string,
   at: string,
-): HansardEntry => ({
+): RecordEntry => ({
   type: 'MOTION_PROJECTED',
   at,
   actor: 'RECORD',
@@ -136,7 +136,7 @@ export const linkEntry = (
     'Pull request': `#${pr}`,
     Location: url,
   },
-  body: 'The Motion is projected onto the hosting platform. The Hansard remains the record.',
+  body: 'The Motion is projected onto the hosting platform. The record remains the record.',
 });
 
 /* -------------------------------------------------------------------------- */
@@ -164,7 +164,7 @@ const skipped = (reason: string): ProjectionResult => ({
  * Deliberately swallows the error. A governance act has already been decided
  * and recorded by the time a projection runs; letting a network fault propagate
  * would abort a caller that has nothing left to undo, and would make the
- * Hansard's correctness depend on GitHub being reachable.
+ * record's correctness depend on GitHub being reachable.
  */
 const attempt = async (
   what: string,
@@ -182,39 +182,39 @@ const attempt = async (
   }
 };
 
-/** Project a called Division onto a review request. */
-export const projectDivision = async (
+/** Project a called vote onto a review request. */
+export const projectBallot = async (
   provider: ScmProvider | null,
-  hansard: string,
+  log: string,
   motion: string,
   reviewers: readonly string[],
 ): Promise<ProjectionResult> => {
   if (provider === null) return skipped('local-only — no review requested');
-  const pr = motionPr(hansard, motion);
+  const pr = motionPr(log, motion);
   if (pr === null) return skipped(`${motion} is not projected onto a pull request`);
   if (reviewers.length === 0) return skipped('no reviewers named');
 
   return attempt('requestReview', async () => {
-    const division = await provider.requestReview(pr, reviewers);
-    return { ref: division.url, detail: `review requested on #${pr}` };
+    const vote = await provider.requestReview(pr, reviewers);
+    return { ref: vote.url, detail: `review requested on #${pr}` };
   });
 };
 
 /**
- * Project an Assent onto a merge — the act ADR-0004 defines Assent as.
+ * Project an enactment onto a merge — the act ADR-0004 defines Enactment as.
  *
- * The Division decides and the Assent enacts; this is where enactment actually
- * reaches the world. Until it was wired, `politik assent` recorded a decision
+ * The vote decides and the enactment enacts; this is where enactment actually
+ * reaches the world. Until it was wired, `politik enact` recorded a decision
  * that changed nothing.
  */
-export const projectAssent = async (
+export const projectEnactment = async (
   provider: ScmProvider | null,
-  hansard: string,
+  log: string,
   motion: string,
   strategy: MergeStrategy,
 ): Promise<ProjectionResult> => {
   if (provider === null) return skipped('local-only — nothing to merge');
-  const pr = motionPr(hansard, motion);
+  const pr = motionPr(log, motion);
   if (pr === null) return skipped(`${motion} is not projected onto a pull request`);
 
   return attempt('merge', async () => {
@@ -233,7 +233,7 @@ export const projectEscalation = async (
   provider: ScmProvider | null,
   title: string,
   body: string,
-  labels: readonly string[] = ['point-of-order'],
+  labels: readonly string[] = ['escalation'],
 ): Promise<ProjectionResult> => {
   if (provider === null) return skipped('local-only — no issue opened');
 
@@ -243,7 +243,7 @@ export const projectEscalation = async (
   });
 };
 
-/** Notify the Speaker out of band. */
+/** Notify the owner out of band. */
 export const projectNotification = async (
   provider: ScmProvider | null,
   actor: string,
@@ -256,13 +256,13 @@ export const projectNotification = async (
   });
 };
 
-/** Close the sitting's milestone as part of prorogation. */
-export const projectProrogation = async (
+/** Close the session's milestone as part of closing. */
+export const projectClose = async (
   provider: ScmProvider | null,
   milestoneId: string | null,
 ): Promise<ProjectionResult> => {
   if (provider === null) return skipped('local-only — no milestone closed');
-  if (milestoneId === null) return skipped('no milestone declared for this sitting');
+  if (milestoneId === null) return skipped('no milestone declared for this session');
   return attempt('closeMilestone', async () => {
     await provider.closeMilestone(milestoneId);
     return { ref: milestoneId, detail: `milestone ${milestoneId} closed` };
@@ -270,7 +270,7 @@ export const projectProrogation = async (
 };
 
 /**
- * Record a projection outcome in the Hansard.
+ * Record a projection outcome in the record.
  *
  * Both outcomes are recorded, including failures. A reader must be able to see
  * that a Motion carried and its merge did not land — the gap between decision
@@ -280,7 +280,7 @@ export const projectionEntry = (
   act: string,
   result: ProjectionResult,
   at: string,
-): HansardEntry => ({
+): RecordEntry => ({
   type: result.projected ? 'PROJECTION' : 'PROJECTION_SKIPPED',
   at,
   actor: 'RECORD',

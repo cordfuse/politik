@@ -2,7 +2,7 @@
  * Chamber transport — carrying the broadcast.
  *
  * Transport is a pluggable hook, not a fixed dependency (ADR-0001). The durable
- * substrate is always the session repo: the Hansard is the ordered, attributable
+ * substrate is always the session repo: the record is the ordered, attributable
  * source of truth, and slot claims commit there atomically.
  *
  * Transport carries only the **ephemeral nudge** — "a motion is live". A dropped
@@ -11,7 +11,7 @@
  * no broker and nothing new to run.
  *
  * The design consequence worth stating plainly: **nothing here is authoritative.**
- * If this module and the Hansard disagree, the Hansard is right. A transport that
+ * If this module and the record disagree, the record is right. A transport that
  * could decide anything would be a second source of truth, and a governance
  * framework with two records has none.
  *
@@ -28,7 +28,7 @@ import { parseEnvelope, serializeEnvelope, type Envelope } from './envelope.ts';
 /* -------------------------------------------------------------------------- */
 
 export interface Transport {
-  /** Implementation name, recorded in the Hansard header. */
+  /** Implementation name, recorded in the log header. */
   readonly name: string;
   /** Put a broadcast on the bus. */
   publish(envelope: Envelope): Promise<PublishResult>;
@@ -147,7 +147,7 @@ export class GitTransport implements Transport {
    *
    * Advisory only. Acks help an operator see who heard what; they never gate
    * participation, because a peer that never acked may still have done the work
-   * and committed it — and the Hansard, not the ack, is the evidence.
+   * and committed it — and the record, not the ack, is the evidence.
    */
   async ack(envelope: Envelope, peer: string): Promise<void> {
     const dir = join(this.#channelDir, 'acks');

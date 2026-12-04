@@ -78,7 +78,7 @@ describe('quorum_override', () => {
   });
 });
 
-describe('hansard fields', () => {
+describe('log fields', () => {
   it('records a met quorum plainly', () => {
     const fields = quorumFields(checkQuorum({ required: 2, present: 2 }));
     assert.equal(fields['Quorum'], 'MET');

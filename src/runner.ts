@@ -23,12 +23,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { findAgent, composePrompt, type AgentSpec } from './agents.ts';
-import type { Role, Verb } from './canon.ts';
+import { ROLE_VERBS, type Role, type Verb } from './canon.ts';
 import { parseCharter, type Charter } from './charter.ts';
 import { parseEnvelope, claimSlot, type Envelope } from './envelope.ts';
 import { standForElection, bowOut, type ElectionOptions } from './election.ts';
 import { nodeLockFs } from './lockfs.ts';
-import { appendEntry, parseEntries, type HansardEntry } from './hansard.ts';
+import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import { spawnAgent, type SpawnResult } from './spawn.ts';
 import {
   appendLedgerRow, parseResultText, parseUsage, type Usage,
@@ -50,7 +50,7 @@ export interface RunOptions {
   readonly dir: string;
   /** Registry id of the agent to seat, e.g. `claude-code`. */
   readonly agent_id: string;
-  /** Handle recorded in the Hansard for this agent. */
+  /** Handle recorded in the log for this agent. */
   readonly actor: string;
   /** Constituency to seat the agent in. */
   readonly role: Role;
@@ -94,12 +94,12 @@ export type RunOutcome =
   | {
       readonly ok: true;
       readonly result: SpawnResult;
-      readonly entry: HansardEntry;
+      readonly entry: RecordEntry;
       readonly files_touched: readonly string[];
-      /** The turn completed but the agent filed a Point of Order, so the sitting is now suspended. */
+      /** The turn completed but the agent filed an escalation, so the session is now suspended. */
       readonly suspended?: boolean;
     }
-  | { readonly ok: false; readonly reason: string; readonly entry?: HansardEntry };
+  | { readonly ok: false; readonly reason: string; readonly entry?: RecordEntry };
 
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                     */
@@ -146,7 +146,7 @@ const head = (dir: string, spawnFn: typeof spawn): Promise<string> =>
 /**
  * Files the agent touched — committed *or* left in the tree.
  *
- * Both halves are necessary. The Standing Orders tell agents "commit your
+ * Both halves are necessary. The Charter tell agents "commit your
  * result; uncommitted work does not exist", so a well-behaved agent leaves a
  * clean tree and a new commit — and a working-tree diff alone would report that
  * it did nothing. The first live session did exactly this: the agent wrote and
@@ -175,9 +175,9 @@ const filesTouched = async (
   return [...new Set([...committed, ...newlyDirty])];
 };
 
-/** Last N entries of the Hansard, as context for a stateless agent. */
-const recentRecord = (hansard: string, entries = 3): string => {
-  const parts = hansard.split(/^## /m).slice(1);
+/** Last N entries of the record, as context for a stateless agent. */
+const recentRecord = (log: string, entries = 3): string => {
+  const parts = log.split(/^## /m).slice(1);
   return parts
     .slice(-entries)
     .map((p) => `## ${p.trim()}`)
@@ -246,7 +246,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
   ].join('\n');
 
   // Capability gate. The architecture is explicit that the engine "validates
-  // model compliance at Writ Drop and refuses to spawn a mismatched model
+  // model compliance at session opening and refuses to spawn a mismatched model
   // regardless of operator assignment" — so a mismatch is refused here, before
   // an agent is spawned, not noticed afterwards.
   const seat = charter.constituencies.find((c) => c.role === options.role);
@@ -282,7 +282,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     envelope = envelopeResult.envelope;
   }
 
-  // Elect into the constituency. Local scope only — the Hansard commit is the
+  // Elect into the constituency. Local scope only — the record commit is the
   // global arbiter, and this lock merely grants the right to attempt it.
   const election: ElectionOptions = {
     fs: nodeLockFs,
@@ -309,15 +309,23 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
   }
 
   try {
-    const hansard = (await readIf(join(options.dir, 'HANSARD.md'))) ?? '';
+    const log = (await readIf(join(options.dir, 'LOG.md'))) ?? '';
 
     const prompt = composePrompt({
       envelope,
       role: options.role,
-      verbs: options.verbs ?? ['READ', 'WRITE', 'ESCALATE'],
+      // The role's own verbs, minus ESCALATE where the protocol allows no appeals.
+      // A fixed READ/WRITE/ESCALATE list here told voting roles they could not vote.
+      // A role the Charter gives a domain veto also holds VETO.
+      verbs: options.verbs ?? [
+        ...(ROLE_VERBS[options.role] ?? ['READ'])
+          .filter((v) => v !== 'ESCALATE' || charter.session.escalation !== 'disabled'),
+        ...(charter.domain_veto.includes(options.role) && !(ROLE_VERBS[options.role] ?? []).includes('VETO')
+          ? (['VETO'] as const) : []),
+      ],
       protocol: charter.protocol,
       standing_orders: charter.body,
-      hansard_excerpt: recentRecord(hansard),
+      log_excerpt: recentRecord(log),
       escalation_enabled: charter.session.escalation !== 'disabled',
     });
 
@@ -365,7 +373,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
 
     let attempts = 1;
     let classification: Classification | null = null;
-    const faultEntries: HansardEntry[] = [];
+    const faultEntries: RecordEntry[] = [];
 
     while (!result.ok) {
       classification = classify(result);
@@ -401,42 +409,42 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     }
 
     // Structured output carries the answer inside a JSON envelope; unwrap it so
-    // the Hansard records what the agent said, not how it was transported.
+    // the record shows what the agent said, not how it was transported.
     const usage: Usage | null = measure ? parseUsage(agent.id, result.stdout) : null;
     const answer = (measure ? parseResultText(agent.id, result.stdout) : null) ?? result.stdout;
 
     const touched = await filesTouched(options.dir, beforeHead, beforeDirty, spawnFn);
 
     // Files the RECORD agent owns exclusively (POLITIK-ARCHITECTURE.md
-    // § File Sovereignty Rules). An actor writing to them is a Standing Orders
+    // § File Sovereignty Rules). An actor writing to them is a Charter
     // violation, and it must be recorded rather than silently tolerated —
     // a record an actor can write is not a record.
     //
     // An agent may also act *through the CLI* during its turn — cast a vote,
-    // call a Division — and those acts write and commit these same files. The
+    // open a vote — and those acts write and commit these same files. The
     // record must keep them. So the files are read again after the turn, and a
     // change to them is lawful only when it reached the record the way the CLI
-    // writes it: committed (nothing left dirty) and, for the Hansard, purely
+    // writes it: committed (nothing left dirty) and, for the record, purely
     // appended. Anything else is a hand edit: a violation, and the record is
     // restored from the pre-turn copy rather than carrying the edit forward.
-    const OWNED_BY_RECORD = ['HANSARD.md', 'STATE.json', 'LEDGER.md'];
+    const OWNED_BY_RECORD = ['LOG.md', 'STATE.json', 'LEDGER.md'];
     const dirtyAfter = await dirtyFiles(options.dir, spawnFn);
-    const hansardAfter = (await readIf(join(options.dir, 'HANSARD.md'))) ?? '';
-    const hansardAppended =
-      hansardAfter.startsWith(hansard) && !dirtyAfter.includes('HANSARD.md');
+    const logAfter = (await readIf(join(options.dir, 'LOG.md'))) ?? '';
+    const logAppended =
+      logAfter.startsWith(log) && !dirtyAfter.includes('LOG.md');
     const violations = touched.filter(
       (f) =>
         OWNED_BY_RECORD.includes(f) &&
-        (dirtyAfter.includes(f) || (f === 'HANSARD.md' && !hansardAppended)),
+        (dirtyAfter.includes(f) || (f === 'LOG.md' && !logAppended)),
     );
-    // Entries the CLI appended during the turn — votes, Divisions — kept as
+    // Entries the CLI appended during the turn — votes, votes — kept as
     // the base the turn's own entry is appended to.
-    const recordBase = hansardAppended ? hansardAfter : hansard;
-    const actsDuringTurn = hansardAppended
-      ? parseEntries(hansardAfter).length - parseEntries(hansard).length
+    const recordBase = logAppended ? logAfter : log;
+    const actsDuringTurn = logAppended
+      ? parseEntries(logAfter).length - parseEntries(log).length
       : 0;
     // The same rule for STATE.json: a committed CLI act may have moved it (a
-    // tally that deadlocks suspends the sitting), and the turn must not undo it.
+    // tally that deadlocks suspends the session), and the turn must not undo it.
     const stateAfterRaw = dirtyAfter.includes('STATE.json')
       ? null
       : await readIf(join(options.dir, 'STATE.json'));
@@ -444,30 +452,38 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       (stateAfterRaw === null ? null : parseState(stateAfterRaw)) ?? state;
 
     // An agent that hits a decision above its authority is told (composePrompt,
-    // Rules of the Floor) to file a Point of Order instead of proceeding. On a
-    // hosted session the point-of-order workflow catches the pushed file and
+    // Rules of the Floor) to escalate instead of proceeding. On a
+    // hosted session the escalation workflow catches the pushed file and
     // suspends; a local session has no such watcher, so the runner closes the
     // loop: a new file under escalations/ — a ruling excepted, since that is the
-    // Speaker's own reply — is an agent-filed Point of Order, and the sitting
+    // owner's own reply — is an agent-filed escalation, and the session
     // suspends pending a ruling exactly as the CLI `escalate` path does.
     const escalationFiles = touched.filter(
       (f) => f.startsWith('escalations/') && !f.slice('escalations/'.length).startsWith('ruling'),
     );
     // A protocol declaring no escalation (ADR-0006) has no mechanism to resolve a
-    // Point of Order, so an agent's escalation file is recorded but does not
-    // suspend — suspending would deadlock the sitting in a state it cannot lift.
+    // escalation, so an agent's escalation file is recorded but does not
+    // suspend — suspending would deadlock the session in a state it cannot lift.
     const escalationDisabled = charter.session.escalation === 'disabled';
     const agentEscalated = escalationFiles.length > 0 && !escalationDisabled;
     const escalationIgnored = escalationFiles.length > 0 && escalationDisabled;
 
     // Hard Containment Rule. Checked after the turn because it is detection,
     // not prevention — a spawned process runs with the OS's permissions and
-    // nothing here can stop it. The Hansard records what happened, which is the
+    // nothing here can stop it. The record shows what happened, which is the
     // framework's answer to most of what it cannot prevent.
     const containment = checkContainment(options.dir, touched, `${result.stdout}\n${answer}`);
 
-    const entry: HansardEntry = {
-      type: result.ok ? 'MOTION_TABLED' : 'SESSION_FAULT',
+    // Work is any file the turn touched other than the record and escalations.
+    const producedWork = touched.some(
+      (f) => !OWNED_BY_RECORD.includes(f) && !f.startsWith('escalations/'),
+    );
+
+    const entry: RecordEntry = {
+      // A turn that produced work tabled a motion. A turn that only read, or acted
+      // through the CLI (a vote, an escalation), tabled nothing: recording it as
+      // MOTION_TABLED misread every review as a proposal.
+      type: !result.ok ? 'SESSION_FAULT' : producedWork ? 'MOTION_TABLED' : 'AGENT_TURN',
       at: options.now,
       actor: options.actor,
       role: options.role,
@@ -485,17 +501,17 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
           : {}),
         ...(violations.length > 0
           ? {
-              'Standing Orders violation': `actor wrote to ${violations.join(', ')} — owned by RECORD`,
+              'Charter violation': `actor wrote to ${violations.join(', ')} — owned by RECORD`,
             }
           : {}),
         ...(agentEscalated
           ? {
-              'Point of Order': `actor filed ${escalationFiles.join(', ')} — the sitting is suspended pending a Speaker ruling`,
+              'escalation': `actor filed ${escalationFiles.join(', ')} — the session is suspended pending an owner ruling`,
             }
           : {}),
         ...(escalationIgnored
           ? {
-              'Point of Order': `actor filed ${escalationFiles.join(', ')} — ignored: this protocol declares no escalation`,
+              'escalation': `actor filed ${escalationFiles.join(', ')} — ignored: this protocol declares no escalation`,
             }
           : {}),
       },
@@ -510,9 +526,9 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     for (const fault of faultEntries) record = appendEntry(record, fault);
     record = appendEntry(record, entry);
 
-    // A breach suspends the sitting: logged immediately, escalated to the
-    // Speaker, paused pending a ruling (POLITIK-ARCHITECTURE.md § Hard
-    // Containment Rule). The Point of Order flow already does exactly that, so
+    // A breach suspends the session: logged immediately, escalated to the
+    // Owner, paused pending a ruling (POLITIK-ARCHITECTURE.md § Hard
+    // Containment Rule). The escalation flow already does exactly that, so
     // the breach reuses it rather than inventing a parallel path.
     if (!containment.contained) {
       record = appendEntry(
@@ -521,7 +537,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       );
     }
 
-    await writeFile(join(options.dir, 'HANSARD.md'), record, 'utf8');
+    await writeFile(join(options.dir, 'LOG.md'), record, 'utf8');
 
     // The Clerk appends after every act. A turn that produced no ledger row
     // would be work the session cannot account for.
@@ -542,17 +558,17 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       );
     }
 
-    // The slot is consumed by the Hansard commit, not by winning the lock.
+    // The slot is consumed by the record commit, not by winning the lock.
     claimSlot(envelope);
 
-    // Quorum is carried forward untouched. A turn is not a Division, and
+    // Quorum is carried forward untouched. A turn is not a vote, and
     // `present` counts actors eligible to vote — it was previously being
     // overwritten with the leftover broadcast slot count, which is a different
     // quantity entirely and made the figure meaningless.
-    // The sitting suspends on a containment breach or an agent-filed Point of
-    // Order — both pause pending a Speaker ruling, and both carry the same
-    // POINT_OF_ORDER cause. A breach names no escalation file; an agent's Point
-    // of Order does, so its path is recorded as the escalation reference.
+    // The session suspends on a containment breach or an agent-filed
+    // escalation — both pause pending an owner ruling, and both carry the same
+    // ESCALATION cause. A breach names no escalation file; an agent's
+    // escalation does, so its path is recorded as the escalation reference.
     const suspend = !containment.contained || agentEscalated;
     // Built on the post-turn state, so a suspension or quorum change an act
     // made during the turn survives; the turn only adds its own suspension.
@@ -563,9 +579,9 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       ...(suspend
         ? {
             suspension: {
-              cause: 'POINT_OF_ORDER' as const,
+              cause: 'ESCALATION' as const,
               since: options.now,
-              record_ref: 'HANSARD.md',
+              record_ref: 'LOG.md',
               escalation_ref: agentEscalated ? (escalationFiles[0] ?? null) : null,
             },
           }
@@ -573,7 +589,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
           ? { suspension: stateBase.suspension }
           : {}),
       quorum: stateBase.quorum,
-      hansard_head: stateBase.hansard_head,
+      log_head: stateBase.log_head,
       updated_at: options.now,
     });
     await writeFile(join(options.dir, 'STATE.json'), serializeState(nextState), 'utf8');
@@ -581,7 +597,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     if (!containment.contained) {
       return {
         ok: false,
-        reason: `containment breach — ${containment.breaches.map((b) => b.evidence).join(', ')}; the sitting is suspended pending a Speaker ruling`,
+        reason: `containment breach — ${containment.breaches.map((b) => b.evidence).join(', ')}; the session is suspended pending an owner ruling`,
         entry,
       };
     }

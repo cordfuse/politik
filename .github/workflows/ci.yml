@@ -51,8 +51,8 @@ jobs:
           node -e "
             const files = require('/tmp/pack.json')[0].files.map(f => f.path);
             const protocols = files.filter(f => f.startsWith('protocols/') && f.endsWith('.yml'));
-            if (protocols.length < 10) {
-              console.error('FAIL: package ships ' + protocols.length + ' protocol manifests, expected 10');
+            if (protocols.length !== 6) {
+              console.error('FAIL: package ships ' + protocols.length + ' protocol manifests, expected 6');
               process.exit(1);
             }
             if (!files.includes('bin/politik.js')) {
@@ -87,36 +87,36 @@ jobs:
           git config user.email ci@example.com && git config user.name CI
 
           politik doctor || true
-          # A scripted session: CI has no terminal, so opt out of the Speaker's
+          # A scripted session: CI has no terminal, so opt out of the owner's
           # confirmation (ADR-0010). The gate itself is checked further down.
-          politik scaffold --out . --quorum 2 --speaker-confirmation off
+          politik scaffold --out . --quorum 2 --owner-confirmation off
           politik validate CHARTER.md
-          # `politik init` commits the writ drop itself — standalone (git init)
+          # `politik init` commits the session opening itself — standalone (git init)
           # or, as here where the dir is already a repo, into the enclosing repo
           # (ADR-0008 monorepo mode). No manual commit needed.
-          politik init --charter CHARTER.md --speaker ci --out . --guid ci-001
+          politik init --charter CHARTER.md --owner ci --out . --guid ci-001
 
-          politik division call --motion motion-001 --actor ci --role AUTHORITY
-          politik division vote --motion motion-001 --actor a --role OPERATOR --vote AYE
-          politik division vote --motion motion-001 --actor b --role OPERATOR --vote AYE
-          politik division tally --motion motion-001 --actor ci --role AUTHORITY
-          politik assent --motion motion-001 --actor ci --role AUTHORITY
+          politik vote open --motion motion-001 --actor ci --role AUTHORITY
+          politik vote cast --motion motion-001 --actor a --role OPERATOR --vote YES
+          politik vote cast --motion motion-001 --actor b --role OPERATOR --vote YES
+          politik vote tally --motion motion-001
+          politik enact --motion motion-001 --actor ci --role AUTHORITY
           politik status --dir .
 
           # ADR-0010 from an installed package: a default session stages an
-          # assent requested without a terminal (exit 3) and records nothing.
+          # enact requested without a terminal (exit 3) and records nothing.
           cd /tmp/clean
           politik new gated && cd gated
           git init -q . && git config user.email ci@example.com && git config user.name CI
           politik scaffold --dir . --quorum 1 >/dev/null
-          politik init --charter CHARTER.md --speaker ci >/dev/null
-          politik division call --motion m1 --actor ci --role AUTHORITY >/dev/null
-          politik division vote --motion m1 --actor a --role MEMBER --vote AYE >/dev/null
-          politik division tally --motion m1 >/dev/null
-          set +e; politik assent --motion m1 --actor ci --role AUTHORITY; code=$?; set -e
+          politik init --charter CHARTER.md --owner ci >/dev/null
+          politik vote open --motion m1 --actor ci --role AUTHORITY >/dev/null
+          politik vote cast --motion m1 --actor a --role MEMBER --vote YES >/dev/null
+          politik vote tally --motion m1 >/dev/null
+          set +e; politik enact --motion m1 --actor ci --role AUTHORITY; code=$?; set -e
           test "$code" -eq 3
-          politik pending | grep -q 'assent-'
-          if grep -q ASSENT_GRANTED HANSARD.md; then echo 'staged assent was recorded'; exit 1; fi
+          politik pending | grep -q 'enact-'
+          if grep -q MOTION_ENACTED LOG.md; then echo 'staged enact was recorded'; exit 1; fi
 
           # The protocol library must be reachable from an installed package.
-          politik protocol lint /tmp/clean/node_modules/@cordfuse/politik/protocols/parliamentary.yml
+          politik protocol lint /tmp/clean/node_modules/@cordfuse/politik/protocols/majority-vote.yml

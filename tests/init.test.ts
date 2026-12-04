@@ -3,18 +3,18 @@ import assert from 'node:assert/strict';
 
 import { parse as parseYaml } from 'yaml';
 
-import { dropWrit, type WritDropInput } from '../src/init.ts';
+import { openSession, type OpenSessionInput } from '../src/init.ts';
 import { parseState, validateState } from '../src/state.ts';
 
 const CHARTER = `---
 charter_version: 1.0.0
-protocol: parliamentary
+protocol: majority-vote
 inherits_from: null
 
 session:
   quorum: 2
   merge_strategy: merge_commit
-  assent: AUTHORITY
+  enact: AUTHORITY
 
 ledger:
   enabled: true
@@ -32,29 +32,29 @@ constituencies:
     slots: 2
 ---
 
-# Standing Orders
+# Charter
 
 Prose.
 `;
 
-const INPUT: WritDropInput = {
+const INPUT: OpenSessionInput = {
   charter_source: CHARTER,
   session_guid: '0f9c1b3e-0000-4000-8000-000000000000',
   now: '2026-04-08T14:02:11Z',
-  speaker: 'speaker-handle',
-  protocol: { name: 'parliamentary' },
+  owner: 'owner-handle',
+  protocol: { name: 'majority-vote' },
 };
 
 const fileMap = (files: readonly { path: string; content: string }[]) =>
   new Map(files.map((f) => [f.path, f.content]));
 
-describe('Writ Drop — success', () => {
-  const result = dropWrit(INPUT);
-  assert.ok(result.ok, 'expected a valid Writ Drop');
+describe('session opening — success', () => {
+  const result = openSession(INPUT);
+  assert.ok(result.ok, 'expected a valid session opening');
   const files = fileMap(result.files);
 
   it('writes the session repo structure', () => {
-    for (const path of ['CHARTER.md', 'STATE.json', 'HANSARD.md', 'WRIT.md', 'LEDGER.md']) {
+    for (const path of ['CHARTER.md', 'STATE.json', 'LOG.md', 'OPENING.md', 'LEDGER.md']) {
       assert.ok(files.has(path), `missing ${path}`);
     }
     for (const dir of ['roles', 'actors', 'motions', 'escalations']) {
@@ -62,25 +62,25 @@ describe('Writ Drop — success', () => {
     }
   });
 
-  it('installs the Speaker notification workflow', () => {
-    const workflow = files.get('.github/workflows/point-of-order.yml');
-    assert.ok(workflow, 'point-of-order workflow missing');
-    assert.match(workflow, /name: Point of Order/);
+  it('installs the owner notification workflow', () => {
+    const workflow = files.get('.github/workflows/escalation.yml');
+    assert.ok(workflow, 'escalation workflow missing');
+    assert.match(workflow, /name: escalation/);
     assert.match(workflow, /escalations\/\[0-9\]\*\.md/);
-    assert.match(workflow, /secrets\.SPEAKER_EMAIL/);
+    assert.match(workflow, /secrets\.OWNER_EMAIL/);
   });
 
   it('excludes rulings from the notification trigger', () => {
-    const workflow = files.get('.github/workflows/point-of-order.yml') ?? '';
+    const workflow = files.get('.github/workflows/escalation.yml') ?? '';
     assert.match(workflow, /grep -v ruling/);
   });
 
   it('generates workflow YAML that parses', () => {
-    const workflow = files.get('.github/workflows/point-of-order.yml') ?? '';
+    const workflow = files.get('.github/workflows/escalation.yml') ?? '';
     const parsed = parseYaml(workflow) as Record<string, unknown>;
     assert.ok(parsed['jobs'], 'workflow has no jobs');
     const jobs = parsed['jobs'] as Record<string, { steps: unknown[] }>;
-    assert.equal(jobs['notify-speaker']?.steps.length, 3);
+    assert.equal(jobs['notify-owner']?.steps.length, 3);
   });
 
   it('installs the scheduled heartbeat workflow', () => {
@@ -99,9 +99,9 @@ describe('Writ Drop — success', () => {
     assert.ok(!/paths:\s*\n\s*- 'escalations\/\*/.test(wf));
   });
 
-  it('resumes only a Point of Order — never a crisis or a Speaker order', () => {
+  it('resumes only an escalation — never a misconduct or an owner order', () => {
     const wf = files.get('.github/workflows/ruling.yml') ?? '';
-    assert.match(wf, /CAUSE" = "POINT_OF_ORDER"/);
+    assert.match(wf, /CAUSE" = "ESCALATION"/);
   });
 
   it('generates scheduled workflow YAML that parses', () => {
@@ -128,27 +128,27 @@ describe('Writ Drop — success', () => {
     assert.ok(parsed);
     assert.deepEqual(validateState(parsed), []);
     assert.equal(parsed.schema_version, '1.0.0');
-    assert.equal(parsed.hansard_head, null);
+    assert.equal(parsed.log_head, null);
   });
 
-  it('records the Writ Drop in the Hansard, attributed', () => {
-    const record = files.get('HANSARD.md') ?? '';
-    assert.match(record, /WRIT_DROP/);
-    assert.match(record, /speaker-handle \(AUTHORITY\)/);
+  it('records the session opening in the record, attributed', () => {
+    const record = files.get('LOG.md') ?? '';
+    assert.match(record, /SESSION_OPENED/);
+    assert.match(record, /owner-handle \(AUTHORITY\)/);
     assert.match(record, /2026-04-08T14:02:11Z/);
   });
 
-  it('names the session and protocol in the Writ', () => {
-    const doc = files.get('WRIT.md') ?? '';
+  it('names the session and protocol in the Opening', () => {
+    const doc = files.get('OPENING.md') ?? '';
     assert.match(doc, /0f9c1b3e-0000-4000-8000-000000000000/);
-    assert.match(doc, /parliamentary/);
+    assert.match(doc, /majority-vote/);
     assert.match(doc, /none \(root node\)/);
   });
 });
 
-describe('Writ Drop — ledger routing', () => {
+describe('session opening — ledger routing', () => {
   it('routes a private ledger under .politik/', () => {
-    const result = dropWrit({
+    const result = openSession({
       ...INPUT,
       charter_source: CHARTER.replace('visibility: public', 'visibility: private')
         .replace('path: LEDGER.md', ''),
@@ -158,7 +158,7 @@ describe('Writ Drop — ledger routing', () => {
   });
 
   it('omits the ledger when disabled', () => {
-    const result = dropWrit({
+    const result = openSession({
       ...INPUT,
       charter_source: CHARTER.replace('enabled: true', 'enabled: false'),
     });
@@ -167,9 +167,9 @@ describe('Writ Drop — ledger routing', () => {
   });
 });
 
-describe('Writ Drop — refusal', () => {
+describe('session opening — refusal', () => {
   it('refuses a Charter with a minimum_cast shortfall', () => {
-    const result = dropWrit({
+    const result = openSession({
       ...INPUT,
       charter_source: CHARTER.replace('  - role: OPERATOR\n    slots: 2', ''),
     });
@@ -178,8 +178,8 @@ describe('Writ Drop — refusal', () => {
     assert.ok(result.issues.some((i) => i.rule === 3));
   });
 
-  it('refuses a Charter that removes the Speaker (rule 4)', () => {
-    const result = dropWrit({
+  it('refuses a Charter that removes the owner (rule 4)', () => {
+    const result = openSession({
       ...INPUT,
       charter_source: CHARTER.replace('  AUTHORITY: 1', '  AUTHORITY: 0'),
     });
@@ -188,18 +188,18 @@ describe('Writ Drop — refusal', () => {
   });
 
   it('refuses malformed source without a charter', () => {
-    const result = dropWrit({ ...INPUT, charter_source: 'not a charter' });
+    const result = openSession({ ...INPUT, charter_source: 'not a charter' });
     assert.ok(!result.ok);
     assert.equal(result.issues[0]?.rule, 1);
   });
 
   it('puts the refusal on the record, naming every violated rule', () => {
-    const result = dropWrit({
+    const result = openSession({
       ...INPUT,
       charter_source: CHARTER.replace('  AUTHORITY: 1', '  AUTHORITY: 0'),
     });
     assert.ok(!result.ok);
-    const record = fileMap(result.files).get('HANSARD.md') ?? '';
+    const record = fileMap(result.files).get('LOG.md') ?? '';
     assert.match(record, /SESSION_INVALID/);
     assert.match(record, /never opened/);
     assert.match(record, /minimum_cast\.AUTHORITY/);
@@ -207,7 +207,7 @@ describe('Writ Drop — refusal', () => {
   });
 
   it('still commits an INVALID STATE.json that self-validates', () => {
-    const result = dropWrit({ ...INPUT, charter_source: 'not a charter' });
+    const result = openSession({ ...INPUT, charter_source: 'not a charter' });
     assert.ok(!result.ok);
     const parsed = parseState(fileMap(result.files).get('STATE.json') ?? '');
     assert.ok(parsed);
@@ -216,10 +216,10 @@ describe('Writ Drop — refusal', () => {
   });
 });
 
-describe('Writ Drop — purity', () => {
+describe('session opening — purity', () => {
   it('is deterministic for identical input', () => {
-    const a = dropWrit(INPUT);
-    const b = dropWrit(INPUT);
+    const a = openSession(INPUT);
+    const b = openSession(INPUT);
     assert.ok(a.ok && b.ok);
     assert.deepEqual(a.files, b.files);
   });

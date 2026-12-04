@@ -1,10 +1,10 @@
 /**
- * Regression: the Hansard must never be left truncated by an interrupt.
+ * Regression: the record must never be left truncated by an interrupt.
  *
- * A governance act writes HANSARD.md and then does more work (projection report,
- * commit). If stdout is closed early — `politik division call | head`, a Ctrl-C,
+ * A governance act writes LOG.md and then does more work (projection report,
+ * commit). If stdout is closed early — `politik vote open | head`, a Ctrl-C,
  * a broken pipe — the process takes SIGPIPE mid-run. With a plain writeFile
- * (O_TRUNC) that lands during the write, HANSARD.md is left at zero bytes and the
+ * (O_TRUNC) that lands during the write, LOG.md is left at zero bytes and the
  * record is destroyed, after the operator was already told the act succeeded.
  * Atomic writes (temp + rename) make the record's replacement all-or-nothing:
  * the file is only ever the complete old content or the complete new content,
@@ -44,26 +44,26 @@ const porcelain = (dir: string): Promise<string> =>
     child.on('error', () => resolve('git-error'));
   });
 
-describe('Hansard durability under a closed pipe', () => {
-  it('never truncates HANSARD.md and always commits, even when stdout closes mid-act', async () => {
+describe('record durability under a closed pipe', () => {
+  it('never truncates LOG.md and always commits, even when stdout closes mid-act', async () => {
     const root = await mkdtemp(join(tmpdir(), 'politik-atomic-'));
     try {
       const dir = join(root, 'session');
       await run(['scaffold', '--dir', dir, '--quorum', '1']);
-      await run(['init', '--charter', join(dir, 'CHARTER.md'), '--speaker', 'steve', '--dir', dir]);
+      await run(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
 
-      // Repeat: each call writes the Hansard, then does more work. Close the pipe
+      // Repeat: each call writes the record, then does more work. Close the pipe
       // on the first byte of output every time to keep landing SIGPIPE mid-act.
       for (let i = 0; i < 8; i += 1) {
         await run(
-          ['division', 'call', '--dir', dir, '--motion', `m${i}`, '--actor', 'steve', '--role', 'AUTHORITY'],
+          ['vote', 'open', '--dir', dir, '--motion', `m${i}`, '--actor', 'steve', '--role', 'AUTHORITY'],
           true,
         );
-        const hansard = await readFile(join(dir, 'HANSARD.md'), 'utf8');
+        const log = await readFile(join(dir, 'LOG.md'), 'utf8');
         // Invariant 1: the record is never empty — either the prior complete
         // content or the new complete content, never a truncated file.
-        assert.ok(hansard.length > 0, `HANSARD.md truncated to empty on iteration ${i}`);
-        assert.match(hansard, /^# HANSARD/, `HANSARD.md corrupted on iteration ${i}`);
+        assert.ok(log.length > 0, `LOG.md truncated to empty on iteration ${i}`);
+        assert.match(log, /^# LOG/, `LOG.md corrupted on iteration ${i}`);
         // Invariant 2: the act is committed. "Record, then report" means the
         // commit precedes the output that the closed pipe interrupts, so the
         // working tree is clean even though the process took EPIPE mid-run.

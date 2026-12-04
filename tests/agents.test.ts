@@ -12,7 +12,7 @@ import { parseEnvelope, type Envelope } from '../src/envelope.ts';
 
 const ENVELOPE: Envelope = (() => {
   const result = parseEnvelope(
-    '# [session-1]\n## target-actor: OPERATOR\n## slots-remaining: 2\n## protocol: parliamentary\n## prompt: |\n  Review motion-003 and file your assessment.\n',
+    '# [session-1]\n## target-actor: OPERATOR\n## slots-remaining: 2\n## protocol: majority-vote\n## prompt: |\n  Review motion-003 and file your assessment.\n',
   );
   assert.ok(result.ok);
   return result.envelope;
@@ -114,14 +114,14 @@ describe('prompt injection format', () => {
     envelope: ENVELOPE,
     role: 'OPERATOR',
     verbs: ['READ', 'WRITE', 'VOTE'],
-    protocol: 'parliamentary',
-    standing_orders: 'Destructive migrations require a Division.',
-    hansard_excerpt: '## 2026-04-08T14:00:00Z — WRIT_DROP\n\n**Actor:** speaker (AUTHORITY)',
+    protocol: 'majority-vote',
+    standing_orders: 'Destructive migrations require a vote.',
+    log_excerpt: '## 2026-04-08T14:00:00Z — SESSION_OPENED\n\n**Actor:** owner (AUTHORITY)',
   });
 
   it('names the role, protocol and session', () => {
-    assert.match(prompt, /You are a \*\*OPERATOR\*\*/);
-    assert.match(prompt, /\*\*parliamentary\*\* protocol/);
+    assert.match(prompt, /You are an \*\*OPERATOR\*\*/);
+    assert.match(prompt, /\*\*majority-vote\*\* protocol/);
     assert.match(prompt, /session-1/);
   });
 
@@ -129,17 +129,17 @@ describe('prompt injection format', () => {
     assert.match(prompt, /Verbs granted to your role: READ, WRITE, VOTE/);
   });
 
-  it('routes an ungranted action to a Point of Order rather than to refusal', () => {
-    assert.match(prompt, /file a Point of Order/);
+  it('routes an ungranted action to an escalation rather than to refusal', () => {
+    assert.match(prompt, /escalate/);
   });
 
-  it('carries the Standing Orders', () => {
-    assert.match(prompt, /Destructive migrations require a Division/);
+  it('carries the Charter', () => {
+    assert.match(prompt, /Destructive migrations require a vote/);
   });
 
-  it('supplies the Hansard as context, since the agent is stateless', () => {
-    assert.match(prompt, /The Hansard is the session/);
-    assert.match(prompt, /WRIT_DROP/);
+  it('supplies the record as context, since the agent is stateless', () => {
+    assert.match(prompt, /The record is the session/);
+    assert.match(prompt, /SESSION_OPENED/);
   });
 
   it('carries the envelope business', () => {
@@ -151,20 +151,27 @@ describe('prompt injection format', () => {
   });
 
   it('forbids writing the record at all, not merely editing it', () => {
-    // A live agent read "do not edit the Hansard, it is append-only" as
+    // A live agent read "do not edit the record, it is append-only" as
     // permission to append, and committed its own entry. The rule must leave
     // no such reading available.
-    assert.match(prompt, /Do not write to HANSARD\.md, STATE\.json or LEDGER\.md at all/);
+    assert.match(prompt, /Do not write to LOG\.md, STATE\.json or LEDGER\.md at all/);
     assert.match(prompt, /not even\s+to append/);
     assert.match(prompt, /RECORD agent owns them exclusively/);
   });
 
-  it('omits the record section when there is no Hansard yet', () => {
+  it('says that acting through the politik CLI is how an agent acts', () => {
+    // A live agent read "do not write to LOG.md" as forbidding `politik actor
+    // veto`, because the command writes the log, and declined a veto it held.
+    assert.match(prompt, /Act through the `politik` CLI/);
+    assert.match(prompt, /it is not writing the record yourself/);
+  });
+
+  it('omits the record section when there is no record yet', () => {
     const fresh = composePrompt({
       envelope: ENVELOPE,
       role: 'MEMBER',
       verbs: ['READ'],
-      protocol: 'parliamentary',
+      protocol: 'majority-vote',
     });
     assert.ok(!fresh.includes('## Record so far'));
   });
@@ -174,7 +181,7 @@ describe('prompt injection format', () => {
       envelope: ENVELOPE,
       role: 'OPERATOR',
       verbs: ['READ'],
-      protocol: 'parliamentary',
+      protocol: 'majority-vote',
     } as const;
     assert.equal(composePrompt(context), composePrompt(context));
   });
@@ -184,7 +191,7 @@ describe('prompt injection format', () => {
       envelope: ENVELOPE,
       role: 'OBSERVER',
       verbs: [],
-      protocol: 'parliamentary',
+      protocol: 'majority-vote',
     });
     assert.match(observer, /Verbs granted to your role: none/);
   });
@@ -206,8 +213,14 @@ describe('per-turn sandbox grants', () => {
     assert.equal(Object.keys(settings).length, 1, 'no setting beyond the grant');
   });
 
+  it('grants codex workspace-write and the session .git, for this run only', () => {
+    const codex = findAgent('codex-cli');
+    assert.ok(codex?.session_args, 'codex-cli must declare session_args');
+    assert.deepEqual([...codex.session_args(ctx)], ['--sandbox', 'workspace-write', '--add-dir', ctx.git_dir]);
+  });
+
   it('leaves every other agent untouched', () => {
-    for (const id of ['claude-code', 'codex-cli', 'gemini-cli', 'opencode', 'copilot']) {
+    for (const id of ['claude-code', 'gemini-cli', 'opencode', 'copilot']) {
       assert.equal(findAgent(id)?.session_args, undefined, `${id} should not get session args`);
     }
   });

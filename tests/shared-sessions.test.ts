@@ -70,12 +70,12 @@ const HARNESS = { AI_AGENT: 'claude-code_test_agent' };
 interface World { readonly root: string; readonly remote: string; readonly a: string; readonly b: string }
 
 /**
- * A shared session: the Speaker (steve) convenes it on machine A and shares it
+ * A shared session: the owner (steve) convenes it on machine A and shares it
  * through a bare remote; ada joins from machine B.
  */
 const withWorld = async (
   fn: (w: World) => Promise<void>,
-  scaffoldExtra: readonly string[] = ['--speaker-confirmation', 'off'],
+  scaffoldExtra: readonly string[] = ['--owner-confirmation', 'off'],
 ): Promise<void> => {
   const root = await mkdtemp(join(tmpdir(), 'politik-shared-'));
   try {
@@ -84,7 +84,7 @@ const withWorld = async (
     const b = join(root, 'b');
     assert.equal((await git(root, ['init', '--quiet', '--bare', remote])).code, 0);
     assert.equal((await runBin(['scaffold', '--dir', a, '--quorum', '2', ...scaffoldExtra])).code, 0);
-    const init = await runBin(['init', '--charter', join(a, 'CHARTER.md'), '--speaker', 'steve', '--dir', a, '--remote', remote]);
+    const init = await runBin(['init', '--charter', join(a, 'CHARTER.md'), '--owner', 'steve', '--dir', a, '--remote', remote]);
     assert.equal(init.code, 0, init.err);
     assert.match(init.out, /shared\s+shared via origin/);
     const joined = await runBin(['join', remote, b, '--as', 'ada']);
@@ -95,12 +95,12 @@ const withWorld = async (
   }
 };
 
-const hansard = (dir: string): Promise<string> => readFile(join(dir, 'HANSARD.md'), 'utf8');
+const log = (dir: string): Promise<string> => readFile(join(dir, 'LOG.md'), 'utf8');
 
 const call = (dir: string, motion = 'm1') =>
-  runBin(['division', 'call', '--dir', dir, '--motion', motion, '--actor', 'steve', '--role', 'AUTHORITY']);
+  runBin(['vote', 'open', '--dir', dir, '--motion', motion, '--actor', 'steve', '--role', 'AUTHORITY']);
 const vote = (dir: string, actor: string, motion = 'm1') =>
-  runBin(['division', 'vote', '--dir', dir, '--motion', motion, '--actor', actor, '--role', 'MEMBER', '--vote', 'AYE']);
+  runBin(['vote', 'cast', '--dir', dir, '--motion', motion, '--actor', actor, '--role', 'MEMBER', '--vote', 'YES']);
 
 describe('configuring and joining (ADR-0011 §1)', () => {
   it('init --remote publishes; join clones, checks the seals and turns on sync', async () => {
@@ -136,8 +136,8 @@ describe('configuring and joining (ADR-0011 §1)', () => {
   it('a session that never configures a remote never touches the network', async () => {
     const root = await mkdtemp(join(tmpdir(), 'politik-shared-'));
     try {
-      await runBin(['scaffold', '--dir', root, '--quorum', '1', '--speaker-confirmation', 'off']);
-      await runBin(['init', '--charter', join(root, 'CHARTER.md'), '--speaker', 'steve', '--dir', root]);
+      await runBin(['scaffold', '--dir', root, '--quorum', '1', '--owner-confirmation', 'off']);
+      await runBin(['init', '--charter', join(root, 'CHARTER.md'), '--owner', 'steve', '--dir', root]);
       assert.equal((await call(root)).code, 0);
       assert.equal((await git(root, ['remote'])).out, '');
     } finally {
@@ -154,12 +154,12 @@ describe('sync on every act (ADR-0011 §2)', () => {
       assert.equal(v1.code, 0, v1.err);
       const v2 = await vote(a, 'bo');
       assert.equal(v2.code, 0, v2.err);
-      const tally = await runBin(['division', 'tally', '--dir', b, '--motion', 'm1']);
+      const tally = await runBin(['vote', 'tally', '--dir', b, '--motion', 'm1']);
       assert.equal(tally.code, 0, tally.err);
       assert.match(tally.out, /CARRIED/);
       // Every act is on both machines and the history is a single line.
       assert.equal((await runBin(['sync', '--dir', a])).code, 0);
-      assert.equal(await hansard(a), await hansard(b));
+      assert.equal(await log(a), await log(b));
       assert.equal((await git(a, ['rev-list', '--merges', '--count', 'HEAD'])).out, '0');
     });
   });
@@ -167,10 +167,10 @@ describe('sync on every act (ADR-0011 §2)', () => {
   it('a read catches up with the shared record', async () => {
     await withWorld(async ({ a, b }) => {
       await call(a);
-      assert.doesNotMatch(await hansard(b), /m1/, 'B has not seen the call yet');
+      assert.doesNotMatch(await log(b), /m1/, 'B has not seen the call yet');
       const status = await runBin(['status', '--dir', b, '--json']);
       assert.equal(status.code, 0, status.err);
-      assert.match(await hansard(b), /m1/, 'reading status caught B up');
+      assert.match(await log(b), /m1/, 'reading status caught B up');
     });
   });
 
@@ -186,7 +186,7 @@ describe('sync on every act (ADR-0011 §2)', () => {
         '#!/bin/sh',
         `if [ ! -e '${marker}' ]; then`,
         `  touch '${marker}'`,
-        `  node '${BIN}' division vote --dir '${a}' --motion m1 --actor bo --role MEMBER --vote AYE >/dev/null 2>&1`,
+        `  node '${BIN}' vote cast --dir '${a}' --motion m1 --actor bo --role MEMBER --vote YES >/dev/null 2>&1`,
         'fi',
         'exit 0',
         '',
@@ -198,10 +198,10 @@ describe('sync on every act (ADR-0011 §2)', () => {
       assert.ok(existsSync(marker), 'the race happened');
       assert.equal((r.out.match(/^\s+recorded [0-9a-f]{8}/gm) ?? []).length, 1, 'only the recorded attempt is reported');
       await runBin(['sync', '--dir', a]);
-      const h = await hansard(a);
+      const h = await log(a);
       assert.match(h, /bo/);
       assert.match(h, /ada/);
-      assert.equal(h, await hansard(b));
+      assert.equal(h, await log(b));
       assert.equal((await git(b, ['rev-list', '--merges', '--count', 'HEAD'])).out, '0');
     });
   });
@@ -215,7 +215,7 @@ describe('offline (ADR-0011 §3)', () => {
       assert.equal(act.code, 1);
       assert.match(act.err, /shared session and origin cannot be reached/);
       assert.equal((await runBin(['status', '--dir', b])).code, 0);
-      assert.equal((await runBin(['hansard', '--dir', b])).code, 0);
+      assert.equal((await runBin(['log', '--dir', b])).code, 0);
     });
   });
 });
@@ -225,13 +225,13 @@ describe('shared pending acts and who may confirm (ADR-0011 §4)', () => {
     await call(w.a);
     await vote(w.b, 'ada');
     await vote(w.a, 'bo');
-    await runBin(['division', 'tally', '--dir', w.a, '--motion', 'm1']);
+    await runBin(['vote', 'tally', '--dir', w.a, '--motion', 'm1']);
   };
 
   it('an act staged on one machine is visible on the other, and is never on the branch', async () => {
     await withWorld(async (w) => {
       await carry(w);
-      const staged = await runBin(['assent', '--dir', w.b, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);
+      const staged = await runBin(['enact', '--dir', w.b, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);
       assert.equal(staged.code, 3, staged.err);
       const fromA = await runBin(['pending', '--dir', w.a, '--json']);
       const acts = JSON.parse(fromA.out) as Array<{ act: string; requested_via: string }>;
@@ -239,13 +239,13 @@ describe('shared pending acts and who may confirm (ADR-0011 §4)', () => {
       assert.equal(acts[0]?.requested_via, 'claude-code_test_agent');
       assert.doesNotMatch((await git(w.a, ['log', '--all', '--format=%s', '--', '.politik'])).out, /pending/);
       assert.equal((await git(w.a, ['status', '--porcelain'])).out, '');
-    }, ['--speaker-confirmation', 'required']);
+    }, ['--owner-confirmation', 'required']);
   });
 
-  it('only the seat the act names may confirm it; the Speaker confirms from their own machine', { skip: !hasScript }, async () => {
+  it('only the seat the act names may confirm it; the owner confirms from their own machine', { skip: !hasScript }, async () => {
     await withWorld(async (w) => {
       await carry(w);
-      await runBin(['assent', '--dir', w.b, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);
+      await runBin(['enact', '--dir', w.b, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);
       const [act] = JSON.parse((await runBin(['pending', '--dir', w.b, '--json'])).out) as Array<{ id: string }>;
       assert.ok(act !== undefined);
 
@@ -255,16 +255,16 @@ describe('shared pending acts and who may confirm (ADR-0011 §4)', () => {
       const bySteve = await runInTerminal(['confirm', act.id, '--dir', w.a], act.id);
       assert.match(bySteve.out, /CONFIRMED/);
       const body = (await git(w.a, ['log', '-1', '--format=%B'])).out;
-      assert.match(body, /^ASSENT_GRANTED/);
+      assert.match(body, /^MOTION_ENACTED/);
       assert.match(body, /Politik-Requested-Via: claude-code_test_agent/);
-      assert.match(body, /Politik-Confirmed-By: speaker-at-terminal/);
+      assert.match(body, /Politik-Confirmed-By: owner-at-terminal/);
       assert.match(body, /Politik-Operator: /);
 
-      // Shared: B sees the assent and no longer sees the pending act.
+      // Shared: B sees the enactment and no longer sees the pending act.
       assert.equal((await runBin(['sync', '--dir', w.b])).code, 0);
-      assert.match(await hansard(w.b), /ASSENT_GRANTED/);
+      assert.match(await log(w.b), /MOTION_ENACTED/);
       assert.equal((JSON.parse((await runBin(['pending', '--dir', w.b, '--json'])).out) as unknown[]).length, 0);
-    }, ['--speaker-confirmation', 'required']);
+    }, ['--owner-confirmation', 'required']);
   });
 });
 
@@ -290,7 +290,7 @@ const run = (cmd: string, args: readonly string[], cwd: string): Promise<Result>
   });
 
 describe('signed confirmations (ADR-0011 §5)', () => {
-  /** A local session requiring both the Speaker's confirmation and a signature. */
+  /** A local session requiring both the owner's confirmation and a signature. */
   const withSignedSession = async (fn: (dir: string, root: string) => Promise<void>): Promise<void> => {
     const root = await mkdtemp(join(tmpdir(), 'politik-signed-'));
     try {
@@ -298,13 +298,13 @@ describe('signed confirmations (ADR-0011 §5)', () => {
       await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
       const charter = await readFile(join(dir, 'CHARTER.md'), 'utf8');
       await writeFile(join(dir, 'CHARTER.md'), charter.replace(/signed_confirmations: off/, 'signed_confirmations: required'));
-      assert.equal((await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--speaker', 'steve', '--dir', dir])).code, 0);
+      assert.equal((await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir])).code, 0);
       for (const args of [
-        ['division', 'call', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'],
-        ['division', 'vote', '--dir', dir, '--motion', 'm1', '--actor', 'ada', '--role', 'MEMBER', '--vote', 'AYE'],
-        ['division', 'tally', '--dir', dir, '--motion', 'm1'],
+        ['vote', 'open', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'],
+        ['vote', 'cast', '--dir', dir, '--motion', 'm1', '--actor', 'ada', '--role', 'MEMBER', '--vote', 'YES'],
+        ['vote', 'tally', '--dir', dir, '--motion', 'm1'],
       ]) assert.equal((await runBin(args)).code, 0);
-      await runBin(['assent', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);
+      await runBin(['enact', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);
       await fn(dir, root);
     } finally {
       await rm(root, { recursive: true, force: true });
@@ -343,7 +343,7 @@ describe('signed confirmations (ADR-0011 §5)', () => {
       assert.match(r.out, /could not be signed/);
       assert.equal((await git(dir, ['rev-parse', 'HEAD'])).out, before, 'no unsigned commit was made');
       assert.equal((await git(dir, ['status', '--porcelain'])).out, '', 'the act left nothing behind');
-      assert.doesNotMatch(await readFile(join(dir, 'HANSARD.md'), 'utf8'), /ASSENT_GRANTED/);
+      assert.doesNotMatch(await readFile(join(dir, 'LOG.md'), 'utf8'), /MOTION_ENACTED/);
       assert.equal(await pendingId(dir), id, 'still pending');
     });
   });

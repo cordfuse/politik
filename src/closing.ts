@@ -1,9 +1,9 @@
 /**
- * Prorogation — permanent close of a proceeding.
+ * Closing — permanent close of a proceeding.
  *
- * Prorogued means the Hansard is sealed and the repo archived
+ * Closed means the record is sealed and the repo archived
  * (POLITIK-ARCHITECTURE.md § Session States). It is terminal: unlike a
- * SUSPENDED session, a prorogued one does not resume.
+ * SUSPENDED session, a closed one does not resume.
  *
  * Four triggers end a proceeding, first-one-wins (RUNTIME.md § Session
  * Termination Conditions):
@@ -11,9 +11,9 @@
  *     TERMINATE if (motions   >= max_motions)   -> TRIGGER_TURNS
  *              OR (now        >= deadline)      -> TRIGGER_DEADLINE
  *              OR (total_cost >= max_cost_usd)  -> TRIGGER_COST
- *              OR (AUTHORITY issues DISSOLVE)   -> TRIGGER_SPEAKER
+ *              OR (AUTHORITY issues DISSOLVE)   -> TRIGGER_OWNER
  *
- * The SESSION_TIMEOUT record "always names which condition triggered and the
+ * The SESSION_CLOSED record "always names which condition triggered and the
  * state of all other conditions at that moment", so this module evaluates every
  * condition even once one has fired.
  *
@@ -21,7 +21,7 @@
  */
 
 import type { Role } from './canon.ts';
-import { appendEntry } from './hansard.ts';
+import { appendEntry } from './log.ts';
 import type { FileWrite } from './scm.ts';
 import { createState, type SessionStateFile } from './state.ts';
 import { seats } from './actors.ts';
@@ -34,7 +34,7 @@ export const TRIGGERS = [
   'TRIGGER_TURNS',
   'TRIGGER_DEADLINE',
   'TRIGGER_COST',
-  'TRIGGER_SPEAKER',
+  'TRIGGER_OWNER',
   'TRIGGER_LAST_STANDING',
   'TRIGGER_VERDICT',
 ] as const;
@@ -43,10 +43,10 @@ export type Trigger = (typeof TRIGGERS)[number];
 
 /**
  * When a session ends on its own — the third protocol override point (ADR-0007).
- * `objective` (default) ends only on an explicit prorogation or a configured
+ * `objective` (default) ends only on an explicit closing or a configured
  * ceiling. `last-standing` ends the moment one seated actor remains — the Battle
  * Royale terminal, checked after an elimination cull. `verdict` ends the moment a
- * Division carries — a decision has been reached, so the Jury rises. Composed
+ * vote carries — a decision has been reached, so the Jury rises. Composed
  * with `resolution: unanimity` it is a jury that deliberates until unanimous.
  */
 export type TerminationPolicy = 'objective' | 'last-standing' | 'verdict';
@@ -62,12 +62,12 @@ export const isTerminationPolicy = (v: unknown): v is TerminationPolicy =>
 
 /**
  * Is the field down to a single survivor? Reads the seat register — AUTHORITY
- * holds no seat, so a lone Speaker never counts as the winner. Caller should
+ * holds no seat, so a lone Owner never counts as the winner. Caller should
  * only consult this after an elimination actually occurred, so an as-yet-unseated
  * fresh session is not mistaken for a finished one.
  */
-export const lastStanding = (hansard: string): { readonly terminate: boolean; readonly survivor: string | null } => {
-  const remaining = seats(hansard);
+export const lastStanding = (log: string): { readonly terminate: boolean; readonly survivor: string | null } => {
+  const remaining = seats(log);
   return remaining.length <= 1
     ? { terminate: true, survivor: remaining[0]?.actor ?? null }
     : { terminate: false, survivor: null };
@@ -78,7 +78,7 @@ export interface Ceilings {
   readonly max_motions: number | null;
   readonly deadline: string | null;
   readonly max_cost_usd: number | null;
-  /** Speaker is warned before the cost ceiling — the low-fuel light. */
+  /** Owner is warned before the cost ceiling — the low-fuel light. */
   readonly cost_warning_usd?: number | null;
 }
 
@@ -94,7 +94,7 @@ export interface ConditionState {
   /** False when the ceiling is not configured. */
   readonly configured: boolean;
   readonly fired: boolean;
-  /** Human-readable current-vs-ceiling, for the SESSION_TIMEOUT record. */
+  /** Human-readable current-vs-ceiling, for the SESSION_CLOSED record. */
   readonly detail: string;
 }
 
@@ -167,7 +167,7 @@ export const checkTermination = (
   });
 
   conditions.push({
-    trigger: 'TRIGGER_SPEAKER',
+    trigger: 'TRIGGER_OWNER',
     configured: true,
     fired: dissolve,
     detail: dissolve ? 'DISSOLVE issued by AUTHORITY' : 'no DISSOLVE issued',
@@ -188,17 +188,17 @@ export const checkTermination = (
 };
 
 /* -------------------------------------------------------------------------- */
-/* Prorogation                                                                 */
+/* Closing                                                                 */
 /* -------------------------------------------------------------------------- */
 
-export class ProrogationError extends Error {
+export class CloseError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'ProrogationError';
+    this.name = 'CloseError';
   }
 }
 
-export interface ProrogationInput {
+export interface CloseInput {
   readonly at: string;
   readonly actor: string;
   readonly role: Role;
@@ -212,59 +212,59 @@ export interface ProrogationInput {
   readonly milestone_id?: string | null;
 }
 
-export interface ProrogationResult {
+export interface CloseResult {
   readonly state: SessionStateFile;
   readonly files: readonly FileWrite[];
-  readonly hansard: string;
+  readonly log: string;
   /** Milestone the caller must close via ScmProvider. Null if none. */
   readonly milestone_to_close: string | null;
 }
 
 /**
- * Prorogue a proceeding.
+ * Close a proceeding.
  *
  * Constraints enforced:
- *  - A TRIGGER_SPEAKER prorogation requires AUTHORITY. DISSOLVE is an
+ *  - A TRIGGER_OWNER closing requires AUTHORITY. DISSOLVE is an
  *    AUTHORITY verb; the automatic triggers are the engine's and need no actor
  *    authority.
- *  - An already-prorogued session cannot be prorogued twice — the Hansard is
+ *  - An already-closed session cannot be closed twice — the record is
  *    sealed, and a second seal would be a post-seal write.
- *  - A session in CONSTITUTIONAL_CRISIS cannot be prorogued. RUNTIME.md is
- *    explicit that a crisis suspends rather than prorogues, precisely so a
+ *  - A session in MISCONDUCT cannot be closed. RUNTIME.md is
+ *    explicit that a misconduct suspends rather than closes, precisely so a
  *    captured AUTHORITY cannot dissolve the session before evidence
  *    accumulates. The substrate must survive a premature dissolution.
  */
-export const prorogue = (
-  input: ProrogationInput,
-  hansard: string,
-): ProrogationResult => {
-  if (input.state.state === 'PROROGUED') {
-    throw new ProrogationError('session is already prorogued — the Hansard is sealed');
+export const closeSession = (
+  input: CloseInput,
+  log: string,
+): CloseResult => {
+  if (input.state.state === 'CLOSED') {
+    throw new CloseError('session is already closed — the record is sealed');
   }
-  if (input.trigger === 'TRIGGER_SPEAKER' && input.role !== 'AUTHORITY') {
-    throw new ProrogationError(
+  if (input.trigger === 'TRIGGER_OWNER' && input.role !== 'AUTHORITY') {
+    throw new CloseError(
       `DISSOLVE is an AUTHORITY verb — ${input.actor} is ${input.role}`,
     );
   }
-  if (input.state.suspension?.cause === 'CONSTITUTIONAL_CRISIS') {
-    throw new ProrogationError(
-      'a session in CONSTITUTIONAL_CRISIS cannot be prorogued — it suspends pending external review',
+  if (input.state.suspension?.cause === 'MISCONDUCT') {
+    throw new CloseError(
+      'a session in MISCONDUCT cannot be closed — it suspends pending external review',
     );
   }
 
   const state = createState({
     session_guid: input.state.session_guid,
     protocol: input.state.protocol,
-    state: 'PROROGUED',
+    state: 'CLOSED',
     quorum: input.state.quorum,
-    hansard_head: input.state.hansard_head,
+    log_head: input.state.log_head,
     updated_at: input.at,
     suspension: null,
   });
 
   const fields: Record<string, string> = {
     Trigger: input.trigger,
-    'Session status': 'PROROGUED — Hansard sealed',
+    'Session status': 'CLOSED — record sealed',
   };
 
   // The record names every condition, not just the one that fired.
@@ -280,7 +280,7 @@ export const prorogue = (
         '# SESSION SUMMARY',
         '',
         `**Session:** ${input.state.session_guid}`,
-        `**Prorogued:** ${input.at}`,
+        `**Closed:** ${input.at}`,
         `**Trigger:** ${input.trigger}`,
         '',
         '---',
@@ -294,8 +294,8 @@ export const prorogue = (
   return {
     state,
     files,
-    hansard: appendEntry(hansard, {
-      type: 'SESSION_TIMEOUT',
+    log: appendEntry(log, {
+      type: 'SESSION_CLOSED',
       at: input.at,
       actor: input.actor,
       role: input.role,

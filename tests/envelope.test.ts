@@ -13,7 +13,7 @@ import {
 const REFERENCE = `# [SESSION-GUID]
 ## target-actor: OPERATOR
 ## slots-remaining: 3
-## protocol: parliamentary
+## protocol: majority-vote
 ## prompt: |
   Review the authentication refactor in motion-003
   and file your assessment as a PR review.
@@ -36,7 +36,7 @@ describe('reference envelope', () => {
   it('reads the header fields', () => {
     assert.equal(envelope.target_actor, 'OPERATOR');
     assert.equal(envelope.slots_remaining, 3);
-    assert.equal(envelope.protocol, 'parliamentary');
+    assert.equal(envelope.protocol, 'majority-vote');
   });
 
   it('reads the block-scalar prompt with indentation stripped', () => {

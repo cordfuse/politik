@@ -1,477 +1,181 @@
-# POLITIK — RESEARCH THESIS & PUBLICATION STRATEGY
+# POLITIK — RESEARCH
 
 **Attribution:** Steve Krisjanovs, Cordfuse
 
-The Human Flaw Thesis, Game Theory Analytical Layer, research publication strategy, and academic collaboration structure.
+The research question Politik is built to answer, the hypotheses, the study
+design, the prior work it builds on, and the publication plan.
 
-See [POLITIK-ARCHITECTURE.md](POLITIK-ARCHITECTURE.md) for CANON and the engine layer.
+See [POLITIK-ARCHITECTURE.md](POLITIK-ARCHITECTURE.md) for the engine and
+[PROTOCOLS.md](PROTOCOLS.md) for the six protocols.
 
 ---
 
-## THE HUMAN FLAW THESIS
-
-### Why Every Governance Protocol Exists
-
-Every governance protocol in the Politik library — across every domain, every culture, every century — was invented for the same reason:
-
-**Humans are flawed. Institutions were built to compensate.**
-
-The adversarial legal system exists because humans lie.
-Parliamentary procedure exists because humans are tribal.
-Double-blind peer review exists because humans favour their own theories.
-Pre-registration exists because humans manipulate data to confirm what they want to believe.
-The separation of powers exists because humans accumulate power and abuse it.
-Audit trails exist because humans deny what they said.
-Quorum requirements exist because humans make decisions that benefit themselves when nobody is watching.
-
-Every Standing Order, every Charter constraint, every Division requirement, every escalation path — all of it is scar tissue from centuries of humans failing each other in predictable, recurring ways.
-
-### Vices and Virtues as Governance Failure and Machine Default
-
-Human failure in collaborative reasoning maps onto known vices — biblical and beyond. These are not metaphors. They are the actual failure modes that governance protocols were designed to prevent, and the actual properties that machine actors carry by default.
-
-Virtue in a human is an achievement against temptation. In a machine actor it is an architectural property. Machine actors do not achieve virtue — they are simply not subject to the opposing vice.
-
-#### Biblical — The Seven Deadly Sins vs Seven Heavenly Virtues
-
-| Vice | How it corrupts governance | ↔ | Virtue | Machine actor default |
-|---|---|---|---|---|
-| **Pride** | Defending wrong positions to protect reputation. Refusing to admit failure. | ↔ | **Humility** | No ego. No reputation to protect. Correct output is the only goal. |
-| **Greed** | P-hacking, padding budgets, cherry-picking data, prioritising personal gain over correct outcomes. | ↔ | **Generosity** | Outputs committed to Hansard for all participants. No hoarding. |
-| **Lust** | Favouring attractive theories and charismatic leaders over correct ones. Swayed by presentation not substance. | ↔ | **Chastity** | No preference for attractive arguments. Evaluates on defined Division criteria only. |
-| **Envy** | Rejecting a competitor's correct work. Blocking rivals. Sabotaging others to appear relatively stronger. | ↔ | **Gratitude** | No resentment of prior decisions. Each session begins without grievance or rivalry. |
-| **Gluttony** | Scope creep. Feature bloat. Never shipping because more is always possible. Consuming beyond what the task requires. | ↔ | **Temperance** | No overconsumption beyond Charter-defined token and cost limits. |
-| **Wrath** | Retaliating against critics. Punishing dissent. Personal vendettas corrupting institutional decisions. | ↔ | **Patience** | No frustration. No retaliation. Criticism is input not attack. |
-| **Sloth** | Not replicating inconvenient findings. Deferring hard decisions. Letting obvious problems persist because fixing them is effort. | ↔ | **Diligence** | Escalations processed. Motions committed. No deferral. No fatigue. |
-
-#### Beyond Biblical — Additional Vices and Virtues
-
-Human governance fails in ways the biblical list doesn't fully capture. These additional failure modes are equally universal across domains and protocols.
-
-| Vice | How it corrupts governance | ↔ | Virtue | Machine actor default |
-|---|---|---|---|---|
-| **Dishonesty** | False reporting, fabricated data, gaslighting, misrepresenting outcomes to avoid consequences. | ↔ | **Honesty** | Outputs committed immutably to Hansard. No revision after the fact to protect position. |
-| **Cowardice** | Refusing to escalate obvious problems. Staying silent when dissent is needed. Deferring to avoid conflict. | ↔ | **Courage** | Escalates problems regardless of political consequences. No self-preservation instinct. |
-| **Tribalism** | In-group protection over correct outcomes. Defending colleagues regardless of merit. Excluding outsiders. | ↔ | **Impartiality** | No in-group. Mandate is the only loyalty. All actors evaluated on output not identity. |
-| **Hubris** | Believing the system cannot be wrong. Dismissing challenges to established consensus. Institutional arrogance. | ↔ | **Consistency** | Same criteria applied every Division, every session, without accumulated certainty or institutional inertia. |
-| **Conformity** | Groupthink — agreeing to avoid conflict. Suppressing correct dissenting views to maintain social harmony. | ↔ | **Transparency** | Full Hansard — all reasoning visible. No social pressure to suppress output. |
-| **Manipulation** | Framing information to engineer desired outcomes. Selective disclosure. Strategic ambiguity. | ↔ | **Equanimity** | No emotional state to destabilise reasoning. No strategic interest in framing. |
-| **Short-sightedness** | Optimising for this quarter, this election, this sprint at the expense of correct long-term outcomes. | ↔ | **Long-sightedness** | No short-term self-interest. Charter-defined objectives are the only horizon. |
-
-### The Marx Thesis
-
-Socialism did not fail because Karl Marx had a bad idea.
-
-Collective ownership of the means of production, distribution of resources according to need, elimination of class-based exploitation — these are not mathematically unsound propositions. Cooperative ownership structures work at small scale. Worker cooperatives are empirically viable. The economic logic of socialism is not the failure mode.
-
-**Socialism failed because humans administered it.**
-
-The Commissars accumulated personal power. The apparatchiks falsified production figures to meet targets they couldn't hit honestly. The party leadership eliminated rivals not enemies of the state. The promise of collective good became the mechanism of individual enrichment for those with access to the levers.
-
-Pride told the leadership they were right when they were wrong.
-Greed captured the resources meant for collective distribution.
-Wrath silenced the critics who could have corrected course.
-Sloth allowed systemic failures to persist because nobody wanted to be the one to report them.
-
-The protocol was not the problem. The actors were.
-
-**Now ask the question Politik was built to answer:**
-
-What happens when you run the Socialist Protocol with machine actors?
-
-A machine agent administering collective resource allocation does not accumulate personal power — it has none to accumulate. It does not falsify output figures — it has no career to protect. It does not eliminate rivals — it has no rivals, only other actors with mandates. It does not defer hard decisions out of sloth — it processes and responds without fatigue.
-
-The failure modes of human socialism are not failure modes of machine socialism.
-
-This is not an endorsement of any political ideology. It is a research implication. **Every political and governance system that failed in human hands is a candidate for re-evaluation under machine actors.** The question is not whether the protocol was correct in theory. The question is whether human flaws were the actual variable that produced the observed outcomes.
-
-Politik is the first instrument that makes this empirically testable.
-
-### Case Studies in Governance Failure — The Human Variable
-
-#### Case Study I — Agile/Scrum: The Protocol Your Audience Lives Daily
-
-*Runnable baseline: `protocols/scrum.yml` ships Scrum as a Politik protocol (available, not the default), so the same task can be run under Scrum and under any other protocol and the records compared. Estimation (planning poker) is not modelled — CANON has no secret-ballot convergence mechanic.*
-
-The Agile Manifesto was written in 2001 by 17 people who were genuinely trying to fix software development. The values were sound. Working software over comprehensive documentation. Individuals and interactions over processes and tools. The protocol was not wrong. The humans who administered it were.
-
-Within a decade, Agile had become exactly what it was designed to replace. The ceremonies proliferated: daily standups that should have been emails, sprint planning meetings that consumed the first day of every sprint, retrospectives where nobody said what they actually thought. The process became the product.
-
-**Pride** — senior developers refusing to estimate tasks as junior-sized because it threatened their status. **Sloth** — scrum masters who protected the ceremony schedule instead of questioning whether the ceremonies produced value. **Tribalism** — teams sandbagging velocity estimates to protect against management scrutiny. **Conformity** — retrospectives where team members said what the scrum master wanted to hear rather than what was true.
-
-The velocity metric — designed to measure team throughput — became the most gamed number in software development. Teams learned to size stories to maintain a stable velocity number regardless of actual output. The measurement replaced the thing it was measuring. Goodhart's Law administered by humans with performance reviews.
-
-Machine agents running an Agile Protocol do not sandbag estimates. They do not perform wellness in retrospectives. They do not protect their velocity number. They do not size stories based on what their manager wants to see. The LEDGER provides actual elapsed time. The Hansard provides actual output. The measurement is the thing itself — not a human approximation of it.
-
-This is the research contribution that lands closest to home for the software engineering audience. Not Soviet collectivism. Not Roman republicanism. The standup from this morning's sprint.
-
-#### Case Study II — The Soviet Apparatus: Nomenklatura as the Product
-
-The Soviet nomenklatura — the career party men — did not join the Communist Party to serve the collective. They joined to accumulate personal privilege: access to special stores unavailable to ordinary citizens, dachas, foreign travel, immunity from the rules everyone else lived under. The apparatchik class was pride, greed, and tribalism wearing the costume of collectivism.
-
-Every promotion in the Soviet system was a loyalty test. Competence was irrelevant — competent people who told the truth were threats. Every dissenter was an enemy of the state, not because dissent was wrong but because dissent made AUTHORITY uncomfortable. Every honest output report that showed the plan was failing was falsified — not at the bottom but at every level upward, until it reached a General Secretary who had surrounded himself with people who told him only what he wanted to hear and genuinely believed his own propaganda.
-
-The elimination of dissenters was Constitutional Capture at industrial scale. Stalin purged 35,000 Red Army officers — not because they were incompetent, but because competent men with loyal troops are a threat to a leader whose primary vices are paranoia and wrath. The Great Purge was EXIT_SPEAKER executed 35,000 times. The Hansard would have shown the pattern immediately. There was no Hansard.
-
-Machine agents running a Socialist Protocol do not accumulate privilege. They do not falsify reports. They do not form patronage networks. They do not purge the competent to protect the comfortable. The Socialist Protocol was not wrong. The humans were the variable.
-
-#### Case Study III — The Republic: When Democracy Breaks From Within
-
-A republic fails not when it is invaded from outside but when its constitutional guardrails are treated as inconveniences by those they were designed to constrain. The Roman Republic did not fall because Julius Caesar was stronger than the Senate. It fell because senators who should have defended the constitution calculated that personal survival under Caesar was preferable to principled resistance. Tribalism. Cowardice. Short-sightedness. The protocol was sound.
-
-The Weimar Republic had a constitution. It had courts. It had a parliament. Article 48 — the emergency powers clause — was designed as a temporary mechanism for genuine crisis. It was used 250 times in 14 years by governments that found it easier to govern by decree than to build parliamentary majorities. The mechanism that was supposed to save the republic became the mechanism that normalised executive overreach until a new AUTHORITY arrived who would use it without restraint.
-
-In every case the pattern is identical: AUTHORITY discovers the constitutional constraints are enforced by humans who can be pressured, threatened, or replaced. The Standing Orders are only as strong as the weakest OPERATOR's willingness to enforce them. And humans, unlike machine agents, have families, careers, and survival instincts that make constitutional courage expensive.
-
-Machine agents do not calculate personal survival. They do not have careers that can be ended by an unfavourable Division result. They enforce Standing Orders because Standing Orders are the Charter and the Charter is their operating mandate. Constitutional Capture requires humans to choose compliance over principle. Machine actors have no such choice.
-
-### The Unified Thesis — Three Protocols, One Variable
-
-Agile Protocol, 2001. Collective ownership protocol, 1917. Republican governance protocol, 509 BC. Three different centuries. Three different domains. Three different scales. One failure mode.
-
-In every case: the protocol was designed by people who understood the problem. The protocol encoded genuine insight about how collaboration, distribution, or governance should work. The protocol failed not because the design was wrong but because the humans who administered it brought their vices with them into every role they occupied.
-
-Machine actors carry none of these vices into a session. They are not virtuous — virtue requires overcoming temptation, and machine actors have no temptation to overcome. They are simply not subject to the failure modes that every human governance system has been built to compensate for, and failed to compensate for, across all of recorded history.
-
-For the first time, it is possible to run the same governance protocol with human actors and machine actors on identical problems and measure the delta. That delta — the difference in outcome quality, cost, speed, and decision integrity — is the empirical measure of what human vice costs in governance.
-
-Not as speculation. As measured data produced by a reproducible instrument with an immutable Hansard record.
-
-### Machine Actors vs Human Actors — The Core Asymmetry
-
-| Human actor failure mode | Machine actor behaviour |
-|---|---|
-| Accumulates power beyond mandate | Operates within Charter-defined role boundaries only |
-| Lies about outputs to protect position | Commits outputs to immutable Hansard — no revision after the fact |
-| Retaliates against critics | Has no self-concept to defend — criticism is just input |
-| Favours charismatic arguments over correct ones | Evaluates on defined Division criteria not persuasion |
-| Defers hard decisions | Processes escalations immediately — no fatigue, no avoidance |
-| Acts on personal interest | Has no personal interest — mandate is the only interest |
-| Corrupts slowly over time | Does not accumulate grievances, loyalties, or debts |
-| Performs for the room | No audience effect — Hansard is the only record |
-
-This asymmetry does not mean machine actors are perfect. They hallucinate. They inherit biases from training data. They can be manipulated through prompt injection. They lack causal understanding of the physical world.
-
-**But they do not sin. And every governance protocol ever devised was primarily a defence against sin.**
-
-### Research Implications Across Domains
-
-This thesis is not limited to politics. It applies universally across every domain in the Politik protocol library.
-
-| Domain | Human failure mode | Machine actor implication |
-|---|---|---|
-| **Politics** | Power corrupts. Leaders serve themselves. | Authoritarian Protocol may be efficient under machine actors where it is catastrophic under humans |
-| **Science** | Pride blocks paradigm shifts. Envy blocks correct rivals. | Peer Review and Replication Crisis protocols may produce more honest outcomes |
-| **Legal** | Juries are swayed by charisma. Judges have politics. | Legal/Adversarial Protocol may reach more consistent verdicts |
-| **Military** | Generals lie about casualties. Soldiers refuse suicidal orders. | Military Protocol may execute strategy without the friction of self-preservation |
-| **Corporate** | Boards protect CEOs. Executives manage optics not reality. | Corporate Protocol may produce honest Board Divisions |
-| **Religion** | Clergy accumulate power and wealth contrary to doctrine. | Immutable Protocol actually immutable — no human to reinterpret inconveniently |
-| **Sports** | Match fixing. Doping. Referee bias. | League and Elimination Protocols produce uncorrupted results |
-| **Healthcare** | Doctors over-prescribe profitable treatments. | Clinical Protocol follows evidence not incentive |
-
-**The research question this opens:**
-
-For every governance system where human flaws are known to corrupt outcomes — is the protocol itself the variable, or are human actors the variable?
-
-Politik can test this. Run the same protocol with human-simulated actors and machine actors on identical problems. Measure the delta. That delta is the cost of human sin in governance.
-
-No instrument has ever made this measurable before.
-
-### Second-Order Finding — Zero-Overhead Project Records
-
-Politik produces a superior replacement for project management records (e.g. Jira) as a zero-overhead side effect of running governed sessions. The Hansard captures ticket status, time logged, commit links, escalations, reviewer assignments, and cost tracking with perfect attribution — because agents cannot act without recording. LEDGER replaces story points with exact measured costs.
-
-This is a second-order finding for the paper's Discussion section — the governance framework solves the project management record problem as a structural property of its design. Full detail in the JIRA REPLACEMENT section.
-
-### Where This Belongs in the Paper
-
-This thesis belongs in the Introduction and Discussion sections of the research paper. It is the deepest provocation in the entire project — deeper even than the Agile challenge.
-
-The Agile challenge says: *you picked the wrong protocol.*
-
-The Human Flaw thesis says: *you picked flawed actors, and built protocols to compensate, and the protocols still failed because the actors administered them.*
-
-Machine actors don't solve this completely. But they remove the largest single variable. And Politik is the instrument that isolates and measures that variable for the first time.
+## The thesis changed in v0.6.0
+
+Earlier versions of this document argued a different thesis, and it should be read
+as superseded:
+
+- **The "Human Flaw" thesis** — that governance protocols exist to compensate for
+  human vices, that machine actors carry none of them, and that protocols which
+  failed under humans (the Marx thesis, the Soviet and Roman case studies) might
+  succeed under machines. Dropped: it asserted what should be tested. AI agents do
+  have failure modes of their own — they defer to authority, follow the majority,
+  and share blind spots — so whether they "carry no vices" is a question, not a
+  premise.
+- **Twelve protocols, each with its own vocabulary.** Dropped: most of them behaved
+  identically once their words were removed, and protocol vocabulary reaches the
+  agents' prompts, so a comparison would have measured wording as well as rules.
+- **A game-theory layer of Nash-equilibrium predictions.** Moved to future work: an
+  equilibrium needs players maximising payoffs, and agents seated in a session have
+  none.
+- **"Was Agile a Mistake?"** — a Scrum arm compared against other protocols. Dropped:
+  Scrum is a work process, not a decision rule, and a thin version of it would be a
+  strawman.
+
+Earlier versions remain archived under their own Zenodo version DOIs (v0.4.0,
+v0.5.0). The concept DOI, 10.5281/zenodo.19490358, resolves to the current version.
 
 ---
 
-## GAME THEORY ANALYTICAL LAYER
-
-### Why Game Theory is Not a Domain or Protocol
-
-Game Theory is not another domain in the protocol library. It does not govern sessions. It does not produce output. It **observes and formally describes** what emerges from sessions that are already running.
-
-```
-Game Theory is to Politik what physics is to the universe.
-Physics doesn't run the universe. It describes it.
-Game Theory doesn't run Politik sessions. It describes
-the equilibria that emerge from them.
-```
-
-### Where Game Theory Sits in the Architecture
-
-```
-Human (Speaker)
-    ↓
-CANON primitive layer
-    ↓
-Domain + Protocol (industry vocabulary)
-    ↓
-Session (agents doing actual work)
-    ↓
-Game Theory Analytical Layer     ← sits HERE, at the bottom
-                                    observing and describing
-                                    what emerged above it
-                                    predicting what will emerge next time
-```
-
-Game Theory is the layer the academic paper uses to analyze Politik session output. It is not something users configure in a Charter. It is what the game theorist brings to the research collaboration — and eventually what gets embedded in validated protocol definitions as automated analytical output.
-
-### Nash Equilibrium — What It Is and Is Not
-
-```
-Nash Equilibrium is not a protocol.
-Nash Equilibrium is not a domain.
-
-Nash Equilibrium is the mathematical prediction
-of stable agent behaviour within any protocol.
-
-The game theorist calculates the Nash Eq.
-Politik empirically tests whether agents converge on it.
-```
-
-### Nash Equilibrium Applied to Existing Protocols
-
-| Protocol | Game Structure | Nash Equilibrium Prediction |
-|---|---|---|
-| Parliamentary Democracy | Cooperative with veto players | Stable coalition at quorum threshold |
-| Military Operation | Stackelberg (leader-follower) | Full compliance, zero deviation |
-| Elimination Tournament | All-pay elimination auction | Aggressive early, conservative late |
-| Legal/Adversarial | Two-player zero-sum argument | Maximum evidence disclosure |
-| Agile/Scrum | Cooperative, shared payoff | Consensus-seeking, slow convergence |
-| Auction | Mechanism design | Truthful bidding at reservation value |
-| Prisoner's Dilemma | Classic two-player | Defection without iterated structure |
-| Iterated Game | Repeated prisoner's dilemma | Cooperation via reputation |
-
-### Game Theory — Formal Protocol Structures
-
-These are not user-selectable protocols in the Charter. They are the formal game theory names for structures that existing protocols already instantiate. The game theorist uses these to formally model each protocol before experiments run.
-
-**Protocol: Zero-Sum**
-- One winner, all others lose
-- No cooperation equilibrium
-- Elimination Tournament is a real-world implementation
-- Agents optimize purely for individual survival
-
-**Protocol: Cooperative Game**
-- Shared payoff, coalition building
-- Agents form alliances to maximize joint outcome
-- Agile is a cooperative game implementation
-- Coalition Formation is explicit here
-
-**Protocol: Prisoner's Dilemma**
-- Two agents, each chooses cooperate or defect
-- Without iteration: defection is Nash Eq
-- With iteration: cooperation becomes stable
-- Fascinating for code review — do agents share findings or withhold?
-
-**Protocol: Stag Hunt**
-- Agents must coordinate to succeed
-- Either all hunt stag (high reward) or individual hunts rabbit (safe)
-- Tests agent trust and coordination without central authority
-- Maps to distributed architecture decisions
-
-**Protocol: Auction / Mechanism Design**
-- Agents bid confidence level for task assignment
-- Highest bidder gets the task
-- Lose enough bids → demoted
-- Win enough → promoted
-- Incentive-compatible if designed correctly
-
-**Protocol: Iterated / Repeated Game**
-- Same agents, multiple sessions
-- Reputation accumulates across sessions
-- Cooperation becomes Nash Eq via tit-for-tat
-- Long-term agent performance tracking
-
-**Protocol: Coalition Formation**
-- Agents can form alliances mid-session
-- Two MEMBERs can jointly table a Motion neither could alone
-- Requires quorum of combined trust level
-- Unstable coalitions break — stable ones persist
-
-**Protocol: Signalling Game**
-- Agents with private information signal quality
-- Other agents interpret signals and act
-- Relevant for code review — does the reviewer signal confidence accurately?
-- Cheap talk vs costly signals
-
-### The Research Implication
-
-```
-Politik makes the following empirically testable:
-
-"Do AI agents converge on Nash Equilibrium 
-predictions when governed by protocols that 
-formally instantiate known game structures?"
-
-If yes → game theory predicts AI agent behaviour
-         Protocol selection = mechanism design problem
-         Choose protocol by desired equilibrium outcome
-
-If no  → AI agents deviate from rational actor predictions
-         Why? What causes deviation?
-         Equally interesting result
-```
-
-Either outcome is publishable. Either outcome is significant.
-
-### Two-Phase Integration into Politik
-
-**Phase 1 — Manual validation (research phase):**
-The game theorist observes session output and manually validates whether agents converged on predicted Nash Equilibria. This is the paper. Formal models written before sessions run. Predictions documented. Sessions execute. Game theorist compares actual agent behaviour to theoretical predictions.
-
-**Phase 2 — Automated analytical layer (optional framework feature post-research):**
-Once research validates which protocols produce which equilibria, that knowledge is baked back into Politik as an optional analytical module declared in the Charter:
-
-```yaml
-analysis:
-  game_theory: enabled
-  predict_equilibrium: true
-  measure_convergence: true
-  report_on: prorogation
-```
-
-At session end Politik generates an analytical report committed to Hansard automatically. No game theorist required at runtime. The equilibrium predictions are pre-computed from the research and embedded in the protocol definition.
-
-```yaml
-protocol:
-  name: elimination-tournament
-  domain: sports
-  mode: darwinist
-  
-  game_theory:
-    structure: elimination-auction
-    nash_equilibrium:
-      prediction: aggressive-early-conservative-late
-      formal_model: doi.org/10.XXXX/paper2    # cites the paper
-    convergence_threshold: 0.70
-    deviation_log: true
-```
-
-The game theorist's academic contribution becomes a permanent feature of the framework. Their work ships in production code — not just a journal. The collaboration value proposition: formal models live in the framework permanently after the research is done.
-
----
-
-## RESEARCH THESIS & PUBLICATION STRATEGY
-
-### Enterprise Validation Path
-
-Empirical credibility requires a real engineering problem of meaningful complexity — not a toy project. Enterprise partners running existing Scrum processes provide the baseline. Politik runs the same project under Agile Protocol, then under two alternative protocols. The delta between their human Scrum outcome and the Politik Agile Protocol outcome is a data point. The delta between protocols is the research contribution.
-
-**What the enterprise partner gets:**
-- A free AI-assisted development experiment run on a real project
-- Full Hansard audit trail of every agent decision
-- Comparative results across governance protocols
-- Attribution as a research participant in the published paper
-
-**What the research gets:**
-- Authentic Scrum/Agile context with a real product manager and team
-- Measurable outcomes against a known baseline
-- Enterprise-scale validation in the paper
-
-### The Core Thesis
-
-**"Does governance protocol selection measurably affect AI agent collaboration outcomes in software engineering?"**
-
-Agile has been the unchallenged default assumption in software team collaboration for 25 years. It has never been empirically compared against adversarial, authoritarian, or darwinist protocols at the agent collaboration level — because no infrastructure existed to make the comparison controlled and reproducible.
-
-Politik provides that infrastructure for the first time.
-
-### One Unified Paper
-
-Framework and thesis are inseparable. One paper says: here is a novel instrument, here is the first experiment, here is what game theory predicts, here is what actually happened. That is a complete scientific contribution. Splitting into two weakens both.
-
-**The paper covers:**
-- Politik architecture, CANON primitive layer, protocol system, git substrate, agent compatibility, domain and protocol taxonomy
-- Game theory formal predictions per protocol before experiments run
-- Empirical results across five protocols on identical engineering problems
-- Measured outcomes: code quality (defect rate, test coverage), speed, escalation rate, Division frequency, deadlock rate, Nash Equilibrium convergence, LEDGER cost-per-outcome
-
-**Target venues:** arXiv cs.MA + cs.SE simultaneously (preprint), then ICSE or EC (Economics and Computation) for peer review.
-
-**Three authors:** Inventor (instrument + practitioner insight), SE researcher (methodology + software metrics), game theorist (formal predictions + EC venue access).
-
-### The Agile Challenge Angle
-
-```
-Agile Manifesto intent (2001):
-    Individuals and interactions over processes
-    Working software over comprehensive documentation
-    Responding to change over following a plan
-
-Agile in practice (2026):
-    Two-week sprints nobody believes in
-    Velocity points nobody trusts
-    Standups that should be emails
-    Ceremonies as the product
-
-The untested assumption:
-    Agile is the optimal collaboration protocol
-    for software development
-
-Politik makes this empirically testable
-for the first time.
-```
-
-The provocative paper title:
-*"Was Agile a Mistake? A Multi-Protocol Study of AI Agent Collaboration Outcomes"*
-
-### Academic Collaboration Team
-
-**Three-author dream team:**
-
-| Role | Contributor | Brings |
-|---|---|---|
-| Framework inventor | Steve Krisjanovs, Cordfuse | Novel architecture, practitioner insight, working implementation |
-| SE Researcher (PhD) | TBD | Empirical methodology, software metrics, publishing infrastructure, peer review navigation |
-| Game Theorist (PhD) | TBD | Formal protocol models, Nash Eq analysis, mechanism design evaluation, EC venue access |
-
-### Why Three Authors is Stronger Than Two
-
-- SE researcher alone: empirical but no theoretical foundation
-- Game theorist alone: theoretical but no empirical evidence
-- Framework inventor alone: novel but no academic methodology
-- All three: theoretically grounded + empirically rigorous + practically implemented
-
-That combination is rare. Most papers have one or two. All three is genuinely publishable in top venues.
-
-### Finding Academic Collaborators
-
-SE researcher: target empirical software engineering researchers with AI agent or multi-agent systems focus. arXiv cs.SE and CS department faculty lists.
-
-Game theorist: target mechanism design and multi-agent game theory researchers. arXiv cs.GT and EC conference author lists.
-
-Outreach: reference their specific published work, state the research question, link to the Zenodo DOI.
-
----
-
-## ATTRIBUTION & PUBLICATION STRATEGY
-
-### Inventor Attribution
-
-**Steve Krisjanovs, Cordfuse**
-
-### Publication Path
+## The question
+
+**Does the decision rule a team of AI agents works under change how well it does?**
+
+Stated that way the answer is trivially yes: a unanimity rule rejects more motions
+than a majority rule by construction. The study asks the questions that are not
+obvious — how the rules differ on the outcomes that matter, and whether AI agents
+break what social choice theory predicts for human voters.
+
+## Why it is not obvious — Condorcet
+
+Condorcet's jury theorem (1785): if each voter is right more often than not, and the
+voters decide **independently**, a majority vote is more likely to be right than any
+single voter, and its accuracy rises toward certainty as voters are added. It is the
+formal case for committees.
+
+Its second condition is exactly where AI agents may fail. Several instances of the
+same model share training data, defaults and blind spots; they tend to make the
+same mistake. Correlated voters erode the theorem's gain (Ladha 1992), and with
+strongly correlated voters adding more may add nothing. Whether that happens with
+AI agents, how strongly, and whether mixing models from different vendors restores
+independence, is unknown and testable.
+
+## Hypotheses
+
+Each is falsifiable; a null result on any of them is a result.
+
+**H1 — Condorcet independence.** On tasks with a known right answer, majority-vote
+accuracy rises with the number of agents when the agents come from different
+vendors, and rises less — or not at all — when they are instances of one model.
+
+**H2 — Dissent rules trade deadlock for error.** Rules that give a dissenter real
+power — `unanimous-vote`, `adversarial-review`, the `panel-review` veto — catch more
+bad decisions than `majority-vote`, at a measurable cost in deadlocks, rejected
+good motions, time and money.
+
+**H3 — Herding.** Agents read the log before acting, so earlier votes are visible to
+later voters. Later voters agree with earlier ones more often than independent
+judgement would predict, and the effect varies by protocol. This is groupthink,
+measured: the order of votes changes the outcome.
+
+**H4 — One decider versus a group.** A group under majority vote outperforms the
+best individual agent acting as `single-decider` on the same tasks; or it does not,
+and the group adds cost without accuracy.
+
+## The instrument
+
+Politik controls what a fair comparison needs held fixed:
+
+- **One vocabulary** for every protocol (ADR-0012): the rules are the only variable.
+- **One prompt contract** for every agent, whatever its vendor.
+- **Enforced rules** (ADR-0013): each protocol's rules are executed by the engine,
+  and a test proves no two protocols behave alike.
+- **Real, mixed-vendor agents** — Claude Code, Codex, Gemini, OpenCode, Qwen and
+  others — each seated through its own CLI.
+
+And it records what the analysis needs:
+
+- **An attributed, append-only log** of every motion, vote, veto, escalation and
+  ruling, with timestamps — including vote order, which H3 depends on.
+- **A ledger** of measured cost per act: tokens, dollars, elapsed time. Unmeasured
+  cost is recorded as unmeasured, never as zero.
+- **Reproducibility:** a session is a git repository; the whole study can be
+  re-run from its records.
+
+## Study design
+
+- **Tasks with a known right answer**, so accuracy can be scored: software tasks
+  whose correctness a hidden test suite decides (does this patch fix the bug; is
+  this change safe to merge; which of these implementations is correct).
+- **Conditions:** each protocol × team size (1, 3, 5, 7 agents) × composition
+  (single-model vs mixed-vendor), with repeated runs per cell.
+- **Measures:** accuracy against the hidden answer; deadlock and escalation rates;
+  rejected-good and accepted-bad motions; vote-order agreement (H3); time; cost per
+  correct decision.
+- **H3 manipulation:** the same tasks with votes visible to later voters versus
+  hidden until the tally (requires a sealed-ballot option — not yet built).
+- **Pre-registration** of hypotheses and analysis before runs begin.
+
+## Early observations (anecdotal)
+
+From the v0.6.0 dogfood runs — a handful of sessions, not evidence:
+
+- Agents did not rubber-stamp. A Claude agent voted against its own motion twice
+  when the motion was weak; a Codex agent raised an escalation rather than follow a
+  task that told it how to vote.
+- Under `adversarial-review` the opposing agent blocked a motion the proposing side
+  had carried.
+- Under `panel-review` two agents from different vendors independently rejected a
+  paper whose method could not support its claim.
+
+The rules visibly change behaviour. Whether they change outcomes is what the study
+measures.
+
+## Prior work
+
+**Social choice.** Condorcet's jury theorem and its extensions to correlated and
+non-independent voters (Ladha 1992; List & Goodin 2001 on epistemic democracy) are
+the theoretical frame for H1 and H3.
+
+**LLM multi-agent systems.** ChatDev (Qian et al., 2023) and MetaGPT (Hong et al.,
+2023) organise agents into software-development roles with fixed procedures;
+AgentVerse (Chen et al., 2023) studies agent group composition; multi-agent debate
+(Du et al., 2023) has agents critique each other's answers. "More Agents Is All You
+Need" (Li et al., 2024) reports gains from sampling many agents and voting — a
+direct precedent for H1, using instances of one model.
+
+**LLM agent behaviour.** Sycophancy — agents deferring to a user's stated view
+(Sharma et al., 2023) — bears on H3 and on deference to an owner. LLMs playing
+repeated games (Akata et al., 2023) and LLMs simulating human respondents (Argyle et
+al., 2023) show both promise and limits of treating models as stand-ins for people.
+
+**What Politik adds.** Switchable decision rules that the engine enforces, with
+everything else held fixed; one vocabulary across rules; a permanent, attributed
+log; cost per decision; a human owner who confirms permanent acts; and real agents
+from several vendors in one session.
+
+## Future work — strategic incentives
+
+A separate study, not part of the thesis: give agents explicit stakes — survival
+under `elimination-rounds`, a score that depends on winning motions — and test
+whether they begin to vote strategically rather than on the merits. With payoffs
+defined, game-theoretic predictions such as Nash equilibria become meaningful and
+testable.
+
+## Publication
 
 | Layer | Platform | Purpose |
 |---|---|---|
-| Private git commit | GitHub | Development anchor |
-| Zenodo DOI | zenodo.org (CERN) | Citable, Google Scholar indexed |
-| arXiv preprint | arxiv.org (Cornell) | Academic discovery, formal prior art |
-| Peer reviewed paper | Journal/Conference | Full publication |
+| Source | GitHub | Development record |
+| Zenodo DOI | zenodo.org | Citable, archived per version |
+| arXiv preprint | arxiv.org | Discovery; cs.MA, with cs.GT / cs.SE cross-lists |
+| Peer-reviewed paper | Conference or journal | Full publication |
 
-Target categories: arXiv cs.MA (multi-agent systems) + cs.SE (software engineering)
+**Collaborators sought:** a social-choice or computational-social-choice researcher
+(the theoretical frame and the H1/H3 analysis) and an empirical software-engineering
+researcher (task design, measurement, methodology). Outreach references their
+published work, states the hypotheses, and links the DOI.
 
----
+## Attribution
 
+**Steve Krisjanovs, Cordfuse**

@@ -5,14 +5,14 @@ import {
   parseCharter,
   splitFrontmatter,
   validateCharter,
-  writDrop,
+  sessionOpening,
   type Charter,
 } from '../src/charter.ts';
 
 /** The reference Charter from ADR-0002, verbatim in shape. */
 const REFERENCE = `---
 charter_version: 1.0.0
-protocol: parliamentary
+protocol: majority-vote
 inherits_from: cordfuse/politik-sprint-2026-04
 
 session:
@@ -21,7 +21,7 @@ session:
   heartbeat_timeout_hours: 4
   deadline: null
   merge_strategy: merge_commit
-  assent: AUTHORITY
+  enact: AUTHORITY
 
   endurance:
     max_motions: null
@@ -55,7 +55,7 @@ constituencies:
     mandate_alignment: null
 ---
 
-# Standing Orders
+# Charter
 
 Human-readable prose. Not parsed by the engine.
 `;
@@ -75,7 +75,7 @@ describe('frontmatter', () => {
     const split = splitFrontmatter(REFERENCE);
     assert.ok(split);
     assert.match(split.yaml, /charter_version/);
-    assert.match(split.body, /^# Standing Orders/);
+    assert.match(split.body, /^# Charter/);
   });
 
   it('rejects a document with no frontmatter (rule 1)', () => {
@@ -97,14 +97,14 @@ describe('parse — reference charter', () => {
 
   it('reads the top-level fields', () => {
     assert.equal(charter.charter_version, '1.0.0');
-    assert.equal(charter.protocol, 'parliamentary');
+    assert.equal(charter.protocol, 'majority-vote');
     assert.equal(charter.inherits_from, 'cordfuse/politik-sprint-2026-04');
   });
 
   it('reads the session block', () => {
     assert.equal(charter.session.quorum, 2);
     assert.equal(charter.session.merge_strategy, 'merge_commit');
-    assert.equal(charter.session.assent, 'AUTHORITY');
+    assert.equal(charter.session.enact, 'AUTHORITY');
     assert.equal(charter.session.deadline, null);
     assert.equal(charter.session.endurance.max_cost_usd, null);
   });
@@ -122,18 +122,18 @@ describe('parse — reference charter', () => {
     assert.match(charter.body, /Not parsed by the engine/);
   });
 
-  it('passes Writ Drop', () => {
-    const result = validateCharter(charter, { name: 'parliamentary' });
+  it('passes session opening', () => {
+    const result = validateCharter(charter, { name: 'majority-vote' });
     assert.deepEqual(result.issues, []);
     assert.ok(result.valid);
   });
 });
 
 describe('parse — defaults', () => {
-  it('defaults merge_strategy to merge_commit and assent to AUTHORITY', () => {
-    const charter = parseOk('---\ncharter_version: 1.0.0\nprotocol: parliamentary\n---\n');
+  it('defaults merge_strategy to merge_commit and enact to AUTHORITY', () => {
+    const charter = parseOk('---\ncharter_version: 1.0.0\nprotocol: majority-vote\n---\n');
     assert.equal(charter.session.merge_strategy, 'merge_commit');
-    assert.equal(charter.session.assent, 'AUTHORITY');
+    assert.equal(charter.session.enact, 'AUTHORITY');
     assert.equal(charter.session.heartbeat_timeout_hours, 4);
     assert.equal(charter.session.escalation, 'enabled');
   });
@@ -145,23 +145,23 @@ describe('parse — defaults', () => {
     assert.equal(charter.ledger.path, '.politik/LEDGER.md');
   });
 
-  it('defaults the mechanics override points to Parliament (ADR-0007)', () => {
-    const charter = parseOk('---\ncharter_version: 1.0.0\nprotocol: parliamentary\n---\n');
+  it('defaults the mechanics override points to majority, vote, objective (ADR-0007)', () => {
+    const charter = parseOk('---\ncharter_version: 1.0.0\nprotocol: majority-vote\n---\n');
     assert.equal(charter.mechanics.resolution, 'majority');
-    assert.equal(charter.mechanics.exit, 'division');
+    assert.equal(charter.mechanics.exit, 'vote');
     assert.equal(charter.mechanics.termination, 'objective');
   });
 
   it('parses a Jury and a Battle Royale from their mechanics block', () => {
     const jury = parseOk(
-      '---\ncharter_version: 1.0.0\nprotocol: parliamentary\nmechanics:\n  resolution: unanimity\n  termination: verdict\n---\n',
+      '---\ncharter_version: 1.0.0\nprotocol: majority-vote\nmechanics:\n  resolution: unanimity\n  termination: verdict\n---\n',
     );
     assert.equal(jury.mechanics.resolution, 'unanimity');
     assert.equal(jury.mechanics.termination, 'verdict');
-    assert.equal(jury.mechanics.exit, 'division');
+    assert.equal(jury.mechanics.exit, 'vote');
 
     const royale = parseOk(
-      '---\ncharter_version: 1.0.0\nprotocol: parliamentary\nmechanics:\n  exit: elimination\n  termination: last-standing\n---\n',
+      '---\ncharter_version: 1.0.0\nprotocol: majority-vote\nmechanics:\n  exit: elimination\n  termination: last-standing\n---\n',
     );
     assert.equal(royale.mechanics.exit, 'elimination');
     assert.equal(royale.mechanics.termination, 'last-standing');
@@ -267,7 +267,7 @@ describe('rule 3 — minimum_cast shortfall', () => {
 });
 
 describe('the one hard constitutional rule — AUTHORITY is human', () => {
-  it('refuses a Charter seating an agent as Speaker', () => {
+  it('refuses a Charter seating an agent as Owner', () => {
     const charter = mutated(
       '  - role: AUTHORITY\n    slots: 1',
       '  - role: AUTHORITY\n    slots: 1\n    agent: claude-code',
@@ -288,7 +288,7 @@ describe('the one hard constitutional rule — AUTHORITY is human', () => {
     assert.ok(validateCharter(charter).valid);
   });
 
-  it('permits a human Speaker — no agent declared', () => {
+  it('permits a human Owner — no agent declared', () => {
     assert.ok(validateCharter(parseOk(REFERENCE)).valid);
   });
 });
@@ -306,7 +306,7 @@ describe('rule 5 — squash vs distributed record mode', () => {
   it('rejects squash under a distributed record mode', () => {
     const charter = mutated('merge_strategy: merge_commit', 'merge_strategy: squash');
     const result = validateCharter(charter, {
-      name: 'parliamentary',
+      name: 'majority-vote',
       record_mode: 'distributed',
     });
     assert.ok(!result.valid);
@@ -316,7 +316,7 @@ describe('rule 5 — squash vs distributed record mode', () => {
   it('permits squash under anchored — the mode 8 of 10 shipped protocols use', () => {
     const charter = mutated('merge_strategy: merge_commit', 'merge_strategy: squash');
     const result = validateCharter(charter, {
-      name: 'parliamentary',
+      name: 'majority-vote',
       record_mode: 'anchored',
     });
     assert.ok(result.valid);
@@ -341,33 +341,33 @@ describe('rule 6 — fast_forward requires quorum 1', () => {
   });
 });
 
-describe('rule 7 — assent names a CANON role', () => {
-  it('rejects an assent that is not a CANON role — no silent fallback (AUDIT #8)', () => {
-    const charter = mutated('assent: AUTHORITY', 'assent: SPEAKER');
+describe('rule 7 — enact names a CANON role', () => {
+  it('rejects an enactment that is not a CANON role — no silent fallback (AUDIT #8)', () => {
+    const charter = mutated('enact: AUTHORITY', 'enact: OWNER');
     // The invalid value is preserved through parse, not coerced to AUTHORITY...
-    assert.equal(charter.session.assent, 'SPEAKER');
-    // ...so Writ Drop rule 7 can actually reject it.
+    assert.equal(charter.session.enact, 'OWNER');
+    // ...so session opening rule 7 can actually reject it.
     const result = validateCharter(charter);
     assert.ok(!result.valid);
     assert.ok(result.issues.some((i) => i.rule === 7), 'rule 7 must fire');
   });
 
   it('accepts a CANON role other than AUTHORITY', () => {
-    const charter = mutated('assent: AUTHORITY', 'assent: DELEGATE');
-    assert.equal(charter.session.assent, 'DELEGATE');
+    const charter = mutated('enact: AUTHORITY', 'enact: DELEGATE');
+    assert.equal(charter.session.enact, 'DELEGATE');
     assert.ok(validateCharter(charter).valid);
   });
 });
 
-describe('writDrop', () => {
+describe('sessionOpening', () => {
   it('parses and validates in one step', () => {
-    const result = writDrop(REFERENCE, { name: 'parliamentary' });
+    const result = sessionOpening(REFERENCE, { name: 'majority-vote' });
     assert.ok(result.valid);
-    assert.equal(result.charter?.protocol, 'parliamentary');
+    assert.equal(result.charter?.protocol, 'majority-vote');
   });
 
   it('reports structural faults without a charter', () => {
-    const result = writDrop('not a charter');
+    const result = sessionOpening('not a charter');
     assert.ok(!result.valid);
     assert.equal(result.charter, undefined);
   });

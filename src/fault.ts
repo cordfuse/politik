@@ -2,7 +2,7 @@
  * Fault classification and auto-recovery.
  *
  * RUNTIME.md § Infrastructure Fault Classification states the problem exactly:
- * a failed action looks identical in the Hansard whether the agent made a bad
+ * a failed action looks identical in the record whether the agent made a bad
  * decision or a secret expired. Without attribution an innocent actor is
  * penalised — demotion triggers, performance record damaged — for something
  * entirely outside their control.
@@ -12,14 +12,14 @@
  *
  *   PATH_A — transient. Retry; no human needed.
  *   PATH_B — a human must fix it. Suspend and escalate.
- *   PATH_C — irrecoverable. Prorogue.
+ *   PATH_C — irrecoverable. Close.
  *
  * ## On classifying from stderr
  *
  * The signals here are heuristics over vendor error text, and they will drift.
  * That is acceptable because of which way they fail: an unrecognised fault
  * classifies as `FAULT_AMBIGUOUS`, which does **not** penalise the actor and
- * routes to a human. The cost of being wrong is a Speaker reading an error
+ * routes to a human. The cost of being wrong is an owner reading an error
  * message; the cost of guessing confidently would be blaming an actor for an
  * outage.
  *
@@ -27,7 +27,7 @@
  */
 
 import type { Role } from './canon.ts';
-import { RECORD_TYPES, type HansardEntry } from './hansard.ts';
+import { RECORD_TYPES, type RecordEntry } from './log.ts';
 import type { SpawnResult } from './spawn.ts';
 
 /* -------------------------------------------------------------------------- */
@@ -128,7 +128,7 @@ export const classify = (result: SpawnResult): Classification => {
     fault_type: 'FAULT_AMBIGUOUS',
     path: 'PATH_B',
     actor_penalised: false,
-    detail: 'cannot determine — escalated to the Speaker for a ruling',
+    detail: 'cannot determine — escalated to the owner for a ruling',
   };
 };
 
@@ -200,7 +200,7 @@ export interface FaultRecordInput {
 }
 
 /** Record a fault, with its attribution and resolution path. */
-export const faultRecord = (input: FaultRecordInput): HansardEntry => ({
+export const faultRecord = (input: FaultRecordInput): RecordEntry => ({
   type:
     input.classification.path === 'PATH_C'
       ? RECORD_TYPES.SESSION_FAULT_CRITICAL
@@ -228,7 +228,7 @@ export const autoResolvedRecord = (
   actor: string,
   role: Role,
   attempts: number,
-): HansardEntry => ({
+): RecordEntry => ({
   type: RECORD_TYPES.FAULT_RESOLVED_AUTO,
   at,
   actor,
@@ -236,6 +236,6 @@ export const autoResolvedRecord = (
   fields: {
     Resolution: `succeeded on attempt ${attempts}`,
     'Actor record': 'no penalty — the fault was transient',
-    'Speaker intervention': 'none required',
+    'Owner intervention': 'none required',
   },
 });

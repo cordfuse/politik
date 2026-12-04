@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildTree, rollUp, openDivisions, detectCascades, discoverTree } from '../src/federation.ts';
+import { buildTree, rollUp, openBallots, detectCascades, discoverTree } from '../src/federation.ts';
 
 const BIN = fileURLToPath(new URL('../bin/politik.js', import.meta.url));
 
@@ -24,14 +24,14 @@ const BIN = fileURLToPath(new URL('../bin/politik.js', import.meta.url));
 const raw = (dir: string, parentDir: string | null, over: Record<string, unknown> = {}) => ({
   dir,
   guid: `guid-${dir}`,
-  protocol: 'parliamentary',
+  protocol: 'majority-vote',
   state: 'CONVENED',
   cause: null as string | null,
   since: null as string | null,
   cost_usd: 0,
   tokens: 0,
   parentDir,
-  hansard: '',
+  log: '',
   ...over,
 });
 
@@ -69,11 +69,11 @@ describe('buildTree — assembling the hierarchy', () => {
   });
 });
 
-describe('rollUp and openDivisions', () => {
+describe('rollUp and openBallots', () => {
   it('totals state, cost, tokens and open Motions across the tree', () => {
     const tree = buildTree([
       raw('/t/a', null, { state: 'CONVENED', cost_usd: 0.01, tokens: 100,
-        hansard: '## x — DIVISION_CALLED\n\n**Motion:** m1\n' }),
+        log: '## x — BALLOT_OPENED\n\n**Motion:** m1\n' }),
       raw('/t/b', null, { state: 'SUSPENDED', cost_usd: 0.02, tokens: 200 }),
       raw('/t/c', null, { state: 'SUSPENDED' }),
     ], '/t');
@@ -82,13 +82,13 @@ describe('rollUp and openDivisions', () => {
     assert.deepEqual(r.by_state, { CONVENED: 1, SUSPENDED: 2 });
     assert.equal(r.total_cost_usd, 0.03);
     assert.equal(r.total_tokens, 300);
-    assert.equal(r.open_divisions, 1);
+    assert.equal(r.open_ballots, 1);
   });
 
   it('counts a Motion open until its outcome is recorded', () => {
-    assert.equal(openDivisions('## a — DIVISION_CALLED\n\n**Motion:** m\n'), 1);
+    assert.equal(openBallots('## a — BALLOT_OPENED\n\n**Motion:** m\n'), 1);
     assert.equal(
-      openDivisions('## a — DIVISION_CALLED\n\n**Motion:** m\n\n## b — MOTION_CARRIED\n\n**Motion:** m\n'),
+      openBallots('## a — BALLOT_OPENED\n\n**Motion:** m\n\n## b — MOTION_CARRIED\n\n**Motion:** m\n'),
       0,
     );
   });
@@ -100,22 +100,22 @@ describe('detectCascades — a fault repeating across siblings', () => {
   const suspended = (cause: string) => ({ state: 'SUSPENDED', cause, since: '2026-08-01T00:00:00Z' });
 
   it('triggers when two siblings share a suspension cause in the window', () => {
-    const tree = buildTree([parent(), child('a', suspended('POINT_OF_ORDER')), child('b', suspended('POINT_OF_ORDER'))], '/t');
+    const tree = buildTree([parent(), child('a', suspended('ESCALATION')), child('b', suspended('ESCALATION'))], '/t');
     const found = detectCascades(tree, '2026-08-10T00:00:00Z');
     assert.equal(found.length, 1);
-    assert.equal(found[0]?.alert.signature, 'POINT_OF_ORDER');
+    assert.equal(found[0]?.alert.signature, 'ESCALATION');
     assert.equal(found[0]?.alert.nodes.length, 2);
   });
 
   it('does not trigger for a single fault, or for different causes', () => {
-    const one = buildTree([parent(), child('a', suspended('POINT_OF_ORDER'))], '/t');
+    const one = buildTree([parent(), child('a', suspended('ESCALATION'))], '/t');
     assert.equal(detectCascades(one, '2026-08-10T00:00:00Z').length, 0);
-    const mixed = buildTree([parent(), child('a', suspended('POINT_OF_ORDER')), child('b', suspended('CONSTITUTIONAL_CRISIS'))], '/t');
+    const mixed = buildTree([parent(), child('a', suspended('ESCALATION')), child('b', suspended('MISCONDUCT'))], '/t');
     assert.equal(detectCascades(mixed, '2026-08-10T00:00:00Z').length, 0);
   });
 
   it('does not trigger for faults outside the window', () => {
-    const tree = buildTree([parent(), child('a', suspended('POINT_OF_ORDER')), child('b', suspended('POINT_OF_ORDER'))], '/t');
+    const tree = buildTree([parent(), child('a', suspended('ESCALATION')), child('b', suspended('ESCALATION'))], '/t');
     // both faults are in early August; a check a year later is well past 30 days
     assert.equal(detectCascades(tree, '2027-08-10T00:00:00Z').length, 0);
   });
@@ -133,9 +133,9 @@ describe('discoverTree — real discovery over a session tree', () => {
     const root = await mkdtemp(join(tmpdir(), 'politik-fed-'));
     try {
       await runBin(['scaffold', '--dir', join(root, 'org'), '--quorum', '1']);
-      await runBin(['init', '--charter', join(root, 'org', 'CHARTER.md'), '--speaker', 'steve', '--dir', join(root, 'org')]);
+      await runBin(['init', '--charter', join(root, 'org', 'CHARTER.md'), '--owner', 'steve', '--dir', join(root, 'org')]);
       await runBin(['scaffold', '--dir', join(root, 'org', 'team'), '--quorum', '1', '--parent', join(root, 'org')]);
-      await runBin(['init', '--charter', join(root, 'org', 'team', 'CHARTER.md'), '--speaker', 'steve', '--dir', join(root, 'org', 'team')]);
+      await runBin(['init', '--charter', join(root, 'org', 'team', 'CHARTER.md'), '--owner', 'steve', '--dir', join(root, 'org', 'team')]);
 
       const tree = await discoverTree(root);
       assert.equal(tree.length, 2);

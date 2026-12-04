@@ -14,7 +14,7 @@ import {
 
 const base = {
   session_guid: 'guid',
-  protocol: 'parliamentary',
+  protocol: 'majority-vote',
   quorum: { required: 2, present: 2 },
   updated_at: '2026-04-08T14:02:11Z',
 } as const;
@@ -22,7 +22,7 @@ const base = {
 describe('state representation', () => {
   it('maps CANON codes to the ADR-0003 wire form', () => {
     assert.equal(toSessionState('STATE_CONVENED'), 'CONVENED');
-    assert.equal(toSessionState('STATE_PROROGUED'), 'PROROGUED');
+    assert.equal(toSessionState('STATE_CLOSED'), 'CLOSED');
   });
 
   it('round-trips both directions', () => {
@@ -62,9 +62,9 @@ describe('suspension invariant', () => {
       ...base,
       state: 'SUSPENDED',
       suspension: {
-        cause: 'CONSTITUTIONAL_CRISIS',
+        cause: 'MISCONDUCT',
         since: base.updated_at,
-        record_ref: 'HANSARD.md#L482',
+        record_ref: 'LOG.md#L482',
         escalation_ref: 'escalations/2026-04-08-001.md',
       },
     });
@@ -82,7 +82,7 @@ describe('suspension invariant', () => {
       ...base,
       state: 'CONVENED',
       suspension: {
-        cause: 'POINT_OF_ORDER',
+        cause: 'ESCALATION',
         since: base.updated_at,
         record_ref: null,
         escalation_ref: null,

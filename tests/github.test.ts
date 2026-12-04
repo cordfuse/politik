@@ -97,7 +97,7 @@ describe('commit', () => {
       {},
     ]);
 
-    const result = await provider(fetch).commit('WRIT_DROP', [
+    const result = await provider(fetch).commit('SESSION_OPENED', [
       { path: 'CHARTER.md', content: 'a' },
       { path: 'STATE.json', content: 'b' },
     ]);
@@ -133,7 +133,7 @@ describe('commit', () => {
   });
 });
 
-describe('assent — merge strategy mapping', () => {
+describe('enact — merge strategy mapping', () => {
   const cases = [
     ['merge_commit', 'merge'],
     ['squash', 'squash'],
@@ -152,7 +152,7 @@ describe('assent — merge strategy mapping', () => {
   }
 });
 
-describe('motions, divisions, escalations', () => {
+describe('motions, votes, escalations', () => {
   it('opens a PR against the base branch', async () => {
     const { fetch, calls } = stubFetch([{ number: 12, html_url: 'u', id: 5 }]);
     const motion = await provider(fetch).openPR('Title', 'Body', 'motion-001');
@@ -166,18 +166,18 @@ describe('motions, divisions, escalations', () => {
     });
   });
 
-  it('requests reviewers for a Division', async () => {
+  it('requests reviewers for a vote', async () => {
     const { fetch, calls } = stubFetch([{ html_url: 'u', id: 3 }]);
-    const division = await provider(fetch).requestReview(12, ['alpha', 'bravo']);
-    assert.deepEqual([...division.reviewers], ['alpha', 'bravo']);
+    const vote = await provider(fetch).requestReview(12, ['alpha', 'bravo']);
+    assert.deepEqual([...vote.reviewers], ['alpha', 'bravo']);
     assert.match(calls[0]?.url ?? '', /pulls\/12\/requested_reviewers/);
   });
 
   it('files an escalation with labels', async () => {
     const { fetch, calls } = stubFetch([{ number: 4, html_url: 'u', id: 8 }]);
-    const escalation = await provider(fetch).openIssue('PoO', 'body', ['point-of-order']);
+    const escalation = await provider(fetch).openIssue('PoO', 'body', ['escalation']);
     assert.equal(escalation.number, 4);
-    assert.deepEqual((calls[0]?.body as { labels: string[] }).labels, ['point-of-order']);
+    assert.deepEqual((calls[0]?.body as { labels: string[] }).labels, ['escalation']);
   });
 });
 
@@ -195,7 +195,7 @@ describe('admin surface', () => {
     assert.equal((calls[0]?.body as { color: string }).color, 'ff0000');
   });
 
-  it('closes a milestone on prorogation', async () => {
+  it('closes a milestone on closing', async () => {
     const { fetch, calls } = stubFetch([{}]);
     await provider(fetch).closeMilestone('3');
     assert.equal(calls[0]?.method, 'PATCH');
@@ -211,9 +211,9 @@ describe('admin surface', () => {
 
   it('notifies by @-mentioning the actor', async () => {
     const { fetch, calls } = stubFetch([{ number: 1, html_url: 'u', id: 1 }]);
-    await provider(fetch).notify('speaker', 'Point of Order filed');
+    await provider(fetch).notify('owner', 'escalation filed');
     const body = calls[0]?.body as { body: string; labels: string[] };
-    assert.match(body.body, /^@speaker/);
+    assert.match(body.body, /^@owner/);
     assert.deepEqual(body.labels, ['politik:notification']);
   });
 });

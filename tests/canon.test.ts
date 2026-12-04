@@ -27,9 +27,9 @@ describe('CANON shape', () => {
     assert.ok(PRIMITIVES.includes('MATCH'));
   });
 
-  it('declares fifteen verbs including ASSENT', () => {
+  it('declares fifteen verbs including ENACT', () => {
     assert.equal(VERBS.length, 15);
-    assert.ok(VERBS.includes('ASSENT'));
+    assert.ok(VERBS.includes('ENACT'));
   });
 
   it('declares exactly five states', () => {
@@ -38,9 +38,9 @@ describe('CANON shape', () => {
 });
 
 describe('ADR conformance', () => {
-  it('CONSTITUTIONAL_CRISIS is a suspension cause, not a state (ADR-0003)', () => {
-    assert.ok(!(STATES as readonly string[]).includes('CONSTITUTIONAL_CRISIS'));
-    assert.ok(isSuspensionCause('CONSTITUTIONAL_CRISIS'));
+  it('MISCONDUCT is a suspension cause, not a state (ADR-0003)', () => {
+    assert.ok(!(STATES as readonly string[]).includes('MISCONDUCT'));
+    assert.ok(isSuspensionCause('MISCONDUCT'));
   });
 
   it('DEADLOCK is a suspension cause (ADR-0004)', () => {
@@ -54,10 +54,10 @@ describe('ADR conformance', () => {
 
   it('carries exactly the ADR-0003 suspension causes', () => {
     assert.deepEqual([...SUSPENSION_CAUSES], [
-      'POINT_OF_ORDER',
-      'SPEAKER_ORDER',
+      'ESCALATION',
+      'OWNER_ORDER',
       'DISPUTED_EXIT',
-      'CONSTITUTIONAL_CRISIS',
+      'MISCONDUCT',
       'DEADLOCK',
     ]);
   });
@@ -113,7 +113,7 @@ describe('role precedence', () => {
 
 describe('guards reject non-CANON input', () => {
   it('rejects unknown values', () => {
-    assert.ok(!isRole('SPEAKER'));
+    assert.ok(!isRole('OWNER'));
     assert.ok(!isVerb('MERGE'));
     assert.ok(!isState('CONVENED'));
     assert.ok(!isSuspensionCause('CONFLICT'));
@@ -128,7 +128,7 @@ describe('guards reject non-CANON input', () => {
 
   it('accepts canonical values', () => {
     assert.ok(isRole('OPERATOR'));
-    assert.ok(isVerb('ASSENT'));
+    assert.ok(isVerb('ENACT'));
     assert.ok(isState('STATE_CONVENED'));
   });
 });

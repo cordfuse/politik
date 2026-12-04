@@ -1,13 +1,13 @@
 /**
- * Constitutional crisis — the failure mode where AUTHORITY is the corruptor.
+ * misconduct — the failure mode where AUTHORITY is the corruptor.
  *
- * Every other defence in Politik routes to the Speaker: disputed exits,
- * promotion vetoes, hung Divisions, Points of Order. If the Speaker is the
+ * Every other defence in Politik routes to the owner: disputed exits,
+ * promotion vetoes, tied votes, escalations. If the owner is the
  * source of corruption, all of those route directly to the problem — the system
  * does not merely fail, it assists (RUNTIME.md § Constitutional Capture).
  *
  * There is no mechanism above AUTHORITY, by design. That is what makes the role
- * constitutional. So this module does not remove a Speaker; it cannot. What it
+ * constitutional. So this module does not remove an owner; it cannot. What it
  * does is make capture **visible, attributed and undeniable**, halt the session
  * so no further acts are taken under a captured constitution, and require a
  * human from outside the session to rule before anything resumes.
@@ -19,7 +19,7 @@
  */
 
 import type { Role } from './canon.ts';
-import { appendEntry, parseEntries, type HansardEntry } from './hansard.ts';
+import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import { createState, type SessionStateFile } from './state.ts';
 
 /* -------------------------------------------------------------------------- */
@@ -52,13 +52,13 @@ export const DEFAULT_CONSENSUS: ConsensusSuspension = Object.freeze({
 export interface WitnessCouncil {
   readonly enabled: boolean;
   readonly roles: readonly Role[];
-  readonly can_file: 'CONSTITUTIONAL_CRISIS';
+  readonly can_file: 'MISCONDUCT';
 }
 
-export class CrisisError extends Error {
+export class MisconductError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'CrisisError';
+    this.name = 'MisconductError';
   }
 }
 
@@ -66,43 +66,43 @@ export class CrisisError extends Error {
 /* Filing                                                                      */
 /* -------------------------------------------------------------------------- */
 
-export interface CrisisFiling {
+export interface MisconductReport {
   readonly actor: string;
   readonly role: Role;
   readonly grounds: string;
   readonly at: string;
 }
 
-export interface FileCrisisInput {
+export interface ReportMisconductInput {
   readonly at: string;
   readonly actor: string;
   readonly role: Role;
   /** What AUTHORITY is alleged to have done. */
   readonly grounds: string;
-  /** The Speaker the filing is against. */
+  /** The owner the filing is against. */
   readonly against: string;
   readonly state: SessionStateFile;
   readonly witness?: WitnessCouncil | null;
 }
 
 /**
- * File a constitutional crisis escalation against AUTHORITY.
+ * File a misconduct escalation against AUTHORITY.
  *
  * Who may file:
  *  - OPERATOR — needs a supermajority to trigger suspension
  *  - a designated witness role — triggers alone
  *
- * AUTHORITY may not file against itself. A Speaker declaring their own crisis
+ * AUTHORITY may not file against itself. An owner declaring their own misconduct
  * would be a route to suspending a session at will while appearing to submit to
  * scrutiny, which is a capture technique rather than a defence against one.
  */
-export const fileCrisis = (
-  input: FileCrisisInput,
-  hansard: string,
-): { readonly entry: HansardEntry; readonly hansard: string } => {
+export const reportMisconduct = (
+  input: ReportMisconductInput,
+  log: string,
+): { readonly entry: RecordEntry; readonly log: string } => {
   if (input.role === 'AUTHORITY') {
-    throw new CrisisError(
-      'AUTHORITY may not file a constitutional crisis against itself',
+    throw new MisconductError(
+      'AUTHORITY may not file a misconduct against itself',
     );
   }
 
@@ -110,22 +110,22 @@ export const fileCrisis = (
     input.witness?.enabled === true && input.witness.roles.includes(input.role);
 
   if (input.role !== 'OPERATOR' && !isWitness) {
-    throw new CrisisError(
-      `${input.role} may not file a constitutional crisis — OPERATOR, or a designated witness role, only`,
+    throw new MisconductError(
+      `${input.role} may not file a misconduct — OPERATOR, or a designated witness role, only`,
     );
   }
 
   if (input.grounds.trim() === '') {
-    throw new CrisisError('a crisis filing must state its grounds');
+    throw new MisconductError('a misconduct filing must state its grounds');
   }
 
-  const already = filings(hansard).find((f) => f.actor === input.actor);
+  const already = filings(log).find((f) => f.actor === input.actor);
   if (already !== undefined) {
-    throw new CrisisError(`${input.actor} has already filed`);
+    throw new MisconductError(`${input.actor} has already filed`);
   }
 
-  const entry: HansardEntry = {
-    type: 'CONSTITUTIONAL_CRISIS_FILED',
+  const entry: RecordEntry = {
+    type: 'MISCONDUCT_REPORTED',
     at: input.at,
     actor: input.actor,
     role: input.role,
@@ -137,13 +137,13 @@ export const fileCrisis = (
     body: input.grounds,
   };
 
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
-/** Every crisis filing on the record. */
-export const filings = (hansard: string): readonly CrisisFiling[] =>
-  parseEntries(hansard)
-    .filter((e) => e.type === 'CONSTITUTIONAL_CRISIS_FILED')
+/** Every misconduct filing on the record. */
+export const filings = (log: string): readonly MisconductReport[] =>
+  parseEntries(log)
+    .filter((e) => e.type === 'MISCONDUCT_REPORTED')
     .map((e) => ({
       actor: e.actor,
       role: e.role as Role,
@@ -169,18 +169,18 @@ export interface CaptureCheck {
  * Has a supermajority — or a witness — declared capture?
  *
  * The threshold is computed against the OPERATOR bench as seated, which is the
- * uncomfortable part: a Speaker who has already expelled dissenting Ministers
+ * uncomfortable part: an owner who has already expelled dissenting operators
  * shrinks the denominator and makes the remaining bench easier to hold. The
  * Witness Council exists because of exactly that, and a witness filing bypasses
  * the count entirely.
  */
 export const checkCapture = (
-  hansard: string,
+  log: string,
   operatorCount: number,
   witness: WitnessCouncil | null = null,
   consensus: ConsensusSuspension = DEFAULT_CONSENSUS,
 ): CaptureCheck => {
-  const filed = filings(hansard);
+  const filed = filings(log);
 
   const witnessFiled =
     witness?.enabled === true &&
@@ -193,7 +193,7 @@ export const checkCapture = (
       operators: operatorCount,
       required: 1,
       by_witness: true,
-      reason: 'a designated constitutional witness has filed',
+      reason: 'a designated witness has filed',
     };
   }
 
@@ -229,30 +229,30 @@ export const checkCapture = (
 /* -------------------------------------------------------------------------- */
 
 /**
- * Suspend the session for constitutional crisis.
+ * Suspend the session for misconduct.
  *
- * Suspends rather than prorogues, deliberately. A prorogued session is sealed
+ * Suspends rather than closes, deliberately. A closed session is sealed
  * and archived — which is precisely what a captured AUTHORITY would want, since
  * it stops the record before more evidence accumulates. Suspension keeps the
- * proceeding open and the Hansard live. `prorogue()` already refuses a session
+ * proceeding open and the record live. `closeSession()` already refuses a session
  * in this state.
  */
-export const suspendForCrisis = (
+export const suspendForMisconduct = (
   check: CaptureCheck,
   at: string,
   state: SessionStateFile,
-  hansard: string,
+  log: string,
 ): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+  readonly entry: RecordEntry;
+  readonly log: string;
   readonly state: SessionStateFile;
 } => {
   if (!check.triggered) {
-    throw new CrisisError(`threshold not met — ${check.reason}`);
+    throw new MisconductError(`threshold not met — ${check.reason}`);
   }
 
-  const entry: HansardEntry = {
-    type: 'CONSTITUTIONAL_CRISIS',
+  const entry: RecordEntry = {
+    type: 'MISCONDUCT',
     at,
     // The engine files this, not an actor: it is the mechanical consequence of
     // filings already attributed above, and attributing it to any participant
@@ -264,7 +264,7 @@ export const suspendForCrisis = (
       Filings: `${check.filed} of ${check.operators} OPERATOR actors`,
       Threshold: String(check.required),
       'Session status': 'SUSPENDED — resumption requires external review',
-      Resolution: 'a human AUTHORITY above this node must review the Hansard and rule',
+      Resolution: 'a human AUTHORITY above this node must review the record and rule',
     },
     body:
       'The session is suspended. No further acts may be taken under a contested constitution. ' +
@@ -273,18 +273,18 @@ export const suspendForCrisis = (
 
   return {
     entry,
-    hansard: appendEntry(hansard, entry),
+    log: appendEntry(log, entry),
     state: createState({
       session_guid: state.session_guid,
       protocol: state.protocol,
       state: 'SUSPENDED',
       quorum: state.quorum,
-      hansard_head: state.hansard_head,
+      log_head: state.log_head,
       updated_at: at,
       suspension: {
-        cause: 'CONSTITUTIONAL_CRISIS',
+        cause: 'MISCONDUCT',
         since: at,
-        record_ref: 'HANSARD.md',
+        record_ref: 'LOG.md',
         escalation_ref: null,
       },
     }),
@@ -295,24 +295,24 @@ export const suspendForCrisis = (
 /* External review                                                             */
 /* -------------------------------------------------------------------------- */
 
-export type CrisisRuling = 'UPHELD' | 'DISMISSED';
+export type MisconductRuling = 'UPHELD' | 'DISMISSED';
 
 export interface ExternalReviewInput {
   readonly at: string;
   /** The external reviewer — a human from outside this session. */
   readonly reviewer: string;
-  /** The Speaker the crisis was filed against. */
+  /** The owner the misconduct was filed against. */
   readonly accused: string;
-  readonly ruling: CrisisRuling;
+  readonly ruling: MisconductRuling;
   readonly reasons: string;
   readonly state: SessionStateFile;
 }
 
 /**
- * Resolve a constitutional crisis by external review.
+ * Resolve a misconduct by external review.
  *
  * The one rule that makes this mechanism worth anything: **the accused may not
- * rule on their own crisis.** A Speaker who could dismiss the filings against
+ * rule on their own misconduct.** An owner who could dismiss the filings against
  * themselves would convert the whole apparatus into a formality that launders
  * capture as due process.
  *
@@ -322,28 +322,28 @@ export interface ExternalReviewInput {
  */
 export const externalReview = (
   input: ExternalReviewInput,
-  hansard: string,
+  log: string,
 ): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+  readonly entry: RecordEntry;
+  readonly log: string;
   readonly state: SessionStateFile;
 } => {
-  if (input.state.suspension?.cause !== 'CONSTITUTIONAL_CRISIS') {
-    throw new CrisisError('this session is not in constitutional crisis');
+  if (input.state.suspension?.cause !== 'MISCONDUCT') {
+    throw new MisconductError('this session is not in misconduct');
   }
   if (input.reviewer === input.accused) {
-    throw new CrisisError(
-      `${input.reviewer} is the subject of this crisis and may not rule on it`,
+    throw new MisconductError(
+      `${input.reviewer} is the subject of this misconduct and may not rule on it`,
     );
   }
   if (input.reasons.trim() === '') {
-    throw new CrisisError('an external ruling must state its reasons');
+    throw new MisconductError('an external ruling must state its reasons');
   }
 
   const upheld = input.ruling === 'UPHELD';
 
-  const entry: HansardEntry = {
-    type: 'CONSTITUTIONAL_CRISIS_RULING',
+  const entry: RecordEntry = {
+    type: 'MISCONDUCT_RULING',
     at: input.at,
     actor: input.reviewer,
     role: 'AUTHORITY',
@@ -353,26 +353,26 @@ export const externalReview = (
       Accused: input.accused,
       'Session status': upheld
         ? 'SUSPENDED — the constitution is compromised; this proceeding does not resume'
-        : 'CONVENED — filings dismissed, the sitting resumes',
+        : 'CONVENED — filings dismissed, the session resumes',
     },
     body: input.reasons.trim(),
   };
 
   return {
     entry,
-    hansard: appendEntry(hansard, entry),
+    log: appendEntry(log, entry),
     state: createState({
       session_guid: input.state.session_guid,
       protocol: input.state.protocol,
       state: upheld ? 'SUSPENDED' : 'CONVENED',
       quorum: input.state.quorum,
-      hansard_head: input.state.hansard_head,
+      log_head: input.state.log_head,
       updated_at: input.at,
       suspension: upheld
         ? {
-            cause: 'CONSTITUTIONAL_CRISIS',
+            cause: 'MISCONDUCT',
             since: input.state.suspension.since,
-            record_ref: 'HANSARD.md',
+            record_ref: 'LOG.md',
             escalation_ref: null,
           }
         : null,

@@ -1,0 +1,17 @@
+# unanimous-vote — everyone must agree.
+#
+# A motion carries only if every vote cast is YES. No actor can be removed, and
+# the session closes as soon as a motion carries: a verdict has been reached.
+#
+# Attribution: Steve Krisjanovs, Cordfuse
+protocol:
+  name: unanimous-vote
+  version: 1.0.0
+  record_mode: distributed
+  domain_veto: []
+  no_escalation: false
+  immutable_charter: false
+  mechanics:
+    resolution: unanimity
+    exit: none
+    termination: verdict

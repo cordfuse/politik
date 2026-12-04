@@ -7,22 +7,22 @@ import { join } from 'node:path';
 
 import { runTurn } from '../src/runner.ts';
 import { parseEnvelope, type Envelope } from '../src/envelope.ts';
-import { dropWrit } from '../src/init.ts';
-import { charterTemplate } from '../src/templates/parliamentary.ts';
-import { parseEntries } from '../src/hansard.ts';
+import { openSession } from '../src/init.ts';
+import { charterTemplate } from '../src/templates/session.ts';
+import { parseEntries } from '../src/log.ts';
 import { parseState } from '../src/state.ts';
 
 /** Build a session repo on disk, without git or an agent. */
 const session = async (): Promise<string> => {
   const dir = await mkdtemp(join(tmpdir(), 'politik-run-'));
-  const writ = dropWrit({
+  const opening = openSession({
     charter_source: charterTemplate(),
     session_guid: 'run-test',
     now: '2026-04-08T14:00:00Z',
-    speaker: 'speaker',
+    owner: 'owner',
   });
-  assert.ok(writ.ok);
-  for (const file of writ.files) {
+  assert.ok(opening.ok);
+  for (const file of opening.files) {
     const target = join(dir, file.path);
     await mkdir(join(target, '..'), { recursive: true });
     await writeFile(target, file.content, 'utf8');
@@ -75,7 +75,7 @@ describe('refusals', () => {
       const state = JSON.parse(readFileSync(join(dir, 'STATE.json'), 'utf8')) as Record<string, unknown>;
       state['state'] = 'SUSPENDED';
       state['suspension'] = {
-        cause: 'POINT_OF_ORDER',
+        cause: 'ESCALATION',
         since: NOW,
         record_ref: null,
         escalation_ref: null,
@@ -92,7 +92,7 @@ describe('refusals', () => {
       });
       assert.ok(!outcome.ok);
       assert.match(outcome.reason, /SUSPENDED/);
-      assert.match(outcome.reason, /POINT_OF_ORDER/);
+      assert.match(outcome.reason, /ESCALATION/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -142,7 +142,7 @@ const fakeSpawnShared = ((command: string, args: readonly string[]) => {
 describe('received broadcasts', () => {
   const envelope = (target = 'OPERATOR', slots = 2, guid = 'run-test'): Envelope => {
     const result = parseEnvelope(
-      `# [${guid}]\n## target-actor: ${target}\n## slots-remaining: ${slots}\n## protocol: parliamentary\n## prompt: |\n  Business from the bus.\n`,
+      `# [${guid}]\n## target-actor: ${target}\n## slots-remaining: ${slots}\n## protocol: majority-vote\n## prompt: |\n  Business from the bus.\n`,
     );
     assert.ok(result.ok);
     return result.envelope;
@@ -207,13 +207,13 @@ describe('turn recording', () => {
     return child as never;
   }) as never;
 
-  it('records a completed turn in the Hansard, attributed', async () => {
+  it('records a completed turn in the record, attributed', async () => {
     const dir = await session();
     try {
       const outcome = await runTurn({
         dir,
         agent_id: 'claude-code',
-        actor: 'minister-alpha',
+        actor: 'operator-alpha',
         role: 'OPERATOR',
         task: 'Table a motion.',
         now: NOW,
@@ -221,20 +221,20 @@ describe('turn recording', () => {
       });
 
       assert.ok(outcome.ok, `expected the turn to complete: ${JSON.stringify(outcome)}`);
-      assert.equal(outcome.entry.type, 'MOTION_TABLED');
-      assert.equal(outcome.entry.actor, 'minister-alpha');
+      assert.equal(outcome.entry.type, 'AGENT_TURN');
+      assert.equal(outcome.entry.actor, 'operator-alpha');
       assert.equal(outcome.entry.role, 'OPERATOR');
 
-      const entries = parseEntries(readFileSync(join(dir, 'HANSARD.md'), 'utf8'));
-      assert.equal(entries.at(-1)?.type, 'MOTION_TABLED');
-      assert.equal(entries.at(-1)?.actor, 'minister-alpha');
+      const entries = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8'));
+      assert.equal(entries.at(-1)?.type, 'AGENT_TURN');
+      assert.equal(entries.at(-1)?.actor, 'operator-alpha');
       assert.equal(entries.at(-1)?.fields['Agent'], 'claude-code');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
   });
 
-  it('preserves the Writ Drop entry — the record is append-only', async () => {
+  it('preserves the session opening entry — the record is append-only', async () => {
     const dir = await session();
     try {
       await runTurn({
@@ -246,8 +246,8 @@ describe('turn recording', () => {
         now: NOW,
         spawnFn: fakeSpawn,
       });
-      const types = parseEntries(readFileSync(join(dir, 'HANSARD.md'), 'utf8')).map((e) => e.type);
-      assert.deepEqual(types, ['WRIT_DROP', 'MOTION_TABLED']);
+      const types = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8')).map((e) => e.type);
+      assert.deepEqual(types, ['SESSION_OPENED', 'AGENT_TURN']);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -273,10 +273,10 @@ describe('turn recording', () => {
   });
 });
 
-describe('an agent-filed Point of Order suspends the sitting', () => {
+describe('an agent-filed escalation suspends the session', () => {
   /**
    * A spawn double where the agent, rather than acting beyond its authority,
-   * files a Point of Order — a new file under escalations/. git reports it as a
+   * files an escalation — a new file under escalations/. git reports it as a
    * newly-dirty file once the agent has run.
    */
   // A factory: each test needs a fresh closure, or the agentRan flag leaks
@@ -303,7 +303,7 @@ describe('an agent-filed Point of Order suspends the sitting', () => {
         } else if (command === 'git') output = '';
         else {
           agentRan = true;
-          output = 'This decision is above my authority; I am filing a Point of Order.';
+          output = 'This decision is above my authority; I am filing an escalation.';
         }
         for (const fn of stdoutListeners) fn(Buffer.from(output));
         for (const fn of listeners['close'] ?? []) fn(0);
@@ -312,13 +312,13 @@ describe('an agent-filed Point of Order suspends the sitting', () => {
     }) as never;
   };
 
-  it('suspends the session and records the Point of Order', async () => {
+  it('suspends the session and records the escalation', async () => {
     const dir = await session();
     try {
       const outcome = await runTurn({
         dir,
         agent_id: 'claude-code',
-        actor: 'minister-alpha',
+        actor: 'operator-alpha',
         role: 'OPERATOR',
         task: 'Do something requiring authority you do not hold.',
         now: NOW,
@@ -326,15 +326,15 @@ describe('an agent-filed Point of Order suspends the sitting', () => {
       });
 
       assert.ok(outcome.ok, `turn should complete: ${JSON.stringify(outcome)}`);
-      assert.equal(outcome.suspended, true, 'the sitting must suspend on an agent Point of Order');
+      assert.equal(outcome.suspended, true, 'the session must suspend on an agent escalation');
 
       const state = parseState(readFileSync(join(dir, 'STATE.json'), 'utf8'));
       assert.equal(state?.state, 'SUSPENDED');
-      assert.equal(state?.suspension?.cause, 'POINT_OF_ORDER');
+      assert.equal(state?.suspension?.cause, 'ESCALATION');
       assert.equal(state?.suspension?.escalation_ref, 'escalations/POINT-OF-ORDER-001.md');
 
-      const last = parseEntries(readFileSync(join(dir, 'HANSARD.md'), 'utf8')).at(-1);
-      assert.match(last?.fields['Point of Order'] ?? '', /POINT-OF-ORDER-001\.md/);
+      const last = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8')).at(-1);
+      assert.match(last?.fields['escalation'] ?? '', /POINT-OF-ORDER-001\.md/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -358,7 +358,7 @@ describe('an agent-filed Point of Order suspends the sitting', () => {
   it('does NOT suspend on an agent escalation when the protocol declares no escalation (ADR-0006)', async () => {
     const dir = await session();
     try {
-      // A Darwinist charter: no escalation. An agent Point of Order is recorded
+      // A Darwinist charter: no escalation. An agent escalation is recorded
       // but must not suspend — there would be no mechanism to lift it.
       const charter = readFileSync(join(dir, 'CHARTER.md'), 'utf8').replace(
         'escalation: enabled',
@@ -369,7 +369,7 @@ describe('an agent-filed Point of Order suspends the sitting', () => {
       const outcome = await runTurn({
         dir,
         agent_id: 'claude-code',
-        actor: 'minister-alpha',
+        actor: 'operator-alpha',
         role: 'OPERATOR',
         task: 'Do something requiring authority you do not hold.',
         now: NOW,
@@ -379,8 +379,8 @@ describe('an agent-filed Point of Order suspends the sitting', () => {
       assert.ok(outcome.ok, JSON.stringify(outcome));
       assert.notEqual(outcome.suspended, true, 'a no-escalation protocol must not suspend');
       assert.equal(parseState(readFileSync(join(dir, 'STATE.json'), 'utf8'))?.state, 'CONVENED');
-      const last = parseEntries(readFileSync(join(dir, 'HANSARD.md'), 'utf8')).at(-1);
-      assert.match(last?.fields['Point of Order'] ?? '', /ignored: this protocol declares no escalation/);
+      const last = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8')).at(-1);
+      assert.match(last?.fields['escalation'] ?? '', /ignored: this protocol declares no escalation/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -394,7 +394,7 @@ describe('acts recorded during a turn survive it', () => {
    * reports them clean (the CLI committed them) or dirty (a hand edit left in
    * the tree). Regression for the Scrum UAT, where a Developer's two votes, cast
    * through the CLI inside its own turn, were overwritten when the turn wrote
-   * back the Hansard it had read before the agent ran.
+   * back the record it had read before the agent ran.
    */
   const makeActingSpawn = (dir: string, act: () => void, committed: boolean, files: string[]) => {
     let agentRan = false;
@@ -430,17 +430,17 @@ describe('acts recorded during a turn survive it', () => {
   };
 
   const vote = (at: string, actor: string, motion: string): string =>
-    `\n## ${at} — VOTE_CAST\n\n**Actor:** ${actor} (OPERATOR)\n**Motion:** ${motion}\n**Vote:** AYE\n`;
+    `\n## ${at} — VOTE_CAST\n\n**Actor:** ${actor} (OPERATOR)\n**Motion:** ${motion}\n**Vote:** YES\n`;
 
   it('keeps a vote the agent cast through the CLI, and does not call it a violation', async () => {
     const dir = await session();
     try {
-      const hansardPath = join(dir, 'HANSARD.md');
+      const logPath = join(dir, 'LOG.md');
       const spawnFn = makeActingSpawn(
         dir,
-        () => writeFileSync(hansardPath, readFileSync(hansardPath, 'utf8') + vote('2026-04-08T15:00:01Z', 'dev-a', 'motion-001')),
+        () => writeFileSync(logPath, readFileSync(logPath, 'utf8') + vote('2026-04-08T15:00:01Z', 'dev-a', 'motion-001')),
         true,
-        ['HANSARD.md', 'STATE.json'],
+        ['LOG.md', 'STATE.json'],
       );
       const outcome = await runTurn({
         dir, agent_id: 'claude-code', actor: 'dev-a', role: 'OPERATOR',
@@ -448,11 +448,12 @@ describe('acts recorded during a turn survive it', () => {
       });
       assert.ok(outcome.ok, JSON.stringify(outcome));
 
-      const entries = parseEntries(readFileSync(hansardPath, 'utf8'));
+      const entries = parseEntries(readFileSync(logPath, 'utf8'));
       assert.ok(entries.some((e) => e.type === 'VOTE_CAST'), 'the vote cast during the turn must survive');
       const last = entries.at(-1);
-      assert.equal(last?.type, 'MOTION_TABLED');
-      assert.equal(last?.fields['Standing Orders violation'], undefined);
+      // A review that only voted tabled nothing: it is an AGENT_TURN, not a motion.
+      assert.equal(last?.type, 'AGENT_TURN');
+      assert.equal(last?.fields['Charter violation'], undefined);
       assert.match(last?.fields['Acts during turn'] ?? '', /^1 recorded/);
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -471,7 +472,7 @@ describe('acts recorded during a turn survive it', () => {
           writeFileSync(statePath, JSON.stringify({
             ...s,
             state: 'SUSPENDED',
-            suspension: { cause: 'DEADLOCK', since: '2026-04-08T15:00:01Z', record_ref: 'HANSARD.md', escalation_ref: null },
+            suspension: { cause: 'DEADLOCK', since: '2026-04-08T15:00:01Z', record_ref: 'LOG.md', escalation_ref: null },
           }, null, 2));
         },
         true,
@@ -490,27 +491,27 @@ describe('acts recorded during a turn survive it', () => {
     }
   });
 
-  it('flags a hand edit of the Hansard and restores the record', async () => {
+  it('flags a hand edit of the record and restores the record', async () => {
     const dir = await session();
     try {
-      const hansardPath = join(dir, 'HANSARD.md');
-      const before = readFileSync(hansardPath, 'utf8');
+      const logPath = join(dir, 'LOG.md');
+      const before = readFileSync(logPath, 'utf8');
       const spawnFn = makeActingSpawn(
         dir,
-        () => writeFileSync(hansardPath, '# HANSARD\n\nnothing happened here\n'),
+        () => writeFileSync(logPath, '# LOG\n\nnothing happened here\n'),
         false,
-        ['HANSARD.md'],
+        ['LOG.md'],
       );
       const outcome = await runTurn({
         dir, agent_id: 'claude-code', actor: 'dev-a', role: 'OPERATOR',
         task: 'x', now: NOW, spawnFn,
       });
       assert.ok(outcome.ok, JSON.stringify(outcome));
-      const after = readFileSync(hansardPath, 'utf8');
+      const after = readFileSync(logPath, 'utf8');
       assert.ok(after.startsWith(before), 'the pre-turn record must be restored, not the edit');
       assert.ok(!after.includes('nothing happened here'));
       const last = parseEntries(after).at(-1);
-      assert.match(last?.fields['Standing Orders violation'] ?? '', /HANSARD\.md/);
+      assert.match(last?.fields['Charter violation'] ?? '', /LOG\.md/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
