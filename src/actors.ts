@@ -34,7 +34,7 @@ export const EXIT_TYPES = [
   'EXIT_VOLUNTARY_CONCESSION',
   'EXIT_VOLUNTARY_STRATEGIC',
   'EXIT_VOLUNTARY_COERCED',
-  'EXIT_DARWINIST',
+  'EXIT_ELIMINATED',
   'EXIT_OWNER',
   'EXIT_DISPUTED',
 ] as const;
@@ -357,12 +357,12 @@ export const exitActor = (input: ExitInput, log: string): {
 /**
  * An elimination exit, declared by the engine rather than an actor (ADR-0007,
  * exit: elimination). A Battle Royale culls the losing side of a vote; the
- * cull is EXIT_DARWINIST and final, so it does not pass through the guarded
+ * cull is EXIT_ELIMINATED and final, so it does not pass through the guarded
  * exit() path — no actor is declaring it and there is nothing to appeal.
  * AUTHORITY is never culled: the owner holds no seat in the register, so a
  * caller can never reach this with one.
  */
-export const darwinistExit = (subject: string, seat: Role, at: string): RecordEntry => ({
+export const eliminationExit = (subject: string, seat: Role, at: string): RecordEntry => ({
   type: 'ACTOR_EXITED',
   at,
   actor: subject,
@@ -370,7 +370,7 @@ export const darwinistExit = (subject: string, seat: Role, at: string): RecordEn
   fields: {
     'Actor affected': subject,
     'Seat held': seat,
-    'Exit type': 'EXIT_DARWINIST',
+    'Exit type': 'EXIT_ELIMINATED',
     Declared: 'by the protocol — elimination',
     Reason: 'eliminated: backed the losing side of a vote under an elimination protocol',
     Appealable: 'no — elimination is final',

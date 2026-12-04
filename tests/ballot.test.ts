@@ -431,7 +431,7 @@ describe('exit: elimination culls the losing side (ADR-0007)', () => {
     const exits = cull(h, 'm', 'elimination', AT);
     assert.equal(exits.length, 1);
     assert.equal(exits[0]!.fields?.['Actor affected'], 'charlie');
-    assert.equal(exits[0]!.fields?.['Exit type'], 'EXIT_DARWINIST');
+    assert.equal(exits[0]!.fields?.['Exit type'], 'EXIT_ELIMINATED');
   });
 
   it('culls the YES side when the Motion is rejected', () => {

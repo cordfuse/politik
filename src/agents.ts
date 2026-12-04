@@ -157,7 +157,7 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     // agy's default mode sandboxes the commands it runs: paths outside the
     // workspace are invisible and .git is read-only. An agent that votes
     // through `politik` from inside its turn then cannot load the CLI or
-    // commit the act (Scrum UAT, PR #38). `--settings` applies to this run
+    // commit the act (UAT, PR #38). `--settings` applies to this run
     // only and is never saved; the grant is the session's own .git (write)
     // and the CLI's install (read). The sandbox otherwise stays on.
     session_args: (ctx) => [
@@ -270,7 +270,9 @@ export const canRunHeadless = (agent: AgentSpec): boolean =>
 
 export interface PromptContext {
   readonly envelope: Envelope;
-  /** The constituency this agent is seated in. */
+  /** The handle this agent acts as (`--actor`), as recorded in the log. */
+  readonly actor: string;
+  /** The role this agent is seated in. */
   readonly role: Role;
   /** Verbs the Charter grants this role. */
   readonly verbs: readonly Verb[];
@@ -278,8 +280,8 @@ export interface PromptContext {
   readonly protocol: string;
   /** Recent record, so a fresh agent has session context. */
   readonly log_excerpt?: string;
-  /** Charter prose from the Charter. */
-  readonly standing_orders?: string;
+  /** Prose of the Charter. */
+  readonly charter?: string;
   /**
    * Whether the protocol permits escalation (ADR-0006). Defaults to true. When
    * false — a Darwinist chamber — the agent is told there is no escalation:
@@ -295,7 +297,7 @@ export interface PromptContext {
  * agents: the same text goes to Claude Code and to Goose. Per-agent prompt
  * tuning would make cross-protocol comparisons meaningless, and comparing
  * behaviour under identical conditions is the entire point of the research
- * layer (RESEARCH.md § Human Flaw thesis).
+ * layer (RESEARCH.md).
  *
  * Structure: who you are, what you may do, what has happened, what to do now.
  */
@@ -305,6 +307,7 @@ export const composePrompt = (context: PromptContext): string => {
     '',
     `You are ${/^[AEIOU]/.test(context.role) ? 'an' : 'a'} **${context.role}** in a governed multi-agent session running the`,
     `**${context.protocol}** protocol. Session: \`${context.envelope.session_guid}\`.`,
+    `Your handle is \`${context.actor}\`. Every \`politik\` command you run acts as you: pass \`--actor ${context.actor} --role ${context.role}\`.`,
     '',
     '## Your mandate',
     '',
@@ -318,7 +321,7 @@ export const composePrompt = (context: PromptContext): string => {
     '',
     '## Charter',
     '',
-    context.standing_orders?.trim() || '_None supplied. Follow CANON defaults._',
+    context.charter?.trim() || '_None supplied. Follow CANON defaults._',
     '',
   ];
 
