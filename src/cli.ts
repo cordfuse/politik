@@ -590,7 +590,7 @@ const awaitOwner = async (
 
   const interactive = process.stdin.isTTY === true;
   if (isOwnerAtTerminal(process.env, interactive)) {
-    out(`Constitutional act — this will be permanently recorded in the log:`);
+    out(`Permanent act — this will be recorded in the log for good:`);
     out(`  ${summary}`);
     const typed = await askOwner(`Type "${act}" to confirm: `);
     if (typed === act) return null;
@@ -680,7 +680,7 @@ const cmdConfirm = async (argv: readonly string[]): Promise<number> => {
     }
   }
 
-  out(`Constitutional act — this will be permanently recorded in the log:`);
+  out(`Permanent act — this will be recorded in the log for good:`);
   out(`  ${pending.summary}`);
   out(`  command:       politik ${pending.act} ${withDir(pending.argv, sessionDir).join(' ')}`);
   out(`  requested via: ${pending.requested_via} at ${pending.requested_at}`);

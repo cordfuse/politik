@@ -175,7 +175,7 @@ export const hire = (input: HireInput, log: string): {
   }
   if (input.seat === 'AUTHORITY') {
     throw new ActorError(
-      'AUTHORITY cannot be granted by HIRE — the owner is constitutional, not appointed',
+      'AUTHORITY cannot be granted by HIRE — the owner is set when the session opens, not appointed',
     );
   }
   if (seatOf(log, input.subject) !== null) {
@@ -420,7 +420,7 @@ export const veto = (input: VetoInput, log: string): {
     role: input.role,
     fields: {
       Motion: input.motion,
-      Basis: constitutional ? 'constitutional (AUTHORITY)' : 'DOMAIN_VETO granted by Charter',
+      Basis: constitutional ? 'owner (AUTHORITY)' : 'DOMAIN_VETO granted by Charter',
       Grounds: input.reason,
       Effect: 'the Motion may not receive Enactment while this veto stands',
     },

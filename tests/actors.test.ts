@@ -215,9 +215,9 @@ describe('EXIT', () => {
 });
 
 describe('VETO', () => {
-  it('lets AUTHORITY veto constitutionally', () => {
+  it('lets AUTHORITY veto as the owner', () => {
     const result = veto({ ...owner, motion: 'm1', reason: 'irreversible', domain_veto: [] }, BASE);
-    assert.match(result.entry.fields?.['Basis'] ?? '', /constitutional/);
+    assert.match(result.entry.fields?.['Basis'] ?? '', /owner \(AUTHORITY\)/);
     assert.ok(vetoOutstanding(result.log, 'm1'));
   });
 

@@ -193,7 +193,7 @@ export const checkCapture = (
       operators: operatorCount,
       required: 1,
       by_witness: true,
-      reason: 'a designated constitutional witness has filed',
+      reason: 'a designated witness has filed',
     };
   }
 
