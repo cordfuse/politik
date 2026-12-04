@@ -379,3 +379,68 @@ Left on purpose:
 - the `chamber` transport layer name (ADR-0001) — internal architecture term,
   not user-facing; revisit in phase 5 with the docs;
 - all markdown docs — phase 5.
+
+---
+
+## Phase 3 — Protocol set and real engines: done
+
+| Protocol | resolution | exit | termination | appeals | Charter locked | domain veto |
+|---|---|---|---|---|---|---|
+| `majority-vote` (default) | majority | vote | objective | yes | no | — |
+| `unanimous-vote` | unanimity | none | verdict | yes | no | — |
+| `single-decider` | **owner** (new) | **owner** (new) | objective | no | no | — |
+| `elimination-rounds` | majority | elimination | last-standing | **no** (was yes) | yes | — |
+| `panel-review` | majority | vote | verdict | yes | no | OPERATOR |
+| `adversarial-review` | **both-sides** (new) | vote | objective | yes | yes | — |
+
+Engine changes, one commit each:
+
+- **`mode` and `no_record` removed** from the protocol format (and the
+  `ephemeral` record mode). A protocol is its explicit rules.
+- **Protocol set:** 8 cut, 4 renamed, `majority-vote` and `single-decider`
+  added; `majority-vote` is the default everywhere.
+- **Charter lock and domain veto live in the Charter.** Scaffold copies both from
+  the protocol (`session.immutable_charter`, `domain_veto`). The lock is
+  recorded on the SESSION_OPENED entry (`Charter locked: yes`) and the guard
+  reads it from the log, so editing CHARTER.md can neither unlock it nor be
+  dodged by renaming a protocol file (audit finding 3). The domain-veto bug is
+  fixed (audit finding 4).
+- **Exit policy decides who can remove an actor** (audit finding 1):
+  `owner` (new) — the owner alone; `vote` — only a carried removal vote,
+  `politik vote open --removes <handle>`, which the engine executes on the carry
+  and which never counts as a verdict; `elimination` — only the cull; `none` —
+  nobody. Leaving voluntarily is always allowed. **Behaviour change:** under the
+  default `majority-vote`, the owner can no longer remove an actor without a vote.
+- **`resolution: owner`** — no vote can be opened; the owner enacts directly.
+- **`resolution: both-sides`** — OPERATOR (proposing) and DELEGATE (opposing)
+  must each vote and each carry the motion among themselves. The two sides are
+  existing roles, so no new Charter field was needed (closes the open item).
+- **A tie deadlocks only under majority or supermajority.** Under unanimity or
+  both-sides the rule has already decided.
+- **Distinctness rule:** `tests/protocol-rules.test.ts` runs one scenario under
+  every file in `protocols/` and requires every pair of results to differ;
+  verified to fail on a copied protocol. The exact protocol set is also pinned
+  in `tests/protocol-sdk.test.ts`.
+- **Capability:** archetypes and soft skills removed (three dimensions).
+- **Integrity:** findings are `bad-faith` / `good-faith`.
+
+**Bug found and fixed on the way (pre-existing, since ADR-0007):** `enact`
+recomputed the vote with the default majority rule, so under `unanimous-vote` a
+motion recorded NOT CARRIED (2–1) could still be enacted. `enact` now follows the
+tally's recorded outcome and refuses an untallied motion. Regression test
+verified to fail without the fix.
+
+Protocol fingerprints from the distinctness test:
+
+```
+adversarial-review   vote: rejected, nobody eliminated, session open | owner removes alone: no  | escalation: accepted | charter locked: yes
+elimination-rounds   vote: carried, loser eliminated, session open   | owner removes alone: no  | escalation: refused  | charter locked: yes
+majority-vote        vote: carried, nobody eliminated, session open  | owner removes alone: no  | escalation: accepted | charter locked: no
+panel-review         vote: carried, nobody eliminated, session closed| owner removes alone: no  | escalation: refused  | charter locked: no
+single-decider       vote: no vote held                              | owner removes alone: yes | escalation: refused  | charter locked: no
+unanimous-vote       vote: rejected, nobody eliminated, session open | owner removes alone: no  | escalation: accepted | charter locked: no
+```
+
+Tests: 746 → 737 (removed tests covered `mode`, `no_record`, archetypes and the
+cut protocols; added tests cover exit policy, removal votes, the Charter lock,
+both new resolution rules, the enact fix and distinctness).
