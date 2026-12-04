@@ -185,3 +185,52 @@ echo '{"type":"result","result":"ok","usage":{"input_tokens":1,"output_tokens":1
     assert.match(log, /\*\*Ran:\*\* claude-opus-4-8/);
   });
 });
+
+describe('work committed on another branch', { skip: platform() === 'win32' ? 'POSIX shim' : false }, () => {
+  // The agent branches, commits, and switches back — what a real agent did when
+  // the Charter said "a motion is a pull request". `$EDIT` picks the file.
+  const BRANCH_SHIM = `#!/usr/bin/env bash
+if [ "$1" = "--version" ]; then echo "9.9.9 (shim)"; exit 0; fi
+start=$(git rev-parse --abbrev-ref HEAD)
+git checkout -q -b motion/0001-standard
+mkdir -p motions
+if [ "$EDIT" = "log" ]; then echo "forged" >> LOG.md; git add LOG.md; else
+printf '# Motion: adopt the standard\\n' > motions/adopt-standard.md; git add motions/adopt-standard.md; fi
+git -c user.name=bot -c user.email=bot@politik.local commit -q -m "motion: adopt the standard"
+git checkout -q "$start"
+echo '{"type":"result","result":"Tabled a motion on a branch.","usage":{"input_tokens":1,"output_tokens":1},"total_cost_usd":0,"modelUsage":{"claude-opus-4-8":{}}}'
+`;
+
+  const branchTurn = async (edit: 'motion' | 'log'): Promise<{ out: string; log: string }> => {
+    const root = await mkdtemp(join(tmpdir(), 'politik-branch-'));
+    try {
+      const binDir = join(root, 'bin');
+      const dir = join(root, 'sess');
+      await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
+      await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
+      await runBin(['actor', 'hire', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
+        '--subject', 'op-1', '--seat', 'OPERATOR', '--harness', 'claude-code']);
+      await mkdir(binDir, { recursive: true });
+      await writeFile(join(binDir, 'claude'), BRANCH_SHIM);
+      await chmod(join(binDir, 'claude'), 0o755);
+      const env = { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}`, EDIT: edit };
+      const out = await runBin(['run', '--dir', dir, '--actor', 'op-1', '--task', 'Table a motion.'], env);
+      return { out, log: await readFile(join(dir, 'LOG.md'), 'utf8') };
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  };
+
+  it('records a motion committed on a new branch as MOTION_TABLED', async () => {
+    const { out, log } = await branchTurn('motion');
+    assert.match(out, /TURN COMPLETE/, out);
+    assert.match(log, /MOTION_TABLED/);
+    assert.match(log, /\*\*Files touched:\*\* motions\/adopt-standard\.md/);
+    assert.match(log, /\*\*Other branches:\*\* motion\/0001-standard/);
+  });
+
+  it('flags a record file changed on another branch as a Charter violation', async () => {
+    const { log } = await branchTurn('log');
+    assert.match(log, /\*\*Charter violation:\*\* actor wrote to LOG\.md/);
+  });
+});

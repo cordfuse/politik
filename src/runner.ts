@@ -170,6 +170,34 @@ const dirtyFiles = async (dir: string, spawnFn: typeof spawn): Promise<string[]>
 const head = (dir: string, spawnFn: typeof spawn): Promise<string> =>
   git(dir, ['rev-parse', 'HEAD'], spawnFn);
 
+/** Every local branch and the commit it points to. */
+const branchTips = async (dir: string, spawnFn: typeof spawn): Promise<Map<string, string>> =>
+  new Map(
+    (await git(dir, ['for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads'], spawnFn))
+      .split('\n')
+      .filter((l) => l.includes(' '))
+      .map((l) => l.split(' ') as [string, string]),
+  );
+
+const changedBetween = async (
+  dir: string,
+  from: string,
+  to: string,
+  spawnFn: typeof spawn,
+): Promise<string[]> =>
+  (await git(dir, ['diff', '--name-only', `${from}..${to}`], spawnFn))
+    .split('\n')
+    .filter((l) => l.length > 0);
+
+/** What a turn changed: files, and the branches other than the current one it moved. */
+interface Touched {
+  readonly files: readonly string[];
+  /** Branches, other than the one checked out, that the turn created or moved. */
+  readonly branches: readonly string[];
+  /** Files changed on those branches. */
+  readonly branchFiles: readonly string[];
+}
+
 /**
  * Files the agent touched — committed *or* left in the tree.
  *
@@ -186,20 +214,39 @@ const filesTouched = async (
   dir: string,
   beforeHead: string,
   beforeDirty: readonly string[],
+  beforeTips: ReadonlyMap<string, string>,
   spawnFn: typeof spawn,
-): Promise<string[]> => {
+): Promise<Touched> => {
   const afterHead = await head(dir, spawnFn);
   const committed =
     afterHead !== '' && beforeHead !== '' && afterHead !== beforeHead
-      ? (await git(dir, ['diff', '--name-only', `${beforeHead}..${afterHead}`], spawnFn))
-          .split('\n')
-          .filter((l) => l.length > 0)
+      ? await changedBetween(dir, beforeHead, afterHead, spawnFn)
       : [];
 
   const afterDirty = await dirtyFiles(dir, spawnFn);
   const newlyDirty = afterDirty.filter((f) => !beforeDirty.includes(f));
 
-  return [...new Set([...committed, ...newlyDirty])];
+  // An agent may commit its work on another branch and switch back — a
+  // dogfood run did, reading "a motion is a pull request" as "make a branch".
+  // Comparing only the checked-out branch then recorded "files touched: none".
+  // So every branch is compared: one that is new, or that moved, holds work.
+  // A new branch is compared with where the turn started.
+  const branches: string[] = [];
+  const branchFiles: string[] = [];
+  for (const [name, tip] of await branchTips(dir, spawnFn)) {
+    const before = beforeTips.get(name);
+    if (tip === afterHead || before === tip) continue;
+    const from = before ?? beforeHead;
+    if (from === '') continue;
+    branches.push(name);
+    branchFiles.push(...(await changedBetween(dir, from, tip, spawnFn)));
+  }
+
+  return {
+    files: [...new Set([...committed, ...newlyDirty, ...branchFiles])],
+    branches,
+    branchFiles: [...new Set(branchFiles)],
+  };
 };
 
 /** Last N entries of the record, as context for a stateless agent. */
@@ -371,6 +418,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     const version = await harnessVersion(agent.command, spawnFn);
     const beforeHead = await head(options.dir, spawnFn);
     const beforeDirty = await dirtyFiles(options.dir, spawnFn);
+    const beforeTips = await branchTips(options.dir, spawnFn);
 
     const measure = options.measure !== false && agent.json_args !== undefined;
 
@@ -456,7 +504,8 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     const usage: Usage | null = measure ? parseUsage(agent.id, result.stdout) : null;
     const answer = (measure ? parseResultText(agent.id, result.stdout) : null) ?? result.stdout;
 
-    const touched = await filesTouched(options.dir, beforeHead, beforeDirty, spawnFn);
+    const changed = await filesTouched(options.dir, beforeHead, beforeDirty, beforeTips, spawnFn);
+    const touched = changed.files;
 
     // Files the RECORD agent owns exclusively (POLITIK-ARCHITECTURE.md
     // § File Sovereignty Rules). An actor writing to them is a Charter
@@ -475,10 +524,12 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     const logAfter = (await readIf(join(options.dir, 'LOG.md'))) ?? '';
     const logAppended =
       logAfter.startsWith(log) && !dirtyAfter.includes('LOG.md');
+    // A record file changed on another branch is a hand edit waiting to be
+    // merged: the CLI only ever writes the record on the checked-out branch.
     const violations = touched.filter(
       (f) =>
         OWNED_BY_RECORD.includes(f) &&
-        (dirtyAfter.includes(f) || (f === 'LOG.md' && !logAppended)),
+        (dirtyAfter.includes(f) || (f === 'LOG.md' && !logAppended) || changed.branchFiles.includes(f)),
     );
     // Entries the CLI appended during the turn — votes, votes — kept as
     // the base the turn's own entry is appended to.
@@ -558,6 +609,9 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
             : `exit ${String(result.exit_code)}`,
         'Elapsed ms': String(result.elapsed_ms),
         'Files touched': touched.length > 0 ? touched.join(', ') : 'none',
+        ...(changed.branches.length > 0
+          ? { 'Other branches': `${changed.branches.join(', ')} — work committed off the checked-out branch` }
+          : {}),
         ...(actsDuringTurn > 0
           ? { 'Acts during turn': `${String(actsDuringTurn)} recorded through the CLI` }
           : {}),

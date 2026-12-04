@@ -149,8 +149,9 @@ do the work.
 
 ## 2. Motions
 
-Any OPERATOR may table a motion. A motion is a pull request; its body states
-what is proposed and why. A motion that changes the Charter must say so in its
+Any OPERATOR may table a motion. A motion is a commit on the session's branch
+(on a hosted session it becomes a pull request); its message states what is
+proposed and why. A motion that changes the Charter must say so in its
 first line.
 
 ## 3. Votes
