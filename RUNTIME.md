@@ -17,18 +17,18 @@ Commits escalation to /escalations/[timestamp].md
     ↓
 GitHub Actions workflow triggers on path match
     ↓
-Speaker receives email notification
+owner receives email notification
     ↓
 Session suspends (STATE.json → state: SUSPENDED,
-                  suspension.cause: POINT_OF_ORDER)
+                  suspension.cause: ESCALATION)
     ↓
-Speaker reviews, commits ruling.md
+owner reviews, commits ruling.md
     ↓
 GitHub Actions detects ruling commit
     ↓
 Session resumes (STATE.json → state: CONVENED, suspension: null)
     ↓
-Ruling recorded permanently in Hansard
+Ruling recorded permanently in log
 ```
 
 > **Vocabulary note.** Earlier drafts of this flow wrote the pause as
@@ -37,10 +37,10 @@ Ruling recorded permanently in Hansard
 > `suspension.cause`. A pause and a stale heartbeat are different states, not
 > two values of one boolean.
 
-### Point of Order Workflow
+### escalation Workflow
 ```yaml
 # .github/workflows/point-of-order.yml
-name: Point of Order — Speaker Notification
+name: escalation — owner Notification
 on:
   push:
     paths:
@@ -59,7 +59,7 @@ jobs:
           cat "$FILE" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
 
-      - name: Email Speaker
+      - name: Email owner
         uses: dawidd6/action-send-mail@v3
         with:
           server_address: smtp.gmail.com
@@ -67,9 +67,9 @@ jobs:
           username: ${{ secrets.MAIL_USERNAME }}
           password: ${{ secrets.MAIL_PASSWORD }}
           to: ${{ secrets.SPEAKER_EMAIL }}
-          subject: "⚖️ Point of Order — ${{ github.repository }}"
+          subject: "⚖️ escalation — ${{ github.repository }}"
           body: |
-            A Point of Order has been raised.
+            A escalation has been raised.
             
             ${{ steps.esc.outputs.content }}
             
@@ -87,41 +87,41 @@ jobs:
 
 An actor exiting a session may have left for one of two fundamentally different reasons:
 
-**Legitimate elimination** — the actor lost fairly under the protocol rules. Outscored in a Tournament. Outvoted in a Division. Failed to meet a performance threshold. The protocol worked as designed.
+**Legitimate elimination** — the actor lost fairly under the protocol rules. Outscored in a Tournament. Outvoted in a vote. Failed to meet a performance threshold. The protocol worked as designed.
 
-**Bad faith elimination** — the actor was removed through collusion, malice, envy, or procedural abuse. Another actor filed a false Point of Order. A coalition formed specifically to expel a competitor rather than to advance the session's goals. An OPERATOR abused PROMOTE/DEMOTE powers to suppress a MEMBER whose output threatened their standing.
+**Bad faith elimination** — the actor was removed through collusion, malice, envy, or procedural abuse. Another actor filed a false escalation. A coalition formed specifically to expel a competitor rather than to advance the session's goals. An OPERATOR abused PROMOTE/DEMOTE powers to suppress a MEMBER whose output threatened their standing.
 
-This distinction matters. An immutable Hansard records that an actor was expelled. It does not automatically record *why* — or whether the why was legitimate.
+This distinction matters. An immutable log records that an actor was expelled. It does not automatically record *why* — or whether the why was legitimate.
 
-Machine actors do not feel hatred or jealousy. But they can be **instructed** to eliminate rivals by human actors operating through the system, or by other machine actors whose prompts encode bad faith objectives. The Hansard is the defence — but only if the escalation mechanism is used correctly.
+Machine actors do not feel hatred or jealousy. But they can be **instructed** to eliminate rivals by human actors operating through the system, or by other machine actors whose prompts encode bad faith objectives. The log is the defence — but only if the escalation mechanism is used correctly.
 
 ### Exit Types
 
-The following EXIT classifications must be declared in the Hansard at the point of actor removal:
+The following EXIT classifications must be declared in the log at the point of actor removal:
 
 | Exit Type | Code | Description |
 |---|---|---|
 | Performance | `EXIT_PERFORMANCE` | Actor failed to meet objective criteria defined in Charter |
-| Protocol | `EXIT_PROTOCOL` | Actor violated Standing Orders — documented violation required |
-| Division | `EXIT_DIVISION` | Actor removed by legitimate vote with quorum |
+| Protocol | `EXIT_PROTOCOL` | Actor violated Charter — documented violation required |
+| vote | `EXIT_DIVISION` | Actor removed by legitimate vote with quorum |
 | Voluntary — Concession | `EXIT_VOLUNTARY_CONCESSION` | Actor evaluated the evidence, accepted they lost on merit, withdrew with integrity |
-| Voluntary — Strategic | `EXIT_VOLUNTARY_STRATEGIC` | Actor withdrew before a Division to deny quorum, deprive rival of formal win, or avoid a recorded defeat |
+| Voluntary — Strategic | `EXIT_VOLUNTARY_STRATEGIC` | Actor withdrew before a vote to deny quorum, deprive rival of formal win, or avoid a recorded defeat |
 | Voluntary — Coerced | `EXIT_VOLUNTARY_COERCED` | Actor was pressured, threatened, or manipulated into withdrawing. On paper voluntary. In practice expulsion by other means. Also known as "voluntold." |
 | Darwinist | `EXIT_DARWINIST` | Protocol-mandated elimination (Elimination Tournament) |
-| Speaker | `EXIT_SPEAKER` | AUTHORITY ruled removal — Speaker ruling committed to Hansard |
-| Disputed | `EXIT_DISPUTED` | Actor filed a Point of Order challenging their own removal |
+| owner | `EXIT_SPEAKER` | AUTHORITY ruled removal — owner ruling committed to log |
+| Disputed | `EXIT_DISPUTED` | Actor filed an escalation challenging their own removal |
 
 ### The Voluntold Problem
 
 `EXIT_VOLUNTARY_COERCED` is the most dangerous exit type in the taxonomy — not because it is violent but because it is invisible.
 
-The coercion happens outside the session. An OPERATOR privately threatens a MEMBER. A coalition signals consequences. A human Speaker leans on an agent's prompt. The MEMBER files what looks like a clean voluntary exit. The Hansard shows nothing wrong.
+The coercion happens outside the session. An OPERATOR privately threatens a MEMBER. A coalition signals consequences. A human owner leans on an agent's prompt. The MEMBER files what looks like a clean voluntary exit. The log shows nothing wrong.
 
 This is "voluntold" — the actor technically chose to leave, but the choice was manufactured by someone else's pressure or manipulation.
 
-It is common in real governance for exactly this reason: it produces all the outcomes of bad faith expulsion while generating none of the Hansard evidence that a disputed exit would create. The coercer gets the result. The record stays clean.
+It is common in real governance for exactly this reason: it produces all the outcomes of bad faith expulsion while generating none of the log evidence that a disputed exit would create. The coercer gets the result. The record stays clean.
 
-**The vices at work:**
+**What is going on:**
 - **Manipulation** by the coercing actor — engineering a desired outcome through pressure not procedure
 - **Cowardice** by the coerced actor — withdrawing rather than filing a disputed exit and forcing the record
 - **Wrath** as the underlying motivation — the coercer wanted the actor gone personally, not procedurally
@@ -132,25 +132,25 @@ It is common in real governance for exactly this reason: it produces all the out
 # Charter configuration options for voluntold mitigation
 
 voluntary_exit_during_division:
-  require_concession_statement: true   # Actor must commit reason to Hansard
+  require_concession_statement: true   # Actor must commit reason to log
   cooling_off_minutes: 15              # Delay before exit is processed
-  auto_notify_speaker: true            # Speaker notified even without escalation
+  auto_notify_speaker: true            # owner notified even without escalation
   allow_disputed_conversion: true      # Actor can convert to EXIT_DISPUTED
                                        # within the cooling-off window
 ```
 
-None of these catch a determined coercer operating entirely outside the session. But they create friction that makes the pattern visible over time. If the same OPERATOR repeatedly has MEMBERs "voluntarily" withdraw during active Divisions, the Hansard pattern speaks for itself. The audit trail is the deterrent — and it is no longer only passive: `politik integrity` reads the Hansard for exactly these signatures (a coerced exit, a strategic withdrawal during an open Division, a serial "voluntold") and an honest-concession virtue, and surfaces them to the Speaker. Detect and report; it never auto-punishes.
+None of these catch a determined coercer operating entirely outside the session. But they create friction that makes the pattern visible over time. If the same OPERATOR repeatedly has MEMBERs "voluntarily" withdraw during active votes, the log pattern speaks for itself. The audit trail is the deterrent — and it is no longer only passive: `politik integrity` reads the log for exactly these signatures (a coerced exit, a strategic withdrawal during an open vote, a serial "voluntold") and an honest-concession virtue, and surfaces them to the owner. Detect and report; it never auto-punishes.
 
-**What the Hansard can detect:**
+**What the log can detect:**
 
 | Pattern | Signal |
 |---|---|
-| Serial voluntary exits | Multiple MEMBERs withdrawing during Divisions where the same OPERATOR is present |
-| Timing correlation | EXIT_VOLUNTARY_STRATEGIC filed within seconds of a Division opening — no deliberation time |
-| No concession statement | Voluntary exit during active Division with no stated reason — Charter violation if required |
+| Serial voluntary exits | Multiple MEMBERs withdrawing during votes where the same OPERATOR is present |
+| Timing correlation | EXIT_VOLUNTARY_STRATEGIC filed within seconds of a vote opening — no deliberation time |
+| No concession statement | Voluntary exit during active vote with no stated reason — Charter violation if required |
 | Repeat target | Same MEMBER voluntarily exits whenever same OPERATOR is present across multiple sessions |
 
-**The hard truth:** A Speaker who is the coercer cannot be appealed to. This is the one scenario where the constitutional model fails — when the constitutional authority itself is corrupt. Politik has no answer to a bad faith Speaker beyond the Hansard record being visible to everyone who can read the repo. Transparency is the only remaining defence.
+**The hard truth:** A owner who is the coercer cannot be appealed to. This is the one scenario where the constitutional model fails — when the constitutional authority itself is corrupt. Politik has no answer to a bad faith owner beyond the log record being visible to everyone who can read the repo. Transparency is the only remaining defence.
 
 ### Disputed Exit Flow
 
@@ -163,66 +163,64 @@ The removed actor files:
     politik actor dispute --actor <them> --grounds <text>
     (only the removed actor may file — a third party cannot dispute on their behalf)
     ↓
-The sitting auto-suspends, cause DISPUTED_EXIT
+The session auto-suspends, cause DISPUTED_EXIT
     ↓
-Speaker reviews the Hansard — was the removal procedurally valid?
+owner reviews the log — was the removal procedurally valid?
     ↓
-Speaker rules:
+owner rules:
     politik actor reinstate --subject <them> --ruling UPHELD|REVERSED
     UPHELD   → the removal is overturned; the actor is reinstated to the seat they held
     REVERSED → the removal stands; the actor remains out
     ↓
-Either ruling resumes the sitting and is committed to the Hansard permanently
+Either ruling resumes the session and is committed to the log permanently
 ```
 
-### The Hansard as Integrity Layer
+### The log as Integrity Layer
 
-The immutable Hansard is the primary defence against bad faith elimination. Because every action is recorded with attribution, a disputed exit can be audited completely:
+The immutable log is the primary defence against bad faith elimination. Because every action is recorded with attribution, a disputed exit can be audited completely:
 
 - Who filed the motion to expel?
 - What was cited as the reason?
-- Was that reason supported by prior Hansard entries?
+- Was that reason supported by prior log entries?
 - Did the expelling actor have a pattern of targeting this specific actor?
-- Was quorum met for the Division?
+- Was quorum met for the vote?
 
-A Speaker reviewing a disputed exit reads the Hansard like a judge reads a transcript. The record either supports the elimination or it doesn't.
+A owner reviewing a disputed exit reads the log like a judge reads a transcript. The record either supports the elimination or it doesn't.
 
-### Bad Faith Patterns — What the Hansard Can Detect
+### Bad Faith Patterns — What the log Can Detect
 
-| Pattern | Hansard signal |
+| Pattern | log signal |
 |---|---|
-| Targeted harassment | Single actor repeatedly filing Points of Order against the same target |
+| Targeted harassment | Single actor repeatedly filing escalations against the same target |
 | Coalition expulsion | Multiple actors coordinating EXPEL motions against a competitor with no performance basis |
-| Procedural abuse | EXPEL filed with no cited Standing Orders violation |
-| Timing manipulation | EXPEL filed immediately before a key Division where the target's vote would matter |
-| False escalation | Point of Order citing a violation that does not appear in the Hansard record |
+| Procedural abuse | EXPEL filed with no cited Charter violation |
+| Timing manipulation | EXPEL filed immediately before a key vote where the target's vote would matter |
+| False escalation | escalation citing a violation that does not appear in the log record |
 
-### Protocol Mode and Bad Faith Risk
+### Protocol and Bad Faith Risk
 
-Not all protocols have the same exposure to bad faith elimination:
+Not all protocols have the same exposure to bad faith elimination (ADR-0013):
 
-| Mode | Bad faith risk | Mitigation |
+| Protocol | Bad faith risk | Mitigation |
 |---|---|---|
-| Constitutional | Medium — Speaker can be lobbied | Speaker ruling is final and recorded |
-| Authoritarian | High — AUTHORITY has unchecked expulsion power | Hansard records all AUTHORITY actions |
-| Darwinist | Low — elimination is algorithmic not political | No appeal by design — Charter must be clear |
-| Ephemeral | Low — session too short for politics to develop | No Hansard — no audit trail either |
-| Immutable | Low — Charter cannot be changed mid-session | Expulsion criteria locked at Charter time |
+| `majority-vote` | Medium — removal needs a carried removal vote | The vote and its voters are on the log |
+| `unanimous-vote` | Low — nobody can be removed | `exit: none` |
+| `single-decider` | High — the owner removes alone, no appeals | Every removal is attributed and permanent; misconduct reporting |
+| `elimination-rounds` | Low — elimination is mechanical, not political | The Charter is locked; the cull follows the vote |
+| `panel-review` | Medium — the panel can vote a member off | Removal votes are recorded and never end the session |
+| `adversarial-review` | Low — the Charter is locked and both sides must accept | Neither side can outvote the other |
 
-### The Human Flaw Connection
+### Why the Log Is the Defence
 
-Bad faith elimination is the SESSION-level manifestation of the vices documented in the Human Flaw Thesis:
+Bad faith elimination usually wears a familiar face: removing a competitor whose
+output is better, an actor who disagreed earlier, or an outsider the in-group
+dislikes. Agents rarely start this on their own, but an owner can prompt them into
+it through the Charter or a task. The log exposes it — but only if someone reads
+it, which is what `politik integrity` is for.
 
-- **Envy** — expelling a competitor whose output is better than yours
-- **Wrath** — expelling an actor who disagreed with you earlier in the session
-- **Tribalism** — coordinating with in-group actors to remove an outsider
-- **Pride** — refusing to accept that an actor's MOTION was superior to yours
-
-Machine actors do not initiate bad faith elimination spontaneously. But they can be prompted into it by human Speakers who embed malicious objectives into Charter or session prompts. The Hansard exposes this — but only if someone reads it.
-
-The Speaker role exists precisely to prevent this. A neutral constitutional authority who enforces procedure not outcome. The original parliamentary Speaker was created for exactly this reason: to prevent the majority from simply ejecting members who inconvenienced them.
-
-Politik inherits both the problem and the solution.
+The owner role exists to enforce procedure, not outcome: to stop a majority from
+simply ejecting members who inconvenience it. Politik inherits both the problem and
+the solution.
 
 ---
 
@@ -275,21 +273,21 @@ A subset of agents support structured JSON-over-stdio — useful when an operato
 
 ---
 
-## THE OPERATOR CONSOLE (CLERK OF THE HOUSE)
+## THE OPERATOR CONSOLE
 
-The **operator console** is the Speaker's window into a session — how a human drops the Writ, receives escalations, and reads the Hansard. It is **not a specific product**. Any interactive session serves as the console: an agent CLI itself (Claude Code, Gemini CLI, etc.), a plain terminal, or a thin Politik CLI. The console is the Clerk of the House — it convenes and closes sessions and relays to the Speaker; it is not a Chamber participant.
+The **operator console** is the owner's window into a session — how a human opens a session, receives escalations, and reads the log. It is **not a specific product**. Any interactive session serves as the console: an agent CLI itself (Claude Code, Gemini CLI, etc.), a plain terminal, or a thin Politik CLI. It opens and closes sessions and relays to the owner; it is not a session participant.
 
 | Component | Role |
 |---|---|
-| Operator console | Speaker's window. Drops/closes the Writ. Any interactive session, incl. an agent CLI. Not the Chamber. |
+| Operator console | owner's window. Opens and closes sessions. Any interactive session, incl. an agent CLI. Not the Chamber. |
 | Chamber floor | The transport (git-based default, NATS an opt-in upgrade). The console has no listener here. |
 | Constituency | CLI agent process — spawns, works, disposes |
 
 ### What the console does
-- Drop the Writ (create and configure the session repo)
-- Receive Point of Order notifications (email / SCM)
-- Review the Hansard when the session prorogues
-- Intervene when a Point of Order escalates to the Speaker
+- Open the session (create and configure the session repo)
+- Receive escalation notifications (email / SCM)
+- Review the log when the session closes
+- Intervene when an escalation escalates to the owner
 
 ### What the console does not do
 - See real-time agent chatter — the Chamber floor is carried by the transport, not the console
@@ -303,7 +301,7 @@ The **operator console** is the Speaker's window into a session — how a human 
 | State location | The console session | Git repo |
 | Lifecycle | Long-lived (the human is present) | Spawn and dispose |
 
-The console is where the human is constitutionally present. The constituencies are where work happens and disposes. They coexist by design — the console never needs to tail the Chamber, because the Hansard is the session.
+The console is where the human is constitutionally present. The constituencies are where work happens and disposes. They coexist by design — the console never needs to tail the Chamber, because the log is the session.
 
 ---
 
@@ -408,19 +406,19 @@ Works on Linux and macOS. Windows requires WSLg (Windows 11 only, untested).
 
 ### Deadlock — a tie is the absence of a decision
 
-A Division that ties with quorum met is a **DEADLOCK**, not a rejection: the House
-could not decide, so recording a loss would be false. `politik division tally`
-detects the tie and **auto-suspends** the sitting with cause `DEADLOCK` (ADR-0004
+A vote that ties with quorum met is a **DEADLOCK**, not a rejection: the vote
+could not decide, so recording a loss would be false. `politik vote tally`
+detects the tie and **auto-suspends** the session with cause `DEADLOCK` (ADR-0004
 Proposal 4) rather than passing silently. Only AUTHORITY can supply the decision
-the House could not reach:
+the vote could not reach:
 
 ```sh
-politik division break --motion <id> --actor <speaker> --decide carry|reject
+politik vote break --motion <id> --actor <owner> --decide carry|reject
 ```
 
 The casting vote is a real vote — it flows through the ordinary tally, so the
-Motion is decided (carried or rejected) and every downstream reader, Assent
-included, sees a decided Division. The sitting resumes.
+Motion is decided (carried or rejected) and every downstream reader, enactment
+included, sees a decided vote. The session resumes.
 
 ### Session Termination Conditions
 
@@ -438,17 +436,17 @@ session:
   max_motions: 20                              # turns ceiling (optional)
   deadline: 2026-04-30T17:00:00-04:00          # wall-clock ceiling (optional)
   max_cost_usd: 5.00                           # cost ceiling (optional)
-  cost_warning_usd: 4.00                       # Speaker notified before ceiling (optional)
+  cost_warning_usd: 4.00                       # owner notified before ceiling (optional)
   deadline_action: escalate                    # what happens when any ceiling triggers
 ```
 
-**Cost ceiling** is the most critical guardrail for API key deployments. Without it an overnight proceeding can burn significant credits before anyone notices. With `max_cost_usd` set, the proceeding auto-suspends the moment it hits the limit and routes to the Speaker.
+**Cost ceiling** is the most critical guardrail for API key deployments. Without it an overnight proceeding can burn significant credits before anyone notices. With `max_cost_usd` set, the proceeding auto-suspends the moment it hits the limit and routes to the owner.
 
-**Cost warning** fires before the ceiling — giving the Speaker a heads-up to intervene, extend budget, or gracefully wind down. Same model as a low-fuel warning before the engine cuts out.
+**Cost warning** fires before the ceiling — giving the owner a heads-up to intervene, extend budget, or gracefully wind down. Same model as a low-fuel warning before the engine cuts out.
 
 ### SESSION_TIMEOUT — Trigger Tracking
 
-The `SESSION_TIMEOUT` Hansard record always names **which condition triggered** and the state of all other conditions at that moment:
+The `SESSION_TIMEOUT` log record always names **which condition triggered** and the state of all other conditions at that moment:
 
 ```markdown
 # SESSION_TIMEOUT
@@ -467,17 +465,17 @@ The `SESSION_TIMEOUT` Hansard record always names **which condition triggered** 
 
 ## In Flight at timeout
 - OPERATOR-2 mid-task: writing test suite (50% complete)
-- Motion MOTION-14 tabled but Division not yet called
+- Motion MOTION-14 tabled but vote not yet called
 
 ## Pending at timeout
 - MOTION-15 not yet tabled
-- Escalation ESC-003 awaiting Speaker ruling
+- Escalation ESC-003 awaiting owner ruling
 
 ## Nothing is lost
-All committed work is in the Hansard. To resume:
+All committed work is in the log. To resume:
   politik resume --session [session-id]
-To prorogue:
-  politik prorogue --session [session-id]
+To close:
+  politik close --session [session-id]
 ```
 
 Three trigger codes:
@@ -487,23 +485,23 @@ Three trigger codes:
 | Turns exhausted | `TRIGGER_TURNS` | `motions >= max_motions` |
 | Wall-clock deadline | `TRIGGER_DEADLINE` | `now >= deadline` |
 | Cost ceiling | `TRIGGER_COST` | `total_cost >= max_cost_usd` |
-| Speaker closed | `TRIGGER_SPEAKER` | `DISSOLVE` verb issued |
+| owner closed | `TRIGGER_SPEAKER` | `DISSOLVE` verb issued |
 
 **Protocol-specific defaults:**
 
 | Protocol mode | Default deadline_action |
 |---|---|
-| Constitutional | `DEADLINE_ESCALATE` — Speaker decides |
+| Constitutional | `DEADLINE_ESCALATE` — owner decides |
 | Darwinist | `DEADLINE_DISSOLVE` — incomplete = no winner, session void |
 | Authoritarian | `DEADLINE_SUSPEND` — AUTHORITY resumes when ready |
 | Ephemeral | `DEADLINE_DISSOLVE` — by definition time-boxed |
-| Immutable | `DEADLINE_ESCALATE` — Charter cannot be changed, Speaker must rule |
+| Immutable | `DEADLINE_ESCALATE` — Charter cannot be changed, owner must rule |
 
 ---
 
 ### SESSION LEDGER — Secretarial Cost and Token Tracking
 
-The Hansard is the session record. The LEDGER is the secretarial accounting record. They are separate files with separate purposes.
+The log is the session record. The LEDGER is the secretarial accounting record. They are separate files with separate purposes.
 
 **`LEDGER.md`** — one file per session repo, auto-committed by the engine after every motion closes. The Clerk role owns it.
 
@@ -515,7 +513,7 @@ The Hansard is the session record. The LEDGER is the secretarial accounting reco
 |---|---|---|---|---|---|---|---|---|
 | 01 | OPERATOR-1 | 3:02pm EDT Apr 9 | 45s | 1,842 | 347 | 1,200 | $0.008 | Scaffolded auth module |
 | 02 | OPERATOR-2 | 3:48pm EDT Apr 9 | 2m 12s | 3,104 | 891 | 2,800 | $0.019 | Wrote JWT integration |
-| 03 | MEMBER-1   | 4:15pm EDT Apr 9 | 38s | 922 | 203 | 800 | $0.004 | Filed Point of Order |
+| 03 | MEMBER-1   | 4:15pm EDT Apr 9 | 38s | 922 | 203 | 800 | $0.004 | Filed escalation |
 | — | SPEAKER    | 4:22pm EDT Apr 9 | — | — | — | — | — | Ruled: scope confirmed |
 | 04 | OPERATOR-1 | 4:30pm EDT Apr 9 | 1m 55s | 2,441 | 654 | 2,100 | $0.014 | Completed test suite |
 
@@ -529,7 +527,7 @@ The Hansard is the session record. The LEDGER is the secretarial accounting reco
 
 **Termination**
 - Trigger: TRIGGER_SPEAKER
-- Prorogued: 5:12pm EDT Apr 9, 2026
+- Closed: 5:12pm EDT Apr 9, 2026
 ```
 
 **Token data source:** The Anthropic API returns exact token counts in every response object — `input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens`. The engine reads these and writes them to LEDGER.md automatically. For Claude.ai conversations (non-API) token counts are estimated.
@@ -545,7 +543,7 @@ session:
 
 **Private ledger** — for sessions where cost data should not be publicly visible (commercial client work). Charter sets `ledger_visibility: private` and the engine writes to `.politik/LEDGER.md` which is in `.gitignore`.
 
-**Clerk role** — the engine process that auto-commits LEDGER.md entries. Not a human actor. Not an agent. The engine itself acting as session secretary. Speaker actions are logged at zero token cost (no API call fired).
+**Clerk role** — the engine process that auto-commits LEDGER.md entries. Not a human actor. Not an agent. The engine itself acting as session secretary. owner actions are logged at zero token cost (no API call fired).
 
 ---
 
@@ -555,19 +553,19 @@ For long-running proceedings across multiple days — or proceedings interrupted
 
 **Heartbeat detection:**
 
-The built mechanism is the CLI: `politik heartbeat` checks the timestamp of the last Hansard commit, and `politik heartbeat --suspend` marks the proceeding STALE once no commit has occurred within `heartbeat_timeout_hours`. Running that check on a schedule — a GitHub Actions workflow, hourly — is future automation (a scheduled-workflow layer is backlog; the architecture has no daemon of its own).
+The built mechanism is the CLI: `politik heartbeat` checks the timestamp of the last log commit, and `politik heartbeat --suspend` marks the proceeding STALE once no commit has occurred within `heartbeat_timeout_hours`. Running that check on a schedule — a GitHub Actions workflow, hourly — is future automation (a scheduled-workflow layer is backlog; the architecture has no daemon of its own).
 
 ```yaml
 session:
-  heartbeat_timeout_hours: 4      # if no Hansard commit in 4hrs → stale
+  heartbeat_timeout_hours: 4      # if no log commit in 4hrs → stale
   stale_action: suspend           # auto-suspend, not dissolve
 ```
 
-On stale detection the engine commits `STATE.json → state: STALE` (STALE is a state, not a suspension cause — ADR-0003) and a `SESSION_STALE` Hansard record. Agents check STATE.json before every action — they see STALE and stop immediately; `politik resume --actor <handle>` brings a stale sitting back to CONVENED.
+On stale detection the engine commits `STATE.json → state: STALE` (STALE is a state, not a suspension cause — ADR-0003) and a `SESSION_STALE` log record. Agents check STATE.json before every action — they see STALE and stop immediately; `politik resume --actor <handle>` brings a stale session back to CONVENED.
 
 **State snapshots:**
 
-Long proceedings commit a `STATE_SNAPSHOT` to Hansard at regular intervals — a complete picture of what is done, what is in flight, and what is pending.
+Long proceedings commit a `STATE_SNAPSHOT` to log at regular intervals — a complete picture of what is done, what is in flight, and what is pending.
 
 ```yaml
 session:
@@ -584,8 +582,8 @@ session:
 ## In Flight
 - OPERATOR-2 mid-task: writing test suite (50% complete)
 
-## Pending Divisions
-- Motion: use jest vs vitest — Division not yet called
+## Pending votes
+- Motion: use jest vs vitest — vote not yet called
 
 ## Blocked
 - Waiting on AUTHORITY ruling: escalation filed 13:42
@@ -601,7 +599,7 @@ session:
 politik resume --session cordfuse/politik-PROJ-112
 ```
 
-The tool reads the last `STATE_SNAPSHOT` from Hansard, reconstructs the session context, and passes it to newly spawned agents as their initialisation prompt. They continue from the checkpoint. The key insight: **the Hansard is the session, not the agent process.** Losing agents does not lose the proceeding. New agents are given the Hansard context and continue.
+The tool reads the last `STATE_SNAPSHOT` from log, reconstructs the session context, and passes it to newly spawned agents as their initialisation prompt. They continue from the checkpoint. The key insight: **the log is the session, not the agent process.** Losing agents does not lose the proceeding. New agents are given the log context and continue.
 
 ---
 
@@ -637,69 +635,69 @@ A standalone global repo per domain at the org level — `politik-cortex-[name]`
 ```
 org/politik-cortex-[name]     ← global layer (v0.9.x)
 ├── actors/
-│   ├── steve-k.md            ← actor capability profile — auto-updated on prorogation
+│   ├── steve-k.md            ← actor capability profile — auto-updated on closing
 │   └── claude-opus.md        ← machine actor profile
 ├── sessions/
-│   ├── PROJ-101.md           ← key decisions, auto-committed on prorogation
+│   ├── PROJ-101.md           ← key decisions, auto-committed on closing
 │   └── PROJ-102.md
 ├── constraints/
 │   └── sprint-2026-04.md     ← inherited constraints for this sprint
 └── CHARTER.md                ← org-wide defaults inherited by all child nodes
 ```
 
-Every time a session prorogues, the engine auto-commits a decisions summary and observed actor performance back to the global layer. Future sessions query it at Writ Drop. Actor profiles self-improve with every session. Cryptographically linked. No manual curation required.
+Every time a session closes, the engine auto-commits a decisions summary and observed actor performance back to the global layer. Future sessions query it at session opening. Actor profiles self-improve with every session. Cryptographically linked. No manual curation required.
 
 Full design in THE POLITIK TREE section.
 
 **What ships in early development builds instead:**
-Agents initialised with Hansard context from their own session only. Cross-session memory declared as a known early-build limitation. Operators who need it can manually include prior decision summaries in the session prompt at Writ Drop as a workaround until v0.9.x ships.
+Agents initialised with log context from their own session only. Cross-session memory declared as a known early-build limitation. Operators who need it can manually include prior decision summaries in the session prompt at session opening as a workaround until v0.9.x ships.
 
 
 
 
 ### Single-Player Sessions — QUORUM: 1
 
-A single agent running under a governed protocol is not collaboration — it is **structured self-discipline**. The Charter constrains what the agent can do, forces it to commit all reasoning to Hansard, and requires escalation when it hits boundaries it cannot resolve alone. The governance layer works even with one actor because the constraint is on the process, not the headcount.
+A single agent running under a governed protocol is not collaboration — it is **structured self-discipline**. The Charter constrains what the agent can do, forces it to commit all reasoning to log, and requires escalation when it hits boundaries it cannot resolve alone. The governance layer works even with one actor because the constraint is on the process, not the headcount.
 
 Valid single-agent use cases:
 
 | Protocol | Single-agent value |
 |---|---|
-| Auditor | One agent reviews a codebase, commits findings to Hansard, escalates anything it cannot classify |
-| Pre-registration | One agent locks a hypothesis, runs analysis, cannot alter methodology without Speaker approval |
-| Replication Crisis | One agent attempts to replicate a finding, Hansard records every step |
-| Writer/Drafter | One agent produces structured output under defined Standing Orders, no scope creep without escalation |
+| Auditor | One agent reviews a codebase, commits findings to log, escalates anything it cannot classify |
+| Pre-registration | One agent locks a hypothesis, runs analysis, cannot alter methodology without owner approval |
+| Replication Crisis | One agent attempts to replicate a finding, log records every step |
+| Writer/Drafter | One agent produces structured output under defined Charter, no scope creep without escalation |
 
 `QUORUM: 1` is a valid explicit Charter configuration. It is not a degenerate case — it is a legitimate session type where the governance value is audit trail and structured constraint, not multi-agent debate.
 
 ```yaml
 session:
   quorum: 1                # this alone declares a single-player session
-  escalation: enabled      # Speaker still reachable
+  escalation: enabled      # owner still reachable
 ```
 
-The Hansard is still required — recording is not optional in any non-Ephemeral
+The log is still required — recording is not optional in any non-Ephemeral
 protocol, so a single-player session needs no flag to opt into it.
 
 `mode` and `record_mode` belong to `protocol:` (see POLITIK-ARCHITECTURE.md
 § Protocol Schema Format) and are **not** session-level keys. See ADR-0002.
 
-### Minimum Cast — Enforced at Writ Drop
+### Minimum Cast — Enforced at session opening
 
-Each protocol declares its minimum viable cast. The engine enforces this at Writ Drop — before the session starts. If the minimum cast is not met, the session never opens.
+Each protocol declares its minimum viable cast. The engine enforces this at session opening — before the session starts. If the minimum cast is not met, the session never opens.
 
-**Why Writ Drop enforcement, not runtime enforcement:**
+**Why session opening enforcement, not runtime enforcement:**
 
-Runtime discovery of a missing role means invalid state with work already committed to Hansard. That creates ambiguous, potentially corrupted output. Hard fail at Writ Drop keeps the session substrate clean — either the session opens fully valid or it does not open at all.
+Runtime discovery of a missing role means invalid state with work already committed to log. That creates ambiguous, potentially corrupted output. Hard fail at session opening keeps the session substrate clean — either the session opens fully valid or it does not open at all.
 
 ```
-Writ Drop validation:
+session opening validation:
     Charter parsed
         ↓
     Minimum cast checked against assigned constituencies
         ↓
     PASS → session opens, STATE.json → state: CONVENED
-    FAIL → SESSION_INVALID committed to Hansard
+    FAIL → SESSION_INVALID committed to log
             session never opens
             error specifies which roles are missing
 ```
@@ -709,46 +707,39 @@ Writ Drop validation:
 Each protocol definition declares its minimum viable cast. Examples:
 
 ```yaml
-# Parliamentary Democracy
+# majority-vote
 minimum_cast:
-  AUTHORITY: 1      # Speaker required — no session without human authority
-  OPERATOR: 2       # At least two Ministers to debate
-  MEMBER: 0         # Optional
-  OBSERVER: 0       # Optional
-quorum: 2           # Minimum actors for a valid Division
+  AUTHORITY: 1      # owner required — no session without human authority
+  OPERATOR: 1       # at least one actor to do the work
+quorum: 2           # minimum votes cast for a valid decision
 
-# Elimination Tournament
+# elimination-rounds
 minimum_cast:
-  OPERATOR: 2       # Cannot have last-one-standing with one player
+  AUTHORITY: 1
+  OPERATOR: 2       # cannot have a last one standing with one player
 quorum: 2
 
-# Monarchy
+# adversarial-review
 minimum_cast:
-  AUTHORITY: 1      # The Monarch required
-  OPERATOR: 1       # At least one minister
-quorum: 1           # The Monarch alone can decree
+  AUTHORITY: 1
+  OPERATOR: 1       # the proposing side
+  DELEGATE: 1       # the opposing side
+quorum: 2
 
-# Peer Review
+# One person working alone
 minimum_cast:
-  AUTHORITY: 1      # Editor required
-  OPERATOR: 2       # Minimum two reviewers
-  MEMBER: 1         # Author required
-quorum: 3
-
-# Solo Auditor (QUORUM: 1)
-minimum_cast:
-  MEMBER: 1         # The auditing agent
+  AUTHORITY: 1
 quorum: 1
 ```
 
-### SESSION_INVALID — Hansard Record Type
+### SESSION_INVALID — log Record Type
 
-When a session fails minimum cast validation at Writ Drop, the following record is committed to Hansard before the session closes:
+When a session fails minimum cast validation at session opening, the following record is committed to log before the session closes:
 
 ```markdown
 # SESSION_INVALID
 
-**Timestamp:** [Writ Drop attempt time]
+**Timestamp:** [session opening attempt time]
 **Protocol:** [protocol name]
 **Reason:** Minimum cast not met
 
@@ -756,15 +747,15 @@ When a session fails minimum cast validation at Writ Drop, the following record 
 - OPERATOR: required 2, assigned 0
 - AUTHORITY: required 1, assigned 0
 
-**Resolution:** Assign the missing constituencies and re-drop the Writ.
+**Resolution:** Assign the missing constituencies and open the session again.
 Session has not started. No session state has been written.
 ```
 
-This gives the Speaker a clean, auditable record of why the session failed to open.
+This gives the owner a clean, auditable record of why the session failed to open.
 
 ### Degraded Sessions — quorum_override
 
-In some circumstances a Speaker may wish to proceed with a reduced cast — acknowledging the degraded configuration explicitly. This is the machine equivalent of a parliamentary session where members are absent but quorum is still technically met.
+In some circumstances an owner may wish to proceed with a reduced cast — acknowledging the degraded configuration explicitly. This is the machine equivalent of a meeting where members are absent but quorum is still technically met.
 
 ```yaml
 session:
@@ -774,11 +765,11 @@ session:
 ```
 
 `quorum_override` requires:
-- Explicit `quorum_override_reason` committed to Hansard
+- Explicit `quorum_override_reason` committed to log
 - AUTHORITY acknowledgement
-- Cannot override `minimum_cast` for AUTHORITY itself — a session with no Speaker cannot proceed under any configuration
+- Cannot override `minimum_cast` for AUTHORITY itself — a session with no owner cannot proceed under any configuration
 
-The override is always visible in the Hansard. It cannot be hidden. Any reviewer of the session record will see that it ran in degraded mode and why.
+The override is always visible in the log. It cannot be hidden. Any reviewer of the session record will see that it ran in degraded mode and why.
 
 ---
 
@@ -786,7 +777,7 @@ The override is always visible in the Hansard. It cannot be hidden. Any reviewer
 
 ### The Problem
 
-A failed agent action looks identical in the Hansard whether the agent made a bad decision or whether a GitHub Secret expired. Without fault attribution, Politik cannot distinguish actor failure from infrastructure failure. An innocent actor would be unfairly penalised — demotion triggers, performance record damaged — for something entirely outside their control.
+A failed agent action looks identical in the log whether the agent made a bad decision or whether a GitHub Secret expired. Without fault attribution, Politik cannot distinguish actor failure from infrastructure failure. An innocent actor would be unfairly penalised — demotion triggers, performance record damaged — for something entirely outside their control.
 
 ### Fault Types
 
@@ -794,12 +785,12 @@ Every failed action must be classified before it touches the actor's record:
 
 | Fault type | Code | Meaning | Actor penalised? |
 |---|---|---|---|
-| Actor fault | `FAULT_ACTOR` | Bad logic, wrong output, Standing Orders violation | Yes |
+| Actor fault | `FAULT_ACTOR` | Bad logic, wrong output, Charter violation | Yes |
 | Infrastructure fault | `FAULT_INFRA` | Secret expired, pipeline misconfigured, API outage, rate limit | No |
 | External fault | `FAULT_EXTERNAL` | Dependency registry down, network partition, third-party API failure | No |
-| Ambiguous | `FAULT_AMBIGUOUS` | Cannot determine — escalates to Speaker for ruling | Pending |
+| Ambiguous | `FAULT_AMBIGUOUS` | Cannot determine — escalates to owner for ruling | Pending |
 
-### SESSION_FAULT Hansard Record
+### SESSION_FAULT log Record
 
 ```markdown
 # SESSION_FAULT
@@ -811,14 +802,14 @@ Every failed action must be classified before it touches the actor's record:
                   secret name mismatch in workflow config
 **Actor penalised:** No — infrastructure fault, actor blameless
 **Resolution path:** PATH_B — human required
-**Status:** SESSION_SUSPENDED — awaiting Speaker resolution
+**Status:** SESSION_SUSPENDED — awaiting owner resolution
 ```
 
 ### Three Resolution Paths
 
 **PATH_A — Auto-recoverable**
 
-Transient failure — rate limit, temporary outage, secret rotation in progress. Engine retries after configurable delay. No Speaker intervention required. FAULT committed to Hansard with `auto_retry: true`. If retry succeeds, `FAULT_RESOLVED_AUTO` committed. If retry exhausted, escalates to PATH_B.
+Transient failure — rate limit, temporary outage, secret rotation in progress. Engine retries after configurable delay. No owner intervention required. FAULT committed to log with `auto_retry: true`. If retry succeeds, `FAULT_RESOLVED_AUTO` committed. If retry exhausted, escalates to PATH_B.
 
 ```yaml
 fault_handling:
@@ -829,7 +820,7 @@ fault_handling:
 
 **PATH_B — Human required**
 
-Infrastructure misconfiguration that only a human can fix — expired secret, wrong secret name, broken workflow YAML, invalid credentials. Session auto-suspends. Speaker notified via GitHub Actions. Human fixes the infrastructure. Speaker commits `FAULT_RESOLVED` to Hansard. Session resumes from last STATE_SNAPSHOT.
+Infrastructure misconfiguration that only a human can fix — expired secret, wrong secret name, broken workflow YAML, invalid credentials. Session auto-suspends. owner notified via GitHub Actions. Human fixes the infrastructure. owner commits `FAULT_RESOLVED` to log. Session resumes from last STATE_SNAPSHOT.
 
 ```markdown
 # FAULT_RESOLVED
@@ -850,13 +841,13 @@ Critical infrastructure damage that cannot be repaired within the session — ca
 **Fault type:** FAULT_INFRA — CRITICAL
 **What occurred:** Agent executed rebase on protected branch.
                   Managed repo history corrupted.
-**Session status:** PROROGUED — irrecoverable
+**Session status:** CLOSED — irrecoverable
 **Managed repo:** ISOLATED — no further commits until human review
 **Recovery options:**
   - git reflog may recover pre-rebase state (git feature, not Politik)
   - Branch protection on main would have prevented this — 
     recommend enabling for future sessions
-**Forensic record:** Complete Hansard preserved. See LEDGER.md
+**Forensic record:** Complete log preserved. See LEDGER.md
                      for full action timeline.
 ```
 
@@ -865,24 +856,24 @@ Critical infrastructure damage that cannot be repaired within the session — ca
 Politik does not repair destroyed git history. It cannot. What it does:
 
 - **Limits blast radius** — commit-every-change rule maximises reflog entries
-- **Branch protection Standing Orders** — Charter should declare managed repo main as protected; agents work feature branches only
-- **Forensic record** — Hansard tells you what happened, by whom, when, and why — even if the code is gone
+- **Branch protection Charter** — Charter should declare managed repo main as protected; agents work feature branches only
+- **Forensic record** — log tells you what happened, by whom, when, and why — even if the code is gone
 - **Fault attribution** — the actor is not blamed for infrastructure failure
 
 Git's own `reflog` is the recovery mechanism for destroyed history. Politik maximises the number of recovery points through its commit discipline. It cannot reconstruct what was never committed.
 
 ---
 
-## ACTOR HIRE AND FIRE — VIRTUE/VICE MATRIX
+## ACTOR HIRE AND FIRE — GOOD AND BAD FAITH
 
 ### The HIRE Verb
 
-Bringing a new actor into a convened proceeding requires an explicit HIRE action committed to Hansard:
+Bringing a new actor into a convened proceeding requires an explicit HIRE action committed to log:
 
 ```yaml
 HIRE:
   who_can: [AUTHORITY, OPERATOR]  # OPERATOR requires AUTHORITY witness
-  committed_to: Hansard immediately
+  committed_to: log immediately
   effective: next_motion
   required_fields:
     - hiring_actor
@@ -897,38 +888,38 @@ Charter can optionally require:
 hire_policy:
   require_qualifications: true     # stated reason must reference capabilities
   require_alternatives_considered: true  # were others evaluated?
-  authority_veto_window_motions: 2       # Speaker can reverse within N motions
+  authority_veto_window_motions: 2       # owner can reverse within N motions
 ```
 
-### The Four-Quadrant Virtue/Vice Matrix
+### The Four-Quadrant Good/Bad Faith Matrix
 
-Every HIRE and FIRE involves two actors — the one doing it and the one it's done to. Each can be virtuous or vicious. The outcomes are different in every quadrant:
+Every HIRE and FIRE involves two actors — the one doing it and the one it's done to. Each can act in good or bad faith. The outcomes are different in every quadrant:
 
-| Hirer/Firer | Hire-ee/Fire-ee | Pattern | Hansard signal |
+| Hirer/Firer | Hire-ee/Fire-ee | Pattern | log signal |
 |---|---|---|---|
-| Virtuous | Virtuous | Clean — merit-based | Performance record supports the decision |
-| Virtuous | Vicious | Legitimate | Violations in Hansard justify it |
-| **Vicious** | **Virtuous** | **The problem** | High performance record + sudden EXIT or HIRE of loyalist |
-| Vicious | Vicious | Chaos | Multiple violations, poor output across the board |
+| Good faith | Good faith | Clean — merit-based | Performance record supports the decision |
+| Good faith | Bad faith | Legitimate | Violations in log justify it |
+| **Bad faith** | **Good faith** | **The problem** | High performance record + sudden EXIT or HIRE of loyalist |
+| Bad faith | Bad faith | Chaos | Multiple violations, poor output across the board |
 
-### The Vicious Hirer / Virtuous Fire-ee Pattern
+### The Bad-Faith Hirer / Good-Faith Fire-ee Pattern
 
 The most dangerous quadrant. A narcissistic AUTHORITY fires a high-performing actor because they were inconvenient, or hires a less-qualified loyalist over a better candidate.
 
-**The Hansard makes this visible:**
+**The log makes this visible:**
 
 ```markdown
-# FIRE — Hansard entry
+# FIRE — log entry
 Actor: AUTHORITY
 Action: EXPEL
 Target: OPERATOR-2
 Reason stated: "Poor alignment with session goals"
-Exit type: EXIT_SPEAKER
+Exit type: EXIT_OWNER
 
 # OPERATOR-2 performance record (prior 12 motions):
 # Motions accepted: 11 of 12
 # Escalations filed against: 0
-# Divisions won: 8 of 8
+# votes won: 8 of 8
 # Demotion triggers hit: 0
 
 # HIRE — 2 motions later
@@ -941,20 +932,21 @@ Stated reason: "Strong alignment with session goals"
 # OPERATOR-3 performance record (next 10 motions):
 # Motions accepted: 3 of 10
 # Escalations filed against: 4
-# Divisions won: 1 of 6
+# votes won: 1 of 6
 
-# The Hansard has receipts.
+# The log has receipts.
 # The contradiction between the stated reason and the performance
 # record is permanent, attributed, and publicly readable.
 ```
 
-### Why This Matters for the Human Flaw Thesis
+### Why This Matters
 
-Hiring and firing under the influence of Pride (I won't tolerate someone better than me), Envy (their success threatens mine), Tribalism (loyalty over merit), or Hubris (I don't need to justify my decisions) are among the most destructive governance failures in human organisations.
+Hiring loyalists and firing threats is one of the oldest ways a group is captured.
+Under `majority-vote` an owner cannot remove anyone without a carried vote; under
+`single-decider` they can, but every removal is attributed, with its stated reason,
+next to the performance record that contradicts it.
 
-Machine actors don't hire loyalists. They don't fire threats. They don't build personal patronage networks. A Politik session where an OPERATOR cannot HIRE without AUTHORITY witness and stated reason on record — and where every hire and fire is permanently attributed in the Hansard — creates accountability that most human organisations never achieve.
-
-The Hansard doesn't prevent bad hiring. It makes bad hiring undeniable and permanent.
+The log doesn't prevent bad hiring. It makes bad hiring undeniable and permanent.
 
 ---
 
@@ -972,31 +964,31 @@ A conventional git log tells you what changed and when. It tells you nothing abo
 - Whether the acting agent was within its mandate
 - What it cost in tokens, time, and compute
 
-The Hansard tells you all of that. Combined with the git log of the managed repo — which the Hansard references by commit hash — you have a complete forensic picture that no other tool produces.
+The log tells you all of that. Combined with the git log of the managed repo — which the log references by commit hash — you have a complete forensic picture that no other tool produces.
 
 ### Post-Mortem Investigation Protocol
 
 ```yaml
 protocol: incident_investigation
 domain: software_forensics
-mode: Constitutional  # immutable Charter, human-led investigation
+# immutable Charter, human-led investigation
 
 roles:
   AUTHORITY:    Lead Investigator (human, neutral party)
-  OPERATOR:     Technical Analyst (reads Hansard and git log)
+  OPERATOR:     Technical Analyst (reads log and git log)
   MEMBER:       Witness Agent (answers questions about its own actions)
   OBSERVER:     Auditor (read-only, produces signed attestation)
 
 session_rules:
   managed_repo: read_only      # investigators never touch the evidence
-  hansard_access: read_only    # the Hansard IS the evidence
+  hansard_access: read_only    # the log IS the evidence
   new_commits: findings_only   # only the investigation report is written
 ```
 
 **What investigators read:**
 
 ```
-HANSARD.md          ← complete attributed action log
+LOG.md          ← complete attributed action log
 LEDGER.md           ← cost and timing per action (was the agent rushing?)
 SESSION_FAULT.*     ← what failures occurred and why
 STATE_SNAPSHOT.*    ← what the session knew at each checkpoint
@@ -1011,7 +1003,7 @@ motions/            ← what was proposed and what actually happened
 
 ## Timeline reconstruction
 14:02  OPERATOR-1 tabled MOTION-07 — deploy to staging
-14:03  Division called — passed 2-0
+14:03  vote called — passed 2-0
 14:04  OPERATOR-1 executed deployment
 14:04  SESSION_FAULT — FAULT_INFRA — secret STAGING_KEY expired
 14:04  Session auto-suspended
@@ -1029,10 +1021,10 @@ Automated secret health check added to quorum-check.yml.
 
 ### The Chain of Custody Property
 
-An investigation session that reads the Hansard of a prior session maintains chain of custody automatically:
+An investigation session that reads the log of a prior session maintains chain of custody automatically:
 
-- Investigators never modify evidence — they read Hansard, commit findings only
-- All investigator actions are themselves recorded in the investigation Hansard
+- Investigators never modify evidence — they read log, commit findings only
+- All investigator actions are themselves recorded in the investigation log
 - The investigation is attributed, timestamped, and immutable
 - Multiple independent investigations of the same incident produce comparable records
 
@@ -1044,13 +1036,13 @@ When a production incident occurs:
 
 ```
 1. Open Politik Forensics session on the incident
-2. Agents read the failed session's Hansard
+2. Agents read the failed session's log
 3. Cross-reference with managed repo git log by commit hash
 4. SESSION_FAULT records show fault attribution already done
 5. LEDGER shows cost and timing — was the agent rushing?
    (high tokens, low elapsed = skipping steps)
 6. Motion records show what was approved and by whom
-7. Division records show who voted for the failing change
+7. vote records show who voted for the failing change
 8. Investigation report committed — permanent, attributed, auditable
 ```
 
@@ -1066,7 +1058,7 @@ protocols:
   - Regression Archaeology   # when did this bug get introduced?
 ```
 
-The Hansard is the chain of custody. The git log is the evidence. Politik is the court.
+The log is the chain of custody. The git log is the evidence. Politik is the court.
 
 ---
 
@@ -1076,41 +1068,41 @@ The Hansard is the chain of custody. The git log is the evidence. Politik is the
 
 Jira's primary value proposition is a centralised record of who did what on a software project.
 
-Politik produces a superior version of that record as a **zero-overhead side effect of running governed agent sessions**. Nobody updates it. Nobody logs time. Nobody links the commit. It is all there because it cannot be otherwise — the Hansard is append-only and every action is attributed.
+Politik produces a superior version of that record as a **zero-overhead side effect of running governed agent sessions**. Nobody updates it. Nobody logs time. Nobody links the commit. It is all there because it cannot be otherwise — the log is append-only and every action is attributed.
 
 The difference is profound:
 
 **Jira** is a database humans are required to keep updated.
-**Hansard** is a database that is impossible to not keep updated.
+**log** is a database that is impossible to not keep updated.
 
 ### Feature Comparison
 
 | Jira feature | How humans do it | How Politik does it automatically |
 |---|---|---|
-| Ticket title | Developer types it | Motion title in Hansard |
+| Ticket title | Developer types it | Motion title in log |
 | Description | Developer writes it | Motion body |
-| Assignee | Someone assigns it | Actor constituency from Writ Drop |
+| Assignee | Someone assigns it | Actor constituency from session opening |
 | Status updates | Developer manually changes | STATE.json updates on every action |
 | Time logged | Developer estimates and enters | LEDGER — exact elapsed per motion |
-| Comments | Developer writes | Every Hansard entry — attributed, timestamped |
-| Linked commits | Developer manually links | Every Hansard entry references commit hash |
-| Code reviewer | Someone assigns | Division record — who approved, vote outcome |
-| Escalation/blocker | Developer flags | ESCALATION verb — auto-notifies Speaker |
+| Comments | Developer writes | Every log entry — attributed, timestamped |
+| Linked commits | Developer manually links | Every log entry references commit hash |
+| Code reviewer | Someone assigns | vote record — who approved, vote outcome |
+| Escalation/blocker | Developer flags | ESCALATION verb — auto-notifies owner |
 | Cost tracking | Finance estimates | LEDGER — actual token cost per motion |
-| Ticket closed | Developer manually closes | Prorogation — automatic on session end |
+| Ticket closed | Developer manually closes | Closing — automatic on session end |
 
 ### What Politik Produces That Jira Never Could
 
 | Capability | Description |
 |---|---|
 | Why the decision was made | Motion reasoning — not just what changed but the full context |
-| Who approved it and how | Division record — attributed votes, not just "approved" |
+| Who approved it and how | vote record — attributed votes, not just "approved" |
 | What alternatives were rejected | Prior motions that failed — the full deliberation trail |
 | Fault attribution | FAULT_ACTOR vs FAULT_INFRA — was it the agent or the infrastructure? |
 | Cost per decision | Token cost and elapsed time per motion from LEDGER |
 | Agent performance record | Full motion history per constituency across the session |
 | Governance trail | Which protocol governed which decision |
-| Vice detection | Hansard pattern analysis for bad faith PROMOTE, FIRE, HIRE |
+| Bad-faith detection | log pattern analysis for bad faith PROMOTE, FIRE, HIRE |
 
 ### Story Points vs LEDGER
 
@@ -1126,7 +1118,7 @@ No estimation. No debate. Actual measured data that improves with every session 
 
 ### Structural Advantage
 
-Jira's data quality depends on human discipline — developers must manually enter and maintain records. The Hansard's data quality is architectural — agents cannot act without recording. This is not a feature comparison. It is a category difference in how project records are produced.
+Jira's data quality depends on human discipline — developers must manually enter and maintain records. The log's data quality is architectural — agents cannot act without recording. This is not a feature comparison. It is a category difference in how project records are produced.
 
 ### Jira Integration
 
@@ -1136,15 +1128,15 @@ Politik can integrate with existing Jira installations:
 integrations:
   jira:
     enabled: true
-    sync_on: prorogation        # push session summary to Jira on close
-    create_ticket: writ_drop    # create Jira ticket when Writ is dropped
+    sync_on: closing        # push session summary to Jira on close
+    create_ticket: session_opened    # create a Jira ticket when the session opens
     update_status: state_change # sync STATE.json to Jira status
     link_commits: hansard       # auto-link all commit hashes
     log_time: ledger            # push LEDGER elapsed to Jira time tracking
-    close_ticket: prorogation   # close Jira ticket on prorogation
+    close_ticket: closing   # close Jira ticket on closing
 ```
 
-This allows Politik to coexist with existing project management infrastructure. The Hansard auto-populates Jira with attributed, timestamped records.
+This allows Politik to coexist with existing project management infrastructure. The log auto-populates Jira with attributed, timestamped records.
 
 ---
 
@@ -1154,9 +1146,9 @@ Every session has three governance tiers:
 
 | Tier | Mechanism | Trigger |
 |---|---|---|
-| Standing Orders | Self-executing statute | Always checked first |
-| Deputy Speaker | Delegated agent proxy | Standing Orders silent |
-| Speaker | Human intervention | Deputy absent or overruled |
+| Charter | Self-executing statute | Always checked first |
+| deputy owner | Delegated agent proxy | Charter silent |
+| owner | Human intervention | Deputy absent or overruled |
 
 ### Promotion and Demotion — Full Doctrine
 
@@ -1171,7 +1163,7 @@ Promotion and demotion are not freely available verbs. The hierarchy of who hold
 | `MEMBER` | Cannot promote | Cannot demote |
 | `OBSERVER` | Cannot promote | Cannot demote |
 
-An OPERATOR cannot promote another OPERATOR. An OPERATOR cannot demote another OPERATOR. Lateral role changes require AUTHORITY. This prevents coalition capture — two OPERATORs cannot conspire to elevate a third to shift a Division majority without the Speaker's knowledge.
+An OPERATOR cannot promote another OPERATOR. An OPERATOR cannot demote another OPERATOR. Lateral role changes require AUTHORITY. This prevents coalition capture — two OPERATORs cannot conspire to elevate a third to shift a vote majority without the owner's knowledge.
 
 **Auto-Promotion — Charter Config:**
 
@@ -1199,66 +1191,66 @@ governance:
     authority_veto: true
 ```
 
-Auto-demotion is the mirror of auto-promotion. Consistently failing to produce accepted output is grounds for trust reduction. This is the machine equivalent of a Minister losing the confidence of the House.
+Auto-demotion is the mirror of auto-promotion. Consistently failing to produce accepted output is grounds for trust reduction. It is the machine equivalent of losing the team's confidence.
 
 **What happens to in-flight work at role change:**
 
-- **Promotion mid-motion:** Actor finishes the current motion at their old trust level. New verbs available from next motion onward. Promotion is committed to Hansard immediately but effective next motion — no ambiguity about which rules governed which output.
-- **Demotion mid-motion:** Same. Actor completes current motion at old trust level. Demotion effective from next action. Not retroactive — prior Hansard entries retain the role label they were committed under. Hansard is immutable.
+- **Promotion mid-motion:** Actor finishes the current motion at their old trust level. New verbs available from next motion onward. Promotion is committed to log immediately but effective next motion — no ambiguity about which rules governed which output.
+- **Demotion mid-motion:** Same. Actor completes current motion at old trust level. Demotion effective from next action. Not retroactive — prior log entries retain the role label they were committed under. log is immutable.
 
-**Prior Hansard entries after role change:**
+**Prior log entries after role change:**
 
-Hansard entries are immutable. A MEMBER promoted to OPERATOR retains all prior entries labelled as MEMBER. This is correct and intentional — the record shows the actor's trust level at the time of each action. Auditors can see exactly when a role change occurred and what came before and after.
+log entries are immutable. A MEMBER promoted to OPERATOR retains all prior entries labelled as MEMBER. This is correct and intentional — the record shows the actor's trust level at the time of each action. Auditors can see exactly when a role change occurred and what came before and after.
 
 **Bad Faith PROMOTE — Defence Mechanism:**
 
-An OPERATOR promoting a friendly MEMBER to shift a Division majority is a form of bad faith manipulation. The defences:
+An OPERATOR promoting a friendly MEMBER to shift a vote majority is a form of bad faith manipulation. The defences:
 
-- AUTHORITY witness required for all promotions — Speaker must see it happen
-- Promotion committed to Hansard immediately — full visibility
-- `authority_veto: true` gives the Speaker a window to reverse a promotion before the new verbs are exercised
-- Hansard pattern detection: if a promotion is followed immediately by a Division where the newly promoted actor's vote is decisive — that sequence is auditable and flagged
+- AUTHORITY witness required for all promotions — owner must see it happen
+- Promotion committed to log immediately — full visibility
+- `authority_veto: true` gives the owner a window to reverse a promotion before the new verbs are exercised
+- log pattern detection: if a promotion is followed immediately by a vote where the newly promoted actor's vote is decisive — that sequence is auditable and flagged
 
 ```yaml
 governance:
   auto_promotion:
     authority_veto: true
-    authority_veto_window_motions: 2   # Speaker has 2 motions to reverse
+    authority_veto_window_motions: 2   # owner has 2 motions to reverse
 ```
 
 **The AUTHORITY ceiling:**
 
-AUTHORITY is constitutionally locked to human. This is not a technical limitation — it is a deliberate design choice. The framework is species-agnostic at every other role level. AUTHORITY is the one exception. The Speaker must be human because the Speaker is the last line of appeal when the system fails, and the system will fail in ways that require human judgement to resolve.
+AUTHORITY is constitutionally locked to human. This is not a technical limitation — it is a deliberate design choice. The framework is species-agnostic at every other role level. AUTHORITY is the one exception. The owner must be human because the owner is the last line of appeal when the system fails, and the system will fail in ways that require human judgement to resolve.
 
 When AI systems reach a level of verified trustworthiness that justifies removing this constraint — the architecture supports it. The CANON layer will not need to change. The constitutional rule simply stops applying. The framework is ready for that day. We are not there yet.
 
 ### Constitutional Capture — When AUTHORITY is the Corruptor
 
-Every defence mechanism in Politik assumes the Speaker is neutral. Disputed exit flows escalate to the Speaker. Promotion vetoes sit with the Speaker. Hung Parliament routing goes to the Speaker. Voluntold detection auto-notifies the Speaker.
+Every defence mechanism in Politik assumes the owner is neutral. Disputed exit flows escalate to the owner. Promotion vetoes sit with the owner. tied votes go to the owner. Voluntold detection auto-notifies the owner.
 
-If the Speaker is the source of corruption — all of those mechanisms route directly to the problem. The system does not just fail. It actively assists the corruption.
+If the owner is the source of corruption — all of those mechanisms route directly to the problem. The system does not just fail. It actively assists the corruption.
 
 **This is Constitutional Capture — the hardest failure mode in the architecture.**
 
 Historical examples span every governance domain: republics where executive power was gradually concentrated until the constitution became advisory, scientific institutions where a dominant researcher suppressed dissenting findings through funding control, corporations where a board captured by the CEO rubber-stamped decisions contrary to shareholder interest. The pattern is universal. The mechanism is always the same — AUTHORITY uses legitimately held powers to remove actors who would check those powers, and promotes actors who will not.
 
-**The seven sins at the AUTHORITY level:**
+**How an owner acts in bad faith:**
 
-| Sin | AUTHORITY failure mode |
+| Pattern | What it looks like |
 |---|---|
-| **Pride** | Refusing to accept Division results that contradict their position |
-| **Wrath** | Demoting or expelling actors who dissent or outperform |
-| **Greed** | Using session mandate to enrich preferred actors or constituencies |
-| **Envy** | Surrounding themselves with poorly qualified actors whose competence does not threaten |
-| **Sloth** | Enforcing Standing Orders selectively against enemies, ignoring violations by allies |
-| **Tribalism** | Promoting based on loyalty to AUTHORITY rather than merit or session goals |
-| **Hubris** | Declaring their own actions exempt from Charter constraints |
+| **Ignoring results** | Refusing to accept vote results that contradict their position |
+| **Punishing dissent** | Demoting or expelling actors who dissent or outperform |
+| **Favouring allies** | Using session mandate to enrich preferred actors or constituencies |
+| **Avoiding competence** | Surrounding themselves with poorly qualified actors whose competence does not threaten |
+| **Selective enforcement** | Enforcing Charter selectively against enemies, ignoring violations by allies |
+| **Loyalty over merit** | Promoting based on loyalty to AUTHORITY rather than merit or session goals |
+| **Self-exemption** | Declaring their own actions exempt from Charter constraints |
 
 **Why this is structurally worse than bad-faith actors below AUTHORITY:**
 
 A corrupt OPERATOR can be expelled. A corrupt MEMBER can be demoted. The appeal path runs upward to AUTHORITY. When AUTHORITY is the corruptor there is no appeal path. The system has no mechanism above AUTHORITY by design — that is what makes the role constitutional.
 
-**Three mitigations — declared in the Charter and enforced by the engine.** The Witness Council and consensus-suspension declarations are parsed from the Charter and enforced through `politik crisis file | check | review`; the DELEGATE challenge through `politik challenge`:
+**Three mitigations — declared in the Charter and enforced by the engine.** The Witness Council and consensus-suspension declarations are parsed from the Charter and enforced through `politik misconduct report | check | review`; the DELEGATE challenge through `politik challenge`:
 
 **1. Witness Council**
 
@@ -1267,10 +1259,10 @@ governance:
   witness_council:
     enabled: true
     roles: [OBSERVER]        # designated constitutional witnesses
-    can_file: CONSTITUTIONAL_CRISIS
+    can_file: MISCONDUCT
 ```
 
-Designated OBSERVER actors who can commit a `CONSTITUTIONAL_CRISIS` Hansard record when they observe AUTHORITY violations. Does not remove AUTHORITY. Creates an immutable formal record visible to anyone who can read the repo. The receipts survive even if the session is subsequently dissolved.
+Designated OBSERVER actors who can commit a `MISCONDUCT` log record when they observe AUTHORITY violations. Does not remove AUTHORITY. Creates an immutable formal record visible to anyone who can read the repo. The receipts survive even if the session is subsequently dissolved.
 
 **2. DELEGATE Challenge Verb**
 
@@ -1278,26 +1270,26 @@ Designated OBSERVER actors who can commit a `CONSTITUTIONAL_CRISIS` Hansard reco
 politik challenge --actor <delegate> --against <action> --grounds <text> [--window <min>]
 ```
 
-Built (ADR-0009 era). A DELEGATE formally disputes an AUTHORITY action: the dissent is recorded, attributed, and permanent. It is **non-binding** — the AUTHORITY action stands and the sitting does not suspend. The local engine has no scheduler, so the `--window` is a declared intent carried on the record, not an enforced pause; the durable mechanism is the attributable challenge itself, which makes a bad-faith AUTHORITY action visible and answerable to everyone who can read the repo.
+Built (ADR-0009 era). A DELEGATE formally disputes an AUTHORITY action: the dissent is recorded, attributed, and permanent. It is **non-binding** — the AUTHORITY action stands and the session does not suspend. The local engine has no scheduler, so the `--window` is a declared intent carried on the record, not an enforced pause; the durable mechanism is the attributable challenge itself, which makes a bad-faith AUTHORITY action visible and answerable to everyone who can read the repo.
 
-**3. Prorogation by Consensus**
+**3. Closing by Consensus**
 
 ```yaml
 governance:
   consensus_suspension:
     enabled: true
     threshold: 0.75             # 75% of OPERATOR actors must concur
-    action: CONSTITUTIONAL_CRISIS
+    action: MISCONDUCT
     resume_requires: external_review
 ```
 
-If a supermajority of OPERATOR actors simultaneously file escalations against AUTHORITY, the session auto-suspends and a `CONSTITUTIONAL_CRISIS` record is committed. Session cannot resume until an external human — outside the session — reviews the Hansard and rules. The machine equivalent of a parliamentary vote of no confidence.
+If a supermajority of OPERATOR actors simultaneously file escalations against AUTHORITY, the session auto-suspends and a `MISCONDUCT` record is committed. Session cannot resume until an external human — outside the session — reviews the log and rules. The machine equivalent of a vote of no confidence.
 
 **The uncomfortable architectural truth:**
 
 A Charter written by a corrupt AUTHORITY will have convenient gaps. DELEGATE challenge powers will be stripped. Witness Council will be excluded. Consensus suspension threshold will be set so high it cannot trigger. The `quorum_override` will be configured to let AUTHORITY act alone.
 
-The Hansard is always the last defence. It is immutable. It is public. It records everything. A corrupt AUTHORITY cannot change what was already committed — but it can stop future honest commits by dissolving the session before the evidence accumulates. This is why `CONSTITUTIONAL_CRISIS` suspends rather than prorogues — and why resumption requires external review. The session substrate survives a premature dissolution. The Hansard is the receipts.
+The log is always the last defence. It is immutable. It is public. It records everything. A corrupt AUTHORITY cannot change what was already committed — but it can stop future honest commits by dissolving the session before the evidence accumulates. This is why `MISCONDUCT` suspends rather than closes — and why resumption requires external review. The session substrate survives a premature dissolution. The log is the receipts.
 
 **Note on the AUTHORITY hard rule:**
 
@@ -1305,17 +1297,17 @@ The Charter cannot declare a machine as AUTHORITY — not because machines would
 
 When AI systems reach a level of verified trustworthiness that justifies removing this constraint, the architecture supports it. The CANON layer will not need to change. The constitutional rule simply stops applying.
 ```
-Standing Orders cannot resolve
+Charter cannot resolve
     ↓
-Deputy Speaker consulted
+deputy owner consulted
     ↓
 Deputy cannot resolve
     ↓
 Session pauses
     ↓
-Speaker notified via GitHub Actions
+owner notified via GitHub Actions
     ↓
-Speaker rules
+owner rules
     ↓
 Session resumes
 ```
@@ -1324,7 +1316,7 @@ Session resumes
 
 ## RECORD MODES
 
-| Mode | Hansard | Use case |
+| Mode | log | Use case |
 |---|---|---|
 | Distributed (default) | Every Constituency keeps local log | Most sessions |
 | Anchored | Designated RECORD agent aggregates | Enterprise, audit |
@@ -1345,7 +1337,7 @@ user/my-politik               ← user's sovereign session repo
 
 ### Template Repo Structure
 ```
-cordfuse/politik              ← default Parliamentary protocol
+cordfuse/politik              ← default majority-vote protocol
 cordfuse/politik-agile        ← Agile protocol
 cordfuse/politik-military     ← Military protocol
 cordfuse/politik-legal        ← Legal protocol
@@ -1369,7 +1361,7 @@ actors/
 roles/*.md
 !roles/*.template.md
 STATE.json
-HANSARD.md
+LOG.md
 ```
 
 ---
