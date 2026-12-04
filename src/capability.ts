@@ -1,5 +1,5 @@
 /**
- * Actor capability profiles — the five dimensions.
+ * Actor capability profiles — the three dimensions.
  *
  * A Charter declares what a constituency *requires*; an actor declares what
  * they *are*. This module decides whether the two match, at session opening and again
@@ -8,19 +8,17 @@
  * The dimensions (POLITIK-ARCHITECTURE.md § Actor Capability Profile):
  *
  *  1. Role tier — trust and verbs. Already enforced elsewhere.
- *  2. Personality archetype — how the actor collaborates under pressure.
- *  3. Soft skills — how it reasons and communicates.
- *  4. Hard skills — domain competence, `required` and `excluded`.
- *  5. Model / knowledge grade — the underlying intelligence, per seat.
+ *  2. Hard skills — domain competence, `required` and `excluded`.
+ *  3. Model / knowledge grade — the underlying intelligence, per seat.
+ *
+ * Plus the mandate a seat expects. Every dimension here gates seating; a
+ * profile field that gated nothing (personality archetypes, soft skills) was
+ * removed rather than kept as an unmeasured variable.
  *
  * `excluded` matters as much as `required`, and is the less obvious of the two:
  * an actor working outside its domain does not fail loudly, it produces
  * confident wrong output. Excluding a skill is how a Charter says "not this,
  * even though you could".
- *
- * This module is also the instrument the research layer depends on. If profile
- * composition has measurable effects, the profiles have to be real and recorded
- * rather than declared and ignored.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
  */
@@ -32,43 +30,12 @@ import type { RecordEntry } from './log.ts';
 import type { Role } from './canon.ts';
 
 /* -------------------------------------------------------------------------- */
-/* Dimensions 2 and 3                                                          */
-/* -------------------------------------------------------------------------- */
-
-export const ARCHETYPES = [
-  'HARDLINER',
-  'DIPLOMAT',
-  'ANALYST',
-  'CREATIVE',
-  'LONE_WOLF',
-  'TEAM_PLAYER',
-  'JOKESTER',
-] as const;
-
-export type Archetype = (typeof ARCHETYPES)[number];
-
-export const SOFT_SKILLS = [
-  'COMMUNICATION',
-  'CREATIVITY',
-  'ANALYTICAL_THINKING',
-  'PERSUASION',
-  'TECHNICAL_ACUMEN',
-] as const;
-
-export type SoftSkill = (typeof SOFT_SKILLS)[number];
-
-export const isArchetype = (v: unknown): v is Archetype =>
-  typeof v === 'string' && (ARCHETYPES as readonly string[]).includes(v);
-
-/* -------------------------------------------------------------------------- */
 /* Profile                                                                     */
 /* -------------------------------------------------------------------------- */
 
 export interface ActorProfile {
   readonly actor: string;
   readonly role: Role;
-  readonly archetype?: Archetype | null;
-  readonly soft_skills?: Readonly<Partial<Record<SoftSkill, number>>>;
   readonly hard_skills?: readonly string[];
   readonly model?: string | null;
   /** ISO year-month, e.g. `2025-01`. */
@@ -77,7 +44,7 @@ export interface ActorProfile {
 }
 
 export interface CapabilityIssue {
-  readonly dimension: 'hard_skills' | 'model' | 'knowledge_cutoff' | 'archetype' | 'mandate';
+  readonly dimension: 'hard_skills' | 'model' | 'knowledge_cutoff' | 'mandate';
   readonly severity: 'fail' | 'warn';
   readonly message: string;
 }
@@ -124,7 +91,7 @@ const cutoffSatisfies = (minimum: string | null, actual: string | null): boolean
  * Hard failures block the seating; warnings are recorded and proceed. The split
  * follows the architecture: the engine "validates model compliance at session opening
  * and refuses to spawn a mismatched model", while a preferred-but-absent model
- * or an unstated archetype are configuration gaps, not disqualifications.
+ * is a configuration gap, not a disqualification.
  */
 export const checkCapability = (
   profile: ActorProfile,
@@ -195,13 +162,6 @@ export const checkCapability = (
     });
   }
 
-  if (profile.archetype !== undefined && profile.archetype !== null && !isArchetype(profile.archetype)) {
-    issues.push({
-      dimension: 'archetype',
-      severity: 'warn',
-      message: `unknown archetype: ${String(profile.archetype)}`,
-    });
-  }
 
   return { ok: !issues.some((i) => i.severity === 'fail'), issues };
 };
@@ -251,38 +211,6 @@ export const skillMismatch = (input: MismatchInput): RecordEntry => ({
 });
 
 /* -------------------------------------------------------------------------- */
-/* Composition                                                                 */
-/* -------------------------------------------------------------------------- */
-
-export interface Composition {
-  readonly archetypes: Readonly<Partial<Record<Archetype, number>>>;
-  readonly distinct: number;
-  readonly homogeneous: boolean;
-}
-
-/**
- * Describe the archetype composition of a seated bench.
- *
- * Measured, never judged. RESEARCH.md asks whether complementary composition
- * outperforms homogeneous composition — that is an open empirical question, and
- * a framework that warned about "bad" mixes would be answering it by assumption
- * and contaminating its own instrument.
- */
-export const composition = (profiles: readonly ActorProfile[]): Composition => {
-  const archetypes: Partial<Record<Archetype, number>> = {};
-  for (const p of profiles) {
-    if (p.archetype === undefined || p.archetype === null) continue;
-    archetypes[p.archetype] = (archetypes[p.archetype] ?? 0) + 1;
-  }
-  const distinct = Object.keys(archetypes).length;
-  return {
-    archetypes,
-    distinct,
-    homogeneous: distinct === 1 && profiles.length > 1,
-  };
-};
-
-/* -------------------------------------------------------------------------- */
 /* Loading                                                                     */
 /* -------------------------------------------------------------------------- */
 
@@ -312,20 +240,9 @@ export const parseProfile = (source: string, fallbackActor: string): ActorProfil
   if (!isObject(raw)) return null;
 
   const model = isObject(raw['model']) ? raw['model'] : {};
-  const soft: Partial<Record<SoftSkill, number>> = {};
-  if (isObject(raw['soft_skills'])) {
-    for (const [key, value] of Object.entries(raw['soft_skills'])) {
-      if ((SOFT_SKILLS as readonly string[]).includes(key) && typeof value === 'number') {
-        soft[key as SoftSkill] = value;
-      }
-    }
-  }
-
   return {
     actor: typeof raw['actor'] === 'string' ? raw['actor'] : fallbackActor,
     role: (typeof raw['role'] === 'string' ? raw['role'] : 'MEMBER') as Role,
-    archetype: isArchetype(raw['archetype']) ? raw['archetype'] : null,
-    soft_skills: soft,
     hard_skills: strings(raw['hard_skills']),
     model: typeof model['name'] === 'string' ? model['name'] : (typeof raw['model'] === 'string' ? raw['model'] : null),
     knowledge_cutoff:

@@ -2,10 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  ARCHETYPES,
-  SOFT_SKILLS,
   checkCapability,
-  composition,
   parseProfile,
   skillMismatch,
   type ActorProfile,
@@ -26,19 +23,11 @@ const seat = (over: Partial<Constituency> = {}): Constituency => ({
 const profile = (over: Partial<ActorProfile> = {}): ActorProfile => ({
   actor: 'alpha',
   role: 'OPERATOR',
-  archetype: 'ANALYST',
   hard_skills: [],
   model: null,
   knowledge_cutoff: null,
   mandate_alignment: null,
   ...over,
-});
-
-describe('dimensions', () => {
-  it('declares seven archetypes and five soft skills', () => {
-    assert.equal(ARCHETYPES.length, 7);
-    assert.equal(SOFT_SKILLS.length, 5);
-  });
 });
 
 describe('hard skills', () => {
@@ -146,10 +135,7 @@ describe('profile files', () => {
   const SOURCE = `---
 actor: operator-alpha
 role: OPERATOR
-archetype: HARDLINER
 hard_skills: [governance_design, markdown]
-soft_skills:
-  ANALYTICAL_THINKING: 4
 model:
   name: claude-opus-4-8
   knowledge_cutoff: 2025-06
@@ -159,13 +145,11 @@ mandate_alignment: quality
 # Operator Alpha
 `;
 
-  it('parses the five dimensions', () => {
+  it('parses the profile fields', () => {
     const parsed = parseProfile(SOURCE, 'fallback');
     assert.ok(parsed);
     assert.equal(parsed.actor, 'operator-alpha');
-    assert.equal(parsed.archetype, 'HARDLINER');
     assert.deepEqual([...(parsed.hard_skills ?? [])], ['governance_design', 'markdown']);
-    assert.equal(parsed.soft_skills?.ANALYTICAL_THINKING, 4);
     assert.equal(parsed.model, 'claude-opus-4-8');
     assert.equal(parsed.mandate_alignment, 'quality');
   });
@@ -178,9 +162,6 @@ mandate_alignment: quality
     assert.equal(parseProfile('# Just prose\n', 'x'), null);
   });
 
-  it('drops an unknown archetype rather than carrying it', () => {
-    assert.equal(parseProfile('---\narchetype: WIZARD\n---\n', 'x')?.archetype, null);
-  });
 });
 
 describe('skill mismatch', () => {
@@ -208,30 +189,5 @@ describe('skill mismatch', () => {
       auto_demotion: true,
     });
     assert.match(entry.fields?.['Consequence'] ?? '', /auto-demotion/);
-  });
-});
-
-describe('composition', () => {
-  it('counts archetypes across a bench', () => {
-    const c = composition([
-      profile({ archetype: 'ANALYST' }),
-      profile({ archetype: 'ANALYST' }),
-      profile({ archetype: 'CREATIVE' }),
-    ]);
-    assert.equal(c.archetypes.ANALYST, 2);
-    assert.equal(c.distinct, 2);
-    assert.ok(!c.homogeneous);
-  });
-
-  it('flags a homogeneous bench without judging it', () => {
-    // RESEARCH.md asks whether complementary composition outperforms
-    // homogeneous — measuring it is the point; warning about it would answer
-    // the question by assumption.
-    const c = composition([profile({ archetype: 'HARDLINER' }), profile({ archetype: 'HARDLINER' })]);
-    assert.ok(c.homogeneous);
-  });
-
-  it('ignores actors declaring no archetype', () => {
-    assert.equal(composition([profile({ archetype: null })]).distinct, 0);
   });
 });
