@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { runTurn } from '../src/runner.ts';
 import { parseEnvelope, type Envelope } from '../src/envelope.ts';
 import { openSession } from '../src/init.ts';
-import { charterTemplate } from '../src/templates/parliamentary.ts';
+import { charterTemplate } from '../src/templates/session.ts';
 import { parseEntries } from '../src/log.ts';
 import { parseState } from '../src/state.ts';
 

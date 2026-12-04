@@ -19,7 +19,7 @@ import { charterFingerprint, instructionsFingerprint, parseCharter, validateChar
 import { openSession } from './init.ts';
 import { initSessionRepo } from './git.ts';
 import { parseState, serializeState, type SessionStateFile } from './state.ts';
-import { INSTRUCTION_FILES, bootstrapTemplate, pointerFiles, scaffoldTemplates } from './templates/parliamentary.ts';
+import { INSTRUCTION_FILES, bootstrapTemplate, pointerFiles, scaffoldTemplates } from './templates/session.ts';
 import { generateProtocol, lintSource } from './protocol-sdk.ts';
 import { diagnose } from './doctor.ts';
 import {
@@ -142,7 +142,7 @@ Usage
 
 Commands
   version     Print the version.
-  scaffold    Write a protocol's Charter, roles and Order Paper for editing.
+  scaffold    Write a protocol's Charter, roles and agenda for editing.
   doctor      Probe this host: can it run a session, and with which agents?
   protocol    Lint a protocol manifest, or generate a new one.
   validate    Parse a CHARTER.md and run the session opening rules. Writes nothing.

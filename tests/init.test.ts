@@ -63,20 +63,20 @@ describe('session opening — success', () => {
   });
 
   it('installs the owner notification workflow', () => {
-    const workflow = files.get('.github/workflows/point-of-order.yml');
-    assert.ok(workflow, 'point-of-order workflow missing');
+    const workflow = files.get('.github/workflows/escalation.yml');
+    assert.ok(workflow, 'escalation workflow missing');
     assert.match(workflow, /name: escalation/);
     assert.match(workflow, /escalations\/\[0-9\]\*\.md/);
     assert.match(workflow, /secrets\.OWNER_EMAIL/);
   });
 
   it('excludes rulings from the notification trigger', () => {
-    const workflow = files.get('.github/workflows/point-of-order.yml') ?? '';
+    const workflow = files.get('.github/workflows/escalation.yml') ?? '';
     assert.match(workflow, /grep -v ruling/);
   });
 
   it('generates workflow YAML that parses', () => {
-    const workflow = files.get('.github/workflows/point-of-order.yml') ?? '';
+    const workflow = files.get('.github/workflows/escalation.yml') ?? '';
     const parsed = parseYaml(workflow) as Record<string, unknown>;
     assert.ok(parsed['jobs'], 'workflow has no jobs');
     const jobs = parsed['jobs'] as Record<string, { steps: unknown[] }>;

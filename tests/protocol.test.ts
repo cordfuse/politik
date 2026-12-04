@@ -17,8 +17,8 @@ import {
   charterTemplate,
   scaffoldTemplates,
   roleTemplates,
-  orderPaperTemplate,
-} from '../src/templates/parliamentary.ts';
+  agendaTemplate,
+} from '../src/templates/session.ts';
 import { parseCharter, validateCharter } from '../src/charter.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -158,11 +158,11 @@ describe('Parliamentary templates', () => {
     assert.match(owner?.content ?? '', /always human/i);
   });
 
-  it('bundles Charter, Order Paper and roles', () => {
+  it('bundles Charter, agenda and roles', () => {
     const files = scaffoldTemplates(parliamentaryProtocol);
     const paths = files.map((f) => f.path);
     assert.ok(paths.includes('CHARTER.md'));
-    assert.ok(paths.includes('ORDER-PAPER.md'));
+    assert.ok(paths.includes('AGENDA.md'));
     assert.equal(paths.filter((p) => p.startsWith('roles/')).length, ROLES.length);
   });
 });
@@ -176,8 +176,8 @@ describe('every protocol speaks CANON', () => {
     assert.deepEqual(roleTemplates(monarchy), roleTemplates(parliamentaryProtocol));
   });
 
-  it('the Order Paper uses plain words, not protocol vocabulary', () => {
-    const paper = orderPaperTemplate(monarchy);
+  it('the agenda uses plain words, not protocol vocabulary', () => {
+    const paper = agendaTemplate(monarchy);
     assert.doesNotMatch(paper, /Royal Court|Petition/);
     assert.match(paper, /motion/);
   });
@@ -198,11 +198,11 @@ describe('label taxonomy', () => {
   it('states the CANON primitive each label maps to', () => {
     const motion = LABEL_TAXONOMY.find((l) => l.name === 'motion');
     assert.match(motion?.description ?? '', /MOTION/);
-    const poo = LABEL_TAXONOMY.find((l) => l.name === 'point-of-order');
+    const poo = LABEL_TAXONOMY.find((l) => l.name === 'escalation');
     assert.match(poo?.description ?? '', /ESCALATION/);
   });
 
   it('carries the label the escalation workflow files against', () => {
-    assert.ok(LABEL_TAXONOMY.some((l) => l.name === 'point-of-order'));
+    assert.ok(LABEL_TAXONOMY.some((l) => l.name === 'escalation'));
   });
 });

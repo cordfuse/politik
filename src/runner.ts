@@ -445,7 +445,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
 
     // An agent that hits a decision above its authority is told (composePrompt,
     // Rules of the Floor) to escalate instead of proceeding. On a
-    // hosted session the point-of-order workflow catches the pushed file and
+    // hosted session the escalation workflow catches the pushed file and
     // suspends; a local session has no such watcher, so the runner closes the
     // loop: a new file under escalations/ — a ruling excepted, since that is the
     // owner's own reply — is an agent-filed escalation, and the session

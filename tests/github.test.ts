@@ -175,9 +175,9 @@ describe('motions, votes, escalations', () => {
 
   it('files an escalation with labels', async () => {
     const { fetch, calls } = stubFetch([{ number: 4, html_url: 'u', id: 8 }]);
-    const escalation = await provider(fetch).openIssue('PoO', 'body', ['point-of-order']);
+    const escalation = await provider(fetch).openIssue('PoO', 'body', ['escalation']);
     assert.equal(escalation.number, 4);
-    assert.deepEqual((calls[0]?.body as { labels: string[] }).labels, ['point-of-order']);
+    assert.deepEqual((calls[0]?.body as { labels: string[] }).labels, ['escalation']);
   });
 });
 

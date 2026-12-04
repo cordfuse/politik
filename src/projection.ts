@@ -233,7 +233,7 @@ export const projectEscalation = async (
   provider: ScmProvider | null,
   title: string,
   body: string,
-  labels: readonly string[] = ['point-of-order'],
+  labels: readonly string[] = ['escalation'],
 ): Promise<ProjectionResult> => {
   if (provider === null) return skipped('local-only — no issue opened');
 

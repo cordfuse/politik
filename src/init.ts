@@ -161,11 +161,11 @@ const keep = (purpose: string): string => `${purpose}\n`;
  * rather than silently dropping the notification — an escalation nobody hears
  * is the failure mode this whole flow exists to prevent.
  */
-const pointOfOrderWorkflow = (): string =>
+const escalationWorkflow = (): string =>
   `name: escalation — Owner Notification
 
 # Requires repository secrets: MAIL_USERNAME, MAIL_PASSWORD, OWNER_EMAIL
-# See RUNTIME.md § POINT OF ORDER — ESCALATION FLOW
+# See RUNTIME.md — the escalation flow
 
 on:
   push:
@@ -396,7 +396,7 @@ export const openSession = (input: OpenSessionInput): OpenSessionResult => {
     { path: 'actors/.gitkeep', content: keep('Actor profiles — who plays each role.') },
     { path: 'motions/.gitkeep', content: keep('Tabled business.') },
     { path: 'escalations/.gitkeep', content: keep('escalations and rulings.') },
-    { path: '.github/workflows/point-of-order.yml', content: pointOfOrderWorkflow() },
+    { path: '.github/workflows/escalation.yml', content: escalationWorkflow() },
     { path: '.github/workflows/heartbeat.yml', content: heartbeatWorkflow() },
     { path: '.github/workflows/ruling.yml', content: rulingWorkflow() },
   ];
