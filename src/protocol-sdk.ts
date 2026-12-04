@@ -132,8 +132,8 @@ protocol:
   immutable_charter: false
 
   mechanics:
-    resolution: majority      # majority | supermajority | unanimity
-    exit: vote                # vote | elimination | none
+    resolution: majority      # majority | supermajority | unanimity | owner | both-sides
+    exit: vote                # owner | vote | elimination | none
     termination: objective    # objective | last-standing | verdict
 `;
 };
