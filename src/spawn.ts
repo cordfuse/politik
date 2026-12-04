@@ -139,7 +139,7 @@ export const spawnAgent = async (
 /**
  * Is this agent's command present on PATH?
  *
- * Used at Writ Drop to fail fast: a Charter naming a constituency whose agent
+ * Used at session opening to fail fast: a Charter naming a constituency whose agent
  * is not installed should be caught before the session opens, not when the
  * first broadcast goes unanswered.
  */

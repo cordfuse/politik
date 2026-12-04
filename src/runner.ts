@@ -246,7 +246,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
   ].join('\n');
 
   // Capability gate. The architecture is explicit that the engine "validates
-  // model compliance at Writ Drop and refuses to spawn a mismatched model
+  // model compliance at session opening and refuses to spawn a mismatched model
   // regardless of operator assignment" — so a mismatch is refused here, before
   // an agent is spawned, not noticed afterwards.
   const seat = charter.constituencies.find((c) => c.role === options.role);

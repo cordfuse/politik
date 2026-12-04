@@ -157,7 +157,7 @@ export const resolveInheritance = (parent: Charter, child: Charter): ResolvedCha
 /**
  * Record an inheritance resolution.
  *
- * Committed at the child's Writ Drop so the node's own record states what it
+ * Committed at the child's session opening so the node's own record states what it
  * actually runs under — including any constraint it tried to loosen and did
  * not get.
  */
@@ -271,7 +271,7 @@ export const checkCascade = (
  * Record a CASCADE_ALERT on the parent node.
  *
  * Warns; does not block. Future sessions chartering the flagged configuration
- * receive the warning at Writ Drop and the owner may still proceed — but the
+ * receive the warning at session opening and the owner may still proceed — but the
  * risk is documented and attributed, which is the difference between an
  * informed decision and an unlucky one.
  */
@@ -287,7 +287,7 @@ export const cascadeEntry = (alert: CascadeAlert, at: string): RecordEntry => {
     fields: {
       Signature: alert.signature ?? 'unknown',
       Nodes: alert.nodes.join(', '),
-      Action: 'warn at Writ Drop for this configuration',
+      Action: 'warn at session opening for this configuration',
       Notify: 'AUTHORITY',
     },
     body: `${alert.reason}. Sessions chartering this configuration will carry this warning. The owner may proceed; the risk is on the record.`,

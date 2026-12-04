@@ -3,8 +3,8 @@
  *
  * A protocol whose mechanics forbid mid-session amendment (ADR-0007
  * `immutable_charter` — adversarial-collaboration, elimination-tournament) fixes
- * its Standing Orders at Writ Drop. The engine records the Charter's fingerprint
- * on the WRIT_DROP entry; if CHARTER.md is edited afterwards, a governance act
+ * its Standing Orders at session opening. The engine records the Charter's fingerprint
+ * on the SESSION_OPENED entry; if CHARTER.md is edited afterwards, a governance act
  * must be refused, because the whole point of this protocol class is that the
  * constitution cannot change once the session opens. A mutable protocol
  * (parliamentary) must be unaffected — amendment is legitimate there — and
@@ -50,7 +50,7 @@ describe('immutable Charter enforcement', () => {
         'an intact immutable Charter must permit acts',
       );
 
-      // Amend CHARTER.md after Writ Drop — forbidden for this protocol class.
+      // Amend CHARTER.md after session opening — forbidden for this protocol class.
       await appendFile(join(dir, 'CHARTER.md'), '\n# sneaky mid-session edit\n');
 
       assert.equal(

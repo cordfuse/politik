@@ -104,15 +104,15 @@ export const commitRecord = async (
 };
 
 /**
- * Make a session's directory record-bearing. Writ Drop "creates the session
+ * Make a session's directory record-bearing. session opening "creates the session
  * repo"; without a repo, `commitRecord` silently no-ops and no act is recorded.
  *
  * Two shapes, auto-detected (ADR-0008 — a session is a git-tracked *directory*,
  * standalone repo or subtree of one):
  *  - **Standalone**: the directory is not yet in a repo → `git init` it and land
- *    the writ drop, attributed to the owner.
+ *    the session opening, attributed to the owner.
  *  - **Monorepo**: the directory already sits inside a repo (a parent tree, or a
- *    clone) → commit the writ drop *to that repo* rather than nesting a new one.
+ *    clone) → commit the session opening *to that repo* rather than nesting a new one.
  *    Per-commit identity, so the enclosing repo's own config is untouched;
  *    no-ops if there is nothing to commit (e.g. a re-run on a clone).
  *
@@ -131,7 +131,7 @@ export const initSessionRepo = async (
   // even inside an enclosing tree — for per-session GitHub projection or a
   // per-node permission boundary, the two cases standalone mode exists for.
   if (isRepo.code === 0 && opts.standalone !== true) {
-    // Monorepo: land the writ drop in the enclosing repo. `add .` stages only
+    // Monorepo: land the session opening in the enclosing repo. `add .` stages only
     // this session's subtree; the per-commit identity attributes it to the
     // Owner without rewriting the parent repo's config. Exclude `*.tmp` — an
     // atomic write interrupted mid-flight can orphan one, and it must never enter
@@ -140,14 +140,14 @@ export const initSessionRepo = async (
     const commit = await git(
       dir,
       ['-c', `user.name=${owner}`, '-c', `user.email=${owner}@politik.local`,
-        'commit', '-m', `writ drop: session ${guid}`],
+        'commit', '-m', `open: session ${guid}`],
       spawnFn,
     );
     if (commit.code !== 0) {
       return { committed: false, sha: null, reason: 'existing repository — nothing to commit' };
     }
     const sha = await git(dir, ['rev-parse', 'HEAD'], spawnFn);
-    return { committed: true, sha: sha.out || null, reason: 'writ drop committed to the enclosing repo' };
+    return { committed: true, sha: sha.out || null, reason: 'session opening committed to the enclosing repo' };
   }
   // A forced standalone inside an enclosing repo nests a fresh repo here — a
   // deliberate isolation boundary, not the accidental nested `.git` the
@@ -159,7 +159,7 @@ export const initSessionRepo = async (
   await git(dir, ['config', 'user.name', owner], spawnFn);
   await git(dir, ['config', 'user.email', `${owner}@politik.local`], spawnFn);
   await git(dir, ['add', '-A', '.', ':(exclude)*.tmp', ':(exclude).politik/pending'], spawnFn);
-  const commit = await git(dir, ['commit', '-m', `writ drop: session ${guid}`], spawnFn);
+  const commit = await git(dir, ['commit', '-m', `open: session ${guid}`], spawnFn);
   if (commit.code !== 0) return { committed: false, sha: null, reason: 'repo initialized, nothing to commit' };
   const sha = await git(dir, ['rev-parse', 'HEAD'], spawnFn);
   return {

@@ -105,11 +105,11 @@ describe('append-only guarantee', () => {
 
   it('appends several entries in order', () => {
     const doc = appendEntries(HEADER, [
-      { ...ENTRY, type: 'WRIT_DROP', at: '2026-04-08T14:00:00Z' },
+      { ...ENTRY, type: 'SESSION_OPENED', at: '2026-04-08T14:00:00Z' },
       { ...ENTRY, type: 'SESSION_FAULT', at: '2026-04-08T14:04:00Z' },
     ]);
     const parsed = parseEntries(doc);
-    assert.deepEqual(parsed.map((e) => e.type), ['WRIT_DROP', 'SESSION_FAULT']);
+    assert.deepEqual(parsed.map((e) => e.type), ['SESSION_OPENED', 'SESSION_FAULT']);
   });
 });
 
@@ -135,7 +135,7 @@ describe('reading back', () => {
 
   it('returns the most recent entry', () => {
     const doc = appendEntries(HEADER, [
-      { ...ENTRY, type: 'WRIT_DROP', at: '2026-04-08T14:00:00Z' },
+      { ...ENTRY, type: 'SESSION_OPENED', at: '2026-04-08T14:00:00Z' },
       { ...ENTRY, type: 'FAULT_RESOLVED', at: '2026-04-08T15:00:00Z' },
     ]);
     assert.equal(lastEntry(doc)?.type, 'FAULT_RESOLVED');

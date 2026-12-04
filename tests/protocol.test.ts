@@ -166,7 +166,7 @@ describe('rejection', () => {
 });
 
 describe('Parliamentary templates', () => {
-  it('generates a Charter that passes Writ Drop validation', () => {
+  it('generates a Charter that passes session opening validation', () => {
     const parsed = parseCharter(charterTemplate());
     assert.ok(parsed.ok, 'template Charter failed to parse');
     const result = validateCharter(parsed.charter, {

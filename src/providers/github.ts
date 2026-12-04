@@ -147,7 +147,7 @@ export class GitHubProvider implements ScmProvider {
 
   /**
    * Write files as a single commit via the git data API: blobs -> tree ->
-   * commit -> ref update. One commit for the whole file set, because a Writ
+   * commit -> ref update. One commit for the whole file set, because a Opening
    * Drop that lands as eight separate commits is eight record-visible events
    * for one governance act.
    */

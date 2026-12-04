@@ -16,7 +16,7 @@ import { parseArgs } from 'node:util';
 
 import { isRole, type Role } from './canon.ts';
 import { charterFingerprint, instructionsFingerprint, parseCharter, validateCharter } from './charter.ts';
-import { dropWrit } from './init.ts';
+import { openSession } from './init.ts';
 import { initSessionRepo } from './git.ts';
 import { parseState, serializeState, type SessionStateFile } from './state.ts';
 import { INSTRUCTION_FILES, bootstrapTemplate, pointerFiles, scaffoldTemplates } from './templates/parliamentary.ts';
@@ -145,8 +145,8 @@ Commands
   scaffold    Write a protocol's Charter, roles and Order Paper for editing.
   doctor      Probe this host: can it run a session, and with which agents?
   protocol    Lint a protocol manifest, or generate a new one.
-  validate    Parse a CHARTER.md and run the Writ Drop rules. Writes nothing.
-  init        Drop the Writ — create a session repo file set on disk.
+  validate    Parse a CHARTER.md and run the session opening rules. Writes nothing.
+  init        Drop the Opening — create a session repo file set on disk.
   run         Seat an agent, give it the business, record what it did.
   vote    Call a vote, cast a vote, or tally the result.
   enact      Enact a carried Motion. The vote decides; enact makes it law.
@@ -234,7 +234,7 @@ const readIfPresent = async (path: string): Promise<string | null> => {
  * Scaffold a protocol's editable documents.
  *
  * Deliberately separate from `init`: scaffolding produces prose for an owner to
- * edit, while `init` drops the Writ and opens the session. Conflating them would
+ * edit, while `init` drops the Opening and opens the session. Conflating them would
  * mean a session convened on an unread template.
  */
 const cmdScaffold = async (argv: readonly string[]): Promise<number> => {
@@ -312,7 +312,7 @@ const cmdScaffold = async (argv: readonly string[]): Promise<number> => {
   // Monorepo placement (ADR-0008): --parent nests this session under a parent
   // node in the same tree. inherits_from is the child->parent relative path, so
   // the lineage resolves from within the session's own directory. init detects
-  // the enclosing repo and commits the writ drop there rather than nesting a repo.
+  // the enclosing repo and commits the session opening there rather than nesting a repo.
   const inherits_from = values.parent === undefined ? null : (relative(dir, values.parent) || '.');
   const files = scaffoldTemplates(manifest.protocol, {
     protocol,
@@ -474,7 +474,7 @@ const cmdRemote = async (argv: readonly string[]): Promise<number> => {
     err(`remote: ${dir} is not a convened session — run politik init first`);
     return EXIT.USAGE;
   }
-  const handle = values.as ?? (await writDropOwner(dir));
+  const handle = values.as ?? (await openingOwner(dir));
   const result = await enableSync(dir, url, { remote: values.name ?? 'origin', handle });
   if (!result.ok) { err(`remote: ${result.message}`); return EXIT.REFUSED; }
   out(`SHARED — ${result.message}`);
@@ -483,11 +483,11 @@ const cmdRemote = async (argv: readonly string[]): Promise<number> => {
   return EXIT.OK;
 };
 
-/** The owner named on the WRIT_DROP entry. */
-const writDropOwner = async (dir: string): Promise<string | null> => {
+/** The owner named on the SESSION_OPENED entry. */
+const openingOwner = async (dir: string): Promise<string | null> => {
   const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
   for (const entry of parseEntries(log)) {
-    if (entry.type === RECORD_TYPES.WRIT_DROP) return entry.actor;
+    if (entry.type === RECORD_TYPES.SESSION_OPENED) return entry.actor;
   }
   return null;
 };
@@ -889,7 +889,7 @@ const cmdInit = async (argv: readonly string[]): Promise<number> => {
   // `--dir` is the standard flag; `--out` stays an accepted alias here.
   const dir = values.dir ?? values.out ?? '.';
 
-  const result = dropWrit({
+  const result = openSession({
     charter_source: source,
     session_guid: values.guid ?? crypto.randomUUID(),
     now: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
@@ -900,7 +900,7 @@ const cmdInit = async (argv: readonly string[]): Promise<number> => {
   await writeFiles(dir, result.files);
 
   if (!result.ok) {
-    err('WRIT DROP REFUSED — session did not open');
+    err('OPEN REFUSED — session did not open');
     for (const issue of result.issues) {
       const rule = issue.rule === undefined ? '' : ` (rule ${issue.rule})`;
       err(`  ${issue.field}: ${issue.message}${rule}`);
@@ -910,21 +910,21 @@ const cmdInit = async (argv: readonly string[]): Promise<number> => {
     return EXIT.REFUSED;
   }
 
-  // Writ Drop creates the session repo. On a local session that means making
+  // session opening creates the session repo. On a local session that means making
   // `dir` a git repo, or the record silently never commits. Idempotent — an
   // existing (e.g. cloned GitHub) repo is left alone.
   const repo = await initSessionRepo(dir, values.owner, result.state.session_guid, undefined, {
     standalone: values.standalone === true,
   });
 
-  out('WRIT DROPPED');
+  out('SESSION OPENED');
   out(`  session  ${result.state.session_guid}`);
   out(`  protocol ${result.charter.protocol}`);
   out(`  state    ${result.state.state}`);
   out(`  files    ${result.files.length} written to ${dir}`);
   out(`  git      ${repo.reason}${repo.sha ? ` (${repo.sha.slice(0, 7)})` : ''}`);
 
-  // ADR-0011: share the session from the Writ Drop, with the owner as this
+  // ADR-0011: share the session from the session opening, with the owner as this
   // clone's seat. The session is open either way; a failed publish is reported.
   if (values.remote !== undefined) {
     const shared = await enableSync(dir, values.remote, { handle: values.owner });
@@ -971,10 +971,10 @@ const loadSession = async (dir: string) => {
   return { state, log, charter: charter?.ok === true ? charter.charter : null };
 };
 
-/** The Charter fingerprint recorded on the WRIT_DROP entry, or null if none. */
-const writDropFingerprint = (log: string): string | null => {
+/** The Charter fingerprint recorded on the SESSION_OPENED entry, or null if none. */
+const openingFingerprint = (log: string): string | null => {
   for (const entry of parseEntries(log)) {
-    if (entry.type === RECORD_TYPES.WRIT_DROP) {
+    if (entry.type === RECORD_TYPES.SESSION_OPENED) {
       return entry.fields['Charter SHA256'] ?? null;
     }
   }
@@ -983,12 +983,12 @@ const writDropFingerprint = (log: string): string | null => {
 
 /**
  * Refuse a governance act when an immutable-charter protocol's Charter has been
- * edited since Writ Drop.
+ * edited since session opening.
  *
  * A protocol whose mechanics forbid mid-session amendment (ADR-0007
  * `immutable_charter` — adversarial-collaboration, elimination-tournament)
- * commits its Charter at Writ Drop and records that text's fingerprint on the
- * WRIT_DROP entry. If CHARTER.md no longer matches, the constitution was
+ * commits its Charter at session opening and records that text's fingerprint on the
+ * SESSION_OPENED entry. If CHARTER.md no longer matches, the constitution was
  * amended after the session opened, which this class of protocol exists to
  * forbid. Returns an operator-facing refusal, or null when the act may proceed:
  * a mutable protocol, a legacy session with no recorded fingerprint (cannot be
@@ -1001,7 +1001,7 @@ const immutableCharterViolation = async (
   const protocol = await sessionProtocol(protocolName);
   if (protocol === null || allowsCharterAmendment(protocol)) return null;
   const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
-  const recorded = writDropFingerprint(log);
+  const recorded = openingFingerprint(log);
   if (recorded === null) return null;
   const current = await readIfPresent(join(dir, 'CHARTER.md'));
   if (current === null) return null;
@@ -1009,10 +1009,10 @@ const immutableCharterViolation = async (
   if (now === recorded) return null;
   return [
     `Refused: the ${protocol.name} protocol runs an immutable Charter — the`,
-    'Standing Orders are fixed at Writ Drop and cannot be amended mid-session,',
+    'Standing Orders are fixed at session opening and cannot be amended mid-session,',
     'yet CHARTER.md has changed since',
     `(${recorded.slice(0, 12)} → ${now.slice(0, 12)}).`,
-    'Revert CHARTER.md to its Writ Drop text, or close this session and',
+    'Revert CHARTER.md to its session opening text, or close this session and',
     'convene a new one under the amended Charter.',
   ].join(' ');
 };
@@ -1030,7 +1030,7 @@ const readInstructionFiles = async (
 };
 
 /**
- * Refuse governance when the session's instruction files have changed since Writ
+ * Refuse governance when the session's instruction files have changed since Opening
  * Drop (ADR-0010 §4).
  *
  * These are the files the owner's own harness loads on entering the session. An
@@ -1043,7 +1043,7 @@ const instructionsViolation = async (dir: string): Promise<string | null> => {
   const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
   let recorded: string | null = null;
   for (const entry of parseEntries(log)) {
-    if (entry.type === RECORD_TYPES.WRIT_DROP) { recorded = entry.fields['Instructions SHA256'] ?? null; break; }
+    if (entry.type === RECORD_TYPES.SESSION_OPENED) { recorded = entry.fields['Instructions SHA256'] ?? null; break; }
   }
   if (recorded === null) return null;
   const files = await readInstructionFiles(dir);
@@ -1051,14 +1051,14 @@ const instructionsViolation = async (dir: string): Promise<string | null> => {
   if (now === recorded) return null;
   return [
     `Refused: this session's instruction files (${INSTRUCTION_FILES.join(', ')}) have changed since`,
-    `Writ Drop (${recorded.slice(0, 12)} → ${now.slice(0, 12)}). These are the instructions the owner's`,
+    `session opening (${recorded.slice(0, 12)} → ${now.slice(0, 12)}). These are the instructions the owner's`,
     'own AI harness loads here; an agent may have tried to rewrite them. Inspect with `git diff`',
-    'and restore them from the Writ Drop commit before continuing.',
+    'and restore them from the session opening commit before continuing.',
   ].join(' ');
 };
 
 /**
- * Commands that only read, or that set a session up before Writ Drop. Every other
+ * Commands that only read, or that set a session up before session opening. Every other
  * command is governance and refuses to run while the instruction files are
  * tampered (ADR-0010 §4); these stay available so the owner can see what
  * happened and repair it.
@@ -2309,7 +2309,7 @@ const cmdRun = async (argv: readonly string[]): Promise<number> => {
 const translateEntryType = (protocol: Protocol | null, type: string): string => {
   const t = (canon: string) => asTerm(protocol, canon);
   const map: Record<string, string> = {
-    WRIT_DROP: 'Writ dropped',
+    SESSION_OPENED: 'Session opened',
     MOTION_TABLED: `${t('MOTION')} tabled`,
     MOTION_CARRIED: `${t('MOTION')} carried`,
     MOTION_REJECTED: `${t('MOTION')} rejected`,

@@ -97,7 +97,7 @@ describe('commit', () => {
       {},
     ]);
 
-    const result = await provider(fetch).commit('WRIT_DROP', [
+    const result = await provider(fetch).commit('SESSION_OPENED', [
       { path: 'CHARTER.md', content: 'a' },
       { path: 'STATE.json', content: 'b' },
     ]);

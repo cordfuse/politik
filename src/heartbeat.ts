@@ -40,7 +40,7 @@ export interface HeartbeatCheck {
  *
  * A session with an empty record is never stale: it has not gone quiet, it has
  * not started. Treating "no record yet" as staleness would suspend every
- * session at the moment of its Writ Drop.
+ * session at the moment of its session opening.
  */
 export const checkHeartbeat = (
   log: string,

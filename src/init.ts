@@ -1,14 +1,14 @@
 /**
- * Session repo initializer — the Writ Drop.
+ * Session repo initializer — the session opening.
  *
- * The owner drops the Writ; this module produces the initial file set that
+ * The owner drops the Opening; this module produces the initial file set that
  * makes a git repository a Politik session. It is pure: it returns files to be
  * written, and performs no I/O itself. The caller commits them through an
  * ScmProvider, so the same initializer serves GitHub, a local scratch repo, or
  * a test.
  *
  * Layout follows POLITIK-ARCHITECTURE.md § SESSION REPO STRUCTURE. Validation
- * is ADR-0002's Writ Drop rules, delegated to the charter module: a Charter
+ * is ADR-0002's session opening rules, delegated to the charter module: a Charter
  * that fails opens nothing, and yields an INVALID state file recording why.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
@@ -32,25 +32,25 @@ import { createState, serializeState, type SessionStateFile } from './state.ts';
 /* Inputs and results                                                          */
 /* -------------------------------------------------------------------------- */
 
-export interface WritDropInput {
+export interface OpenSessionInput {
   /** Raw CHARTER.md source, as authored by the owner. */
   readonly charter_source: string;
   /** Stable session identifier. Supplied by the caller — this module is pure. */
   readonly session_guid: string;
-  /** ISO-8601 UTC timestamp for the Writ. Supplied by the caller. */
+  /** ISO-8601 UTC timestamp for the Opening. Supplied by the caller. */
   readonly now: string;
-  /** Human handle of the AUTHORITY dropping the Writ. */
+  /** Human handle of the AUTHORITY dropping the Opening. */
   readonly owner: string;
   /** Resolved protocol, when available. Enables ADR-0002 rules 2 and 5. */
   readonly protocol?: ProtocolContext;
   /**
-   * The session's instruction files present at Writ Drop (ADR-0010 §4). Sealed
-   * onto the WRIT_DROP entry so a later rewrite is detected.
+   * The session's instruction files present at session opening (ADR-0010 §4). Sealed
+   * onto the SESSION_OPENED entry so a later rewrite is detected.
    */
   readonly instruction_files?: ReadonlyArray<{ readonly path: string; readonly content: string }>;
 }
 
-export type WritDropResult =
+export type OpenSessionResult =
   | {
       readonly ok: true;
       readonly charter: Charter;
@@ -69,11 +69,11 @@ export type WritDropResult =
 /* Templates                                                                   */
 /* -------------------------------------------------------------------------- */
 
-const writ = (input: WritDropInput, charter: Charter | null, guid: string): string => {
+const openingDoc = (input: OpenSessionInput, charter: Charter | null, guid: string): string => {
   const lines = [
-    '# WRIT',
+    '# OPENING',
     '',
-    'Session identity and Writ Drop record.',
+    'Session identity and session opening record.',
     '',
     `- **Session GUID:** ${guid}`,
     `- **Protocol:** ${charter?.protocol ?? 'unresolved'}`,
@@ -95,9 +95,9 @@ const LOG_PREAMBLE = [
   '',
 ].join('\n');
 
-const log = (input: WritDropInput, guid: string): string =>
+const log = (input: OpenSessionInput, guid: string): string =>
   appendEntry(LOG_PREAMBLE, {
-    type: RECORD_TYPES.WRIT_DROP,
+    type: RECORD_TYPES.SESSION_OPENED,
     at: input.now,
     actor: input.owner,
     role: 'AUTHORITY',
@@ -107,11 +107,11 @@ const log = (input: WritDropInput, guid: string): string =>
         ? {}
         : { 'Instructions SHA256': instructionsFingerprint(input.instruction_files) }),
     },
-    body: `Writ dropped. Session ${guid} convened under the attached Charter.`,
+    body: `Session opened. Session ${guid} convened under the attached Charter.`,
   });
 
 const invalidLog = (
-  input: WritDropInput,
+  input: OpenSessionInput,
   guid: string,
   issues: readonly CharterIssue[],
 ): string =>
@@ -121,7 +121,7 @@ const invalidLog = (
     actor: input.owner,
     role: 'AUTHORITY',
     body: [
-      `Writ Drop failed validation. Session ${guid} never opened.`,
+      `session opening failed validation. Session ${guid} never opened.`,
       '',
       ...issues.map(
         (i) =>
@@ -339,20 +339,20 @@ jobs:
 `;
 
 /* -------------------------------------------------------------------------- */
-/* Writ Drop                                                                   */
+/* session opening                                                                   */
 /* -------------------------------------------------------------------------- */
 
 /**
- * Execute the Writ Drop.
+ * Execute the session opening.
  *
  * On pass: the full session file set with `STATE.json.state = CONVENED`
  * (ADR-0002 rule 8). On failure: an INVALID state file plus a record entry
  * naming every violated rule, so the refusal is itself on the record.
  */
-export const dropWrit = (input: WritDropInput): WritDropResult => {
+export const openSession = (input: OpenSessionInput): OpenSessionResult => {
   const parsed = parseCharter(input.charter_source);
 
-  const invalid = (issues: readonly CharterIssue[], charter: Charter | null): WritDropResult => {
+  const invalid = (issues: readonly CharterIssue[], charter: Charter | null): OpenSessionResult => {
     const state = createState({
       session_guid: input.session_guid,
       protocol: charter?.protocol ?? '',
@@ -368,7 +368,7 @@ export const dropWrit = (input: WritDropInput): WritDropResult => {
         { path: 'CHARTER.md', content: input.charter_source },
         { path: 'STATE.json', content: serializeState(state) },
         { path: 'LOG.md', content: invalidLog(input, input.session_guid, issues) },
-        { path: 'WRIT.md', content: writ(input, charter, input.session_guid) },
+        { path: 'OPENING.md', content: openingDoc(input, charter, input.session_guid) },
       ],
     };
   };
@@ -391,7 +391,7 @@ export const dropWrit = (input: WritDropInput): WritDropResult => {
     { path: 'CHARTER.md', content: input.charter_source },
     { path: 'STATE.json', content: serializeState(state) },
     { path: 'LOG.md', content: log(input, input.session_guid) },
-    { path: 'WRIT.md', content: writ(input, charter, input.session_guid) },
+    { path: 'OPENING.md', content: openingDoc(input, charter, input.session_guid) },
     { path: 'roles/.gitkeep', content: keep('Role capability definitions.') },
     { path: 'actors/.gitkeep', content: keep('Actor profiles — who plays each role.') },
     { path: 'motions/.gitkeep', content: keep('Tabled business.') },

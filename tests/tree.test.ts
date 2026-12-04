@@ -195,7 +195,7 @@ describe('cascade record', () => {
     );
     const entry = cascadeEntry(alert, '2026-04-30T00:00:00Z');
     assert.equal(entry.type, 'CASCADE_ALERT');
-    assert.match(entry.fields?.['Action'] ?? '', /warn at Writ Drop/);
+    assert.match(entry.fields?.['Action'] ?? '', /warn at session opening/);
     assert.match(entry.body ?? '', /owner may proceed/);
   });
 

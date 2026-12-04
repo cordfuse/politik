@@ -2,7 +2,7 @@
  * Actor capability profiles — the five dimensions.
  *
  * A Charter declares what a constituency *requires*; an actor declares what
- * they *are*. This module decides whether the two match, at Writ Drop and again
+ * they *are*. This module decides whether the two match, at session opening and again
  * before an agent is spawned.
  *
  * The dimensions (POLITIK-ARCHITECTURE.md § Actor Capability Profile):
@@ -122,7 +122,7 @@ const cutoffSatisfies = (minimum: string | null, actual: string | null): boolean
  * Check an actor against the constituency it would be seated in.
  *
  * Hard failures block the seating; warnings are recorded and proceed. The split
- * follows the architecture: the engine "validates model compliance at Writ Drop
+ * follows the architecture: the engine "validates model compliance at session opening
  * and refuses to spawn a mismatched model", while a preferred-but-absent model
  * or an unstated archetype are configuration gaps, not disqualifications.
  */
@@ -224,7 +224,7 @@ export interface MismatchInput {
 /**
  * Record a SKILL_MISMATCH fault.
  *
- * Fires when record performance reveals a mismatch that Writ Drop did not
+ * Fires when record performance reveals a mismatch that session opening did not
  * catch — output in an excluded domain, or repeated failure on required domain
  * work. Consequence depends on the Charter: auto-demote where permitted,
  * otherwise escalate to the owner.

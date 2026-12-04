@@ -32,7 +32,7 @@ export type Role = (typeof ROLES)[number];
 
 /**
  * The one hard constitutional rule: AUTHORITY is always human. A Charter
- * declaring a machine as AUTHORITY is invalid and fails Writ Drop validation.
+ * declaring a machine as AUTHORITY is invalid and fails session opening validation.
  */
 export const HUMAN_ONLY_ROLES: readonly Role[] = Object.freeze(['AUTHORITY']);
 
@@ -133,7 +133,7 @@ export type SuspensionCause = (typeof SUSPENSION_CAUSES)[number];
 /* -------------------------------------------------------------------------- */
 
 /**
- * How a carried Motion is enacted on ENACT. Declared in the Charter; Writ Drop
+ * How a carried Motion is enacted on ENACT. Declared in the Charter; session opening
  * enforces the squash/fast_forward constraints (ADR-0002).
  */
 export const MERGE_STRATEGIES = [

@@ -5,7 +5,7 @@ import {
   parseCharter,
   splitFrontmatter,
   validateCharter,
-  writDrop,
+  sessionOpening,
   type Charter,
 } from '../src/charter.ts';
 
@@ -122,7 +122,7 @@ describe('parse — reference charter', () => {
     assert.match(charter.body, /Not parsed by the engine/);
   });
 
-  it('passes Writ Drop', () => {
+  it('passes session opening', () => {
     const result = validateCharter(charter, { name: 'parliamentary' });
     assert.deepEqual(result.issues, []);
     assert.ok(result.valid);
@@ -346,7 +346,7 @@ describe('rule 7 — enact names a CANON role', () => {
     const charter = mutated('enact: AUTHORITY', 'enact: OWNER');
     // The invalid value is preserved through parse, not coerced to AUTHORITY...
     assert.equal(charter.session.enact, 'OWNER');
-    // ...so Writ Drop rule 7 can actually reject it.
+    // ...so session opening rule 7 can actually reject it.
     const result = validateCharter(charter);
     assert.ok(!result.valid);
     assert.ok(result.issues.some((i) => i.rule === 7), 'rule 7 must fire');
@@ -359,15 +359,15 @@ describe('rule 7 — enact names a CANON role', () => {
   });
 });
 
-describe('writDrop', () => {
+describe('sessionOpening', () => {
   it('parses and validates in one step', () => {
-    const result = writDrop(REFERENCE, { name: 'parliamentary' });
+    const result = sessionOpening(REFERENCE, { name: 'parliamentary' });
     assert.ok(result.valid);
     assert.equal(result.charter?.protocol, 'parliamentary');
   });
 
   it('reports structural faults without a charter', () => {
-    const result = writDrop('not a charter');
+    const result = sessionOpening('not a charter');
     assert.ok(!result.valid);
     assert.equal(result.charter, undefined);
   });

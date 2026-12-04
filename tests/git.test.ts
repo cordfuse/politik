@@ -114,8 +114,8 @@ describe('committing the record', () => {
 });
 
 describe('initializing a session repo', () => {
-  it('makes a non-repo directory a git repo with a writ-drop commit', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'politik-writ-'));
+  it('makes a non-repo directory a git repo with a opening-drop commit', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'politik-opening-'));
     try {
       await writeFile(join(dir, 'LOG.md'), '# LOG\n', 'utf8');
       const result = await initSessionRepo(dir, 'steve', 'guid-abc');
@@ -131,7 +131,7 @@ describe('initializing a session repo', () => {
     }
   });
 
-  it('commits the writ drop into an enclosing repo (monorepo mode)', async () => {
+  it('commits the session opening into an enclosing repo (monorepo mode)', async () => {
     const parent = await repo();
     try {
       // a session scaffolded as a subtree of an existing repo, not yet committed
@@ -145,10 +145,10 @@ describe('initializing a session repo', () => {
       assert.ok(result.sha);
       assert.equal(result.sha.length, 40);
 
-      // no nested repo was created — the writ drop landed in the ONE parent repo
+      // no nested repo was created — the session opening landed in the ONE parent repo
       assert.equal(existsSync(join(dir, '.git')), false);
       const gitLog = await capture(parent, ['log', '--oneline']);
-      assert.match(gitLog, /writ drop: session guid-mono/);
+      assert.match(gitLog, /open: session guid-mono/);
     } finally {
       await rm(parent, { recursive: true, force: true });
     }
@@ -165,7 +165,7 @@ describe('initializing a session repo', () => {
       assert.ok(result.committed, result.reason);
       // it nested its own .git — the deliberate isolation boundary...
       assert.equal(existsSync(join(dir, '.git')), true);
-      // ...and the writ drop is in the node's own history, not the parent's.
+      // ...and the session opening is in the node's own history, not the parent's.
       const parentLog = await capture(parent, ['log', '--oneline']);
       assert.doesNotMatch(parentLog, /guid-iso/);
       const nodeLog = await capture(dir, ['log', '--oneline']);
@@ -186,7 +186,7 @@ describe('initializing a session repo', () => {
     }
   });
 
-  it('excludes an orphaned atomic-write .tmp from the writ drop', async () => {
+  it('excludes an orphaned atomic-write .tmp from the session opening', async () => {
     const parent = await repo();
     try {
       const dir = join(parent, 'TICKET-2');

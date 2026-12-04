@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import { runTurn } from '../src/runner.ts';
 import { parseEnvelope, type Envelope } from '../src/envelope.ts';
-import { dropWrit } from '../src/init.ts';
+import { openSession } from '../src/init.ts';
 import { charterTemplate } from '../src/templates/parliamentary.ts';
 import { parseEntries } from '../src/log.ts';
 import { parseState } from '../src/state.ts';
@@ -15,14 +15,14 @@ import { parseState } from '../src/state.ts';
 /** Build a session repo on disk, without git or an agent. */
 const session = async (): Promise<string> => {
   const dir = await mkdtemp(join(tmpdir(), 'politik-run-'));
-  const writ = dropWrit({
+  const opening = openSession({
     charter_source: charterTemplate(),
     session_guid: 'run-test',
     now: '2026-04-08T14:00:00Z',
     owner: 'owner',
   });
-  assert.ok(writ.ok);
-  for (const file of writ.files) {
+  assert.ok(opening.ok);
+  for (const file of opening.files) {
     const target = join(dir, file.path);
     await mkdir(join(target, '..'), { recursive: true });
     await writeFile(target, file.content, 'utf8');
@@ -234,7 +234,7 @@ describe('turn recording', () => {
     }
   });
 
-  it('preserves the Writ Drop entry — the record is append-only', async () => {
+  it('preserves the session opening entry — the record is append-only', async () => {
     const dir = await session();
     try {
       await runTurn({
@@ -247,7 +247,7 @@ describe('turn recording', () => {
         spawnFn: fakeSpawn,
       });
       const types = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8')).map((e) => e.type);
-      assert.deepEqual(types, ['WRIT_DROP', 'MOTION_TABLED']);
+      assert.deepEqual(types, ['SESSION_OPENED', 'MOTION_TABLED']);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

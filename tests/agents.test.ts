@@ -116,7 +116,7 @@ describe('prompt injection format', () => {
     verbs: ['READ', 'WRITE', 'VOTE'],
     protocol: 'parliamentary',
     standing_orders: 'Destructive migrations require a vote.',
-    log_excerpt: '## 2026-04-08T14:00:00Z — WRIT_DROP\n\n**Actor:** owner (AUTHORITY)',
+    log_excerpt: '## 2026-04-08T14:00:00Z — SESSION_OPENED\n\n**Actor:** owner (AUTHORITY)',
   });
 
   it('names the role, protocol and session', () => {
@@ -139,7 +139,7 @@ describe('prompt injection format', () => {
 
   it('supplies the record as context, since the agent is stateless', () => {
     assert.match(prompt, /The record is the session/);
-    assert.match(prompt, /WRIT_DROP/);
+    assert.match(prompt, /SESSION_OPENED/);
   });
 
   it('carries the envelope business', () => {

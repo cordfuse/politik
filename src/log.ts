@@ -31,7 +31,7 @@ import type { Role } from './canon.ts';
  * these documents never anticipated.
  */
 export const RECORD_TYPES = {
-  WRIT_DROP: 'WRIT_DROP',
+  SESSION_OPENED: 'SESSION_OPENED',
   SESSION_INVALID: 'SESSION_INVALID',
   SESSION_FAULT: 'SESSION_FAULT',
   SESSION_FAULT_CRITICAL: 'SESSION_FAULT_CRITICAL',
@@ -47,7 +47,7 @@ export type RecordType = string;
 /* -------------------------------------------------------------------------- */
 
 export interface RecordEntry {
-  /** Record type, e.g. WRIT_DROP. Rendered as the entry heading. */
+  /** Record type, e.g. SESSION_OPENED. Rendered as the entry heading. */
   readonly type: RecordType;
   /** ISO-8601 UTC. Supplied by the caller — this module reads no clock. */
   readonly at: string;

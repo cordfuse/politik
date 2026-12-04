@@ -4,7 +4,7 @@
  * `parseProtocol` answers "is this manifest loadable?". The linter answers a
  * different and stricter question: "is this manifest *coherent*?" — does it
  * translate terms CANON actually has, are its behavioural flags consistent with
- * its declared mode, and will a Charter written against it survive Writ Drop.
+ * its declared mode, and will a Charter written against it survive session opening.
  *
  * A loadable manifest can still be incoherent. `mode: darwinist` with
  * `no_escalation: false` loads cleanly and then produces a session that accepts

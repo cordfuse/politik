@@ -5,7 +5,7 @@
  * (RUNTIME.md § SESSION QUORUM, MINIMUM CAST AND SINGLE-PLAYER SESSIONS).
  * Two distinct gates live here and are frequently confused:
  *
- *  - **minimum_cast** — a Writ Drop gate. Are the required constituencies
+ *  - **minimum_cast** — a session opening gate. Are the required constituencies
  *    declared at all? Enforced by the Charter validator (ADR-0002 rule 3).
  *  - **quorum** — a runtime gate. Are enough actors *present right now* for a
  *    vote to be valid? That is this module.

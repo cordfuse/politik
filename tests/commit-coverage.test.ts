@@ -46,7 +46,7 @@ describe('a governance act leaves nothing uncommitted', () => {
       // Scripted acts below; the owner-confirmation gate (ADR-0010) is covered in operator-interface.test.ts.
       await run(['scaffold', '--dir', dir, '--quorum', '1', '--owner-confirmation', 'off']);
       await run(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
-      assert.equal(await porcelain(dir), '', 'writ drop should leave a clean tree');
+      assert.equal(await porcelain(dir), '', 'session opening should leave a clean tree');
 
       await run(['escalate', '--dir', dir, '--actor', 'bob', '--role', 'MEMBER',
         '--title', 'point of order', '--body', 'process objection']);

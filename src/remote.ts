@@ -117,7 +117,7 @@ export const configureClone = async (dir: string, handle: string | null): Promis
   const branch = await currentBranch(dir);
   if (branch === null) return null;
   // Acts commit under this clone's git identity. A machine with none configured
-  // gets the seat handle, the same convention Writ Drop uses for the owner.
+  // gets the seat handle, the same convention session opening uses for the owner.
   if (handle !== null && (await config(dir, 'user.name')) === null) {
     await gitx(dir, ['config', 'user.name', handle]);
     await gitx(dir, ['config', 'user.email', `${handle}@politik.local`]);

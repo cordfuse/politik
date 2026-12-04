@@ -1,5 +1,5 @@
 /**
- * CHARTER.md — parser and Writ Drop validator.
+ * CHARTER.md — parser and session opening validator.
  *
  * The Charter is the sovereign law of a session: markdown with a single YAML
  * frontmatter block. The frontmatter carries every machine-read field; the
@@ -29,7 +29,7 @@ import { isTerminationPolicy, type TerminationPolicy } from './closing.ts';
 /**
  * A content fingerprint of a Charter's source text.
  *
- * Recorded on the WRIT_DROP entry at session open so an immutable-charter
+ * Recorded on the SESSION_OPENED entry at session open so an immutable-charter
  * protocol (ADR-0007 `immutable_charter`) can prove its constitution has not
  * been edited since. The raw CHARTER.md bytes are hashed — not the parsed
  * object — so any change the operator makes to the file, meaningful or not, is
@@ -357,7 +357,7 @@ export const parseCharter = (source: string): ParseResult => {
         ? session['merge_strategy']
         : 'merge_commit',
       // Default only when absent. A present-but-invalid value is preserved so
-      // Writ Drop rule 7 can reject it — coercing it to AUTHORITY here masked the
+      // session opening rule 7 can reject it — coercing it to AUTHORITY here masked the
       // rule and let a bad enact silently open a session (AUDIT #8).
       enact: session['enact'] === undefined ? 'AUTHORITY' : (session['enact'] as Role),
       stale_action: session['stale_action'] === 'dissolve' ? 'dissolve' : 'suspend',
@@ -444,11 +444,11 @@ export const parseCharter = (source: string): ParseResult => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Validate — Writ Drop                                                        */
+/* Validate — session opening                                                        */
 /* -------------------------------------------------------------------------- */
 
 /**
- * Apply the Writ Drop validation rules (ADR-0002 § Validation rules).
+ * Apply the session opening validation rules (ADR-0002 § Validation rules).
  *
  * A failing result means SESSION_INVALID: the session never opens and the
  * issues are committed to the record naming what failed.
@@ -511,7 +511,7 @@ export const validateCharter = (
   // Rule 3 — declared constituencies must satisfy minimum_cast.
   //
   // ADR-0002 says "assigned constituencies", which reads ambiguously. It means
-  // the seats this Charter assigns, not actors sitting in them: Writ Drop runs
+  // the seats this Charter assigns, not actors sitting in them: session opening runs
   // *before* the session opens, so no actor has been seated yet and the other
   // reading would make the rule uncheckable at the only moment it runs.
   // Whether seats are actually filled is a runtime question, and quorum answers
@@ -575,10 +575,10 @@ export const validateCharter = (
 };
 
 /**
- * Parse and validate in one step — the Writ Drop entry point.
+ * Parse and validate in one step — the session opening entry point.
  * Rule 8: on pass, the caller sets `STATE.json.state = CONVENED`.
  */
-export const writDrop = (
+export const sessionOpening = (
   source: string,
   protocol?: ProtocolContext,
 ): ValidationResult & { readonly charter?: Charter } => {
