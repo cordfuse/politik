@@ -90,7 +90,7 @@ domain_veto: [${domainVeto.join(', ')}]
 
 mechanics:                       # protocol override points (ADR-0007)
   resolution: ${resolution}          # majority | supermajority | unanimity
-  exit: ${exit}                # vote | elimination | none
+  exit: ${exit}                # owner | vote | elimination | none
   termination: ${termination}         # objective | last-standing | verdict
 
 fault_handling:

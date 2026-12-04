@@ -21,6 +21,7 @@ import { ROLE_PRECEDENCE, isRole, type Role } from './canon.ts';
 import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import { createState } from './state.ts';
 import type { SessionStateFile } from './state.ts';
+import type { ExitPolicy } from './ballot.ts';
 
 /* -------------------------------------------------------------------------- */
 /* Exit taxonomy                                                               */
@@ -262,6 +263,8 @@ export interface ExitInput extends ActInput {
   readonly reason: string;
   /** True when the Charter requires a concession statement for voluntary exits. */
   readonly require_concession?: boolean;
+  /** The Charter's exit policy. Absent means `owner`: the owner may remove alone. */
+  readonly exit_policy?: ExitPolicy;
 }
 
 /**
@@ -303,6 +306,27 @@ export const exitActor = (input: ExitInput, log: string): {
   }
   if (!isVoluntary(input.exit_type) && !selfDeclared) {
     requireAuthority(input, 'removal');
+  }
+
+  // The exit policy decides who can remove an actor. Leaving voluntarily is
+  // always allowed: no policy can force someone to stay.
+  if (!isVoluntary(input.exit_type)) {
+    const policy = input.exit_policy ?? 'owner';
+    if (policy === 'none') {
+      throw new ActorError(
+        'this session removes no one (exit: none) — an actor may only leave voluntarily',
+      );
+    }
+    if (policy === 'elimination') {
+      throw new ActorError(
+        'under exit: elimination only the cull after a vote removes actors — an actor may otherwise only leave voluntarily',
+      );
+    }
+    if (policy === 'vote') {
+      throw new ActorError(
+        `under exit: vote only a carried vote removes an actor — politik vote open --motion <id> --removes ${input.subject}`,
+      );
+    }
   }
   if (input.require_concession === true && isVoluntary(input.exit_type) && input.reason.trim() === '') {
     throw new ActorError(

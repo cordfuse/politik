@@ -62,7 +62,7 @@ import {
 } from './misconduct.ts';
 import {
   breakDeadlock, openBallot, castVote, cull, ballotOpened, ballotDecided, enactMotion,
-  isExitPolicy, isResolution, recordOutcome, suspendForDeadlock, tallyBallot, type Vote,
+  isExitPolicy, isResolution, recordOutcome, removalTarget, removeByVote, suspendForDeadlock, tallyBallot, type Vote,
 } from './ballot.ts';
 import {
   parseProtocol,
@@ -106,7 +106,7 @@ Usage
   politik validate <charter.md> [--protocol <name>]
   politik init --charter <path> --owner <handle> [--dir <dir>] [--guid <id>] [--standalone] [--remote <url>]
   politik run --agent <id> --actor <h> --role <ROLE> (--task <text> | --claim)
-  politik vote open --motion <id> --actor <h> --role <ROLE> [--reviewers a,b]
+  politik vote open --motion <id> --actor <h> --role <ROLE> [--reviewers a,b] [--removes <handle>]
   politik vote cast --motion <id> --actor <h> --role <ROLE> --vote YES|NO|ABSTAIN
   politik vote tally --motion <id>
   politik vote break --motion <id> --actor <handle> --decide carry|reject   # break a DEADLOCK
@@ -291,7 +291,7 @@ const cmdScaffold = async (argv: readonly string[]): Promise<number> => {
     return EXIT.USAGE;
   }
   if (values.exit !== undefined && !isExitPolicy(values.exit)) {
-    err(`scaffold: --exit must be vote | elimination | none`);
+    err(`scaffold: --exit must be owner | vote | elimination | none`);
     return EXIT.USAGE;
   }
   if (values.termination !== undefined && !isTerminationPolicy(values.termination)) {
@@ -1264,7 +1264,7 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
     options: {
       dir: { type: 'string' }, motion: { type: 'string' }, actor: { type: 'string' },
       role: { type: 'string' }, vote: { type: 'string' }, reviewers: { type: 'string' },
-      decide: { type: 'string' },
+      decide: { type: 'string' }, removes: { type: 'string' },
       ...PROVIDER_OPTS,
     },
   });
@@ -1290,6 +1290,8 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
         role: (values.role ?? 'OPERATOR') as never,
         reviewers: (values.reviewers ?? '').split(',').filter((r) => r.length > 0),
         state,
+        exit_policy: charter.mechanics.exit,
+        ...(values.removes === undefined ? {} : { removes: values.removes }),
       }, log);
       await writeLog(dir, result.log);
       const { provider } = resolveProvider({ repo: values.repo, token: values.token });
@@ -1298,7 +1300,7 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
       const projMsg = await applyProjection(dir, `BALLOT_OPENED ${values.motion}`, projected, result.log);
 
       const rec = await commitAct(dir, `BALLOT_OPENED — ${values.motion}`);
-      out(`Vote opened on ${values.motion}`);
+      out(values.removes === undefined ? `Vote opened on ${values.motion}` : `Removal vote opened on ${values.motion}: remove ${values.removes}`);
       out(projMsg);
       reportCommit(rec);
       return EXIT.OK;
@@ -1357,6 +1359,11 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
       let doc = result.log;
       const eliminated = cull(doc, values.motion, charter.mechanics.exit, nowStamp());
       for (const entry of eliminated) doc = appendEntry(doc, entry);
+      // A carried removal vote removes its target. It is not a verdict: the
+      // session carries on, whatever the termination rule.
+      const removalVote = removalTarget(doc, values.motion) !== null;
+      const removed = outcome.carried ? removeByVote(doc, values.motion, nowStamp()) : null;
+      if (removed !== null) doc = appendEntry(doc, removed);
 
       // termination override point (ADR-0007). last-standing seals the moment a
       // cull leaves one seated actor — checked only after an actual elimination,
@@ -1381,7 +1388,7 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
             `last standing: ${standing.survivor ?? 'none'}`,
           );
         }
-      } else if (charter.mechanics.termination === 'verdict' && outcome.carried) {
+      } else if (charter.mechanics.termination === 'verdict' && outcome.carried && !removalVote) {
         await seal(
           'TRIGGER_VERDICT' as Trigger,
           `Verdict reached on ${values.motion}`,
@@ -1398,6 +1405,7 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
       out(`  yes ${outcome.yes}  no ${outcome.no}  abstentions ${outcome.abstentions}`);
       out(`  quorum ${outcome.quorum_met ? 'met' : 'NOT MET'}`);
       out(`  ${outcome.reason}`);
+      if (removed !== null) out(`  removed ${removed.fields?.['Actor affected'] ?? ''} — voted out`);
       if (eliminated.length > 0) {
         out(`  eliminated ${eliminated.length}: ${eliminated.map((e) => e.fields?.['Actor affected']).join(', ')}`);
       }
@@ -1819,6 +1827,7 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
       result = exitActor({
         ...by, subject: values.subject, exit_type: values.type as ExitType,
         reason: values.reason ?? '',
+        exit_policy: charter.mechanics.exit,
       }, log);
       message = `EXITED ${values.subject} — ${values.type}`;
     } else if (verb === 'veto') {

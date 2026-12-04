@@ -370,3 +370,45 @@ describe('DELEGATE challenge', () => {
     assert.throws(() => challengeAction(AT, 'dep', 'DELEGATE', 'x', '  ', 30, BASE), ActorError);
   });
 });
+
+describe('exit policy — who can remove an actor', () => {
+  const leave = {
+    at: AT, actor: 'alpha', role: 'OPERATOR', state: CONVENED,
+    subject: 'alpha', exit_type: 'EXIT_VOLUNTARY_CONCESSION', reason: 'stepping down',
+  } as const;
+
+  it('owner: the owner may remove alone', () => {
+    const h = exitActor(
+      { ...owner, subject: 'alpha', exit_type: 'EXIT_PERFORMANCE', reason: 'missed criteria', exit_policy: 'owner' },
+      seated(),
+    ).log;
+    assert.equal(seatOf(h, 'alpha'), null);
+  });
+
+  it('none: refuses every removal', () => {
+    assert.throws(
+      () => exitActor({ ...owner, subject: 'alpha', exit_type: 'EXIT_PERFORMANCE', reason: 'r', exit_policy: 'none' }, seated()),
+      /removes no one/,
+    );
+  });
+
+  it('elimination: refuses a manual removal', () => {
+    assert.throws(
+      () => exitActor({ ...owner, subject: 'alpha', exit_type: 'EXIT_PROTOCOL', reason: 'r', exit_policy: 'elimination' }, seated()),
+      /only the cull/,
+    );
+  });
+
+  it('every policy still lets an actor leave voluntarily', () => {
+    for (const exit_policy of ['owner', 'vote', 'elimination', 'none'] as const) {
+      assert.equal(seatOf(exitActor({ ...leave, exit_policy }, seated()).log, 'alpha'), null, exit_policy);
+    }
+  });
+
+  it('vote: refuses a manual removal and points at the removal vote', () => {
+    assert.throws(
+      () => exitActor({ ...owner, subject: 'alpha', exit_type: 'EXIT_PERFORMANCE', reason: 'r', exit_policy: 'vote' }, seated()),
+      /--removes alpha/,
+    );
+  });
+});

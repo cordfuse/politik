@@ -53,6 +53,13 @@ export interface OpenBallotInput {
   readonly role: Role;
   readonly reviewers: readonly string[];
   readonly state: SessionStateFile;
+  /**
+   * A removal vote: the actor this vote would remove if it carries. Only under
+   * `exit: vote`, and never the owner.
+   */
+  readonly removes?: string;
+  /** The Charter's exit policy; required to open a removal vote. */
+  readonly exit_policy?: ExitPolicy;
 }
 
 /** Open a vote on a tabled Motion. */
@@ -74,6 +81,18 @@ export const openBallot = (input: OpenBallotInput, log: string): {
   if (ballotOpened(log, input.motion)) {
     throw new BallotError(`a vote has already been called on ${input.motion}`);
   }
+  if (input.removes !== undefined) {
+    if (input.exit_policy !== 'vote') {
+      throw new BallotError(
+        `a removal vote needs exit: vote — this session runs exit: ${input.exit_policy ?? 'owner'}`,
+      );
+    }
+    const seat = seatOf(log, input.removes);
+    if (seat === null) throw new BallotError(`${input.removes} holds no seat — there is no one to remove`);
+    if (seat.role === 'AUTHORITY') {
+      throw new BallotError('the owner cannot be voted out — report misconduct instead');
+    }
+  }
 
   const entry: RecordEntry = {
     type: 'BALLOT_OPENED',
@@ -83,8 +102,11 @@ export const openBallot = (input: OpenBallotInput, log: string): {
     fields: {
       Motion: input.motion,
       Reviewers: input.reviewers.join(', '),
+      ...(input.removes === undefined ? {} : { Removes: input.removes }),
     },
-    body: `A vote is opened on ${input.motion}.`,
+    body: input.removes === undefined
+      ? `A vote is opened on ${input.motion}.`
+      : `A vote is opened on ${input.motion}: remove ${input.removes}.`,
   };
 
   return { entry, log: appendEntry(log, entry) };
@@ -177,14 +199,19 @@ export const ballotDecided = (log: string, motion: string): boolean =>
   );
 
 /**
- * How an actor leaves — the second protocol override point (ADR-0007).
- * `vote` (default) removes an actor only through the normal exit/expel path;
- * `elimination` culls the losing side of a vote; `none` keeps everyone until
- * the session terminates (a Jury cannot lose a member mid-deliberation).
+ * Who can remove an actor — the second protocol override point (ADR-0007).
+ * Under every policy an actor may still leave voluntarily.
+ *
+ * - `owner`: the owner removes an actor alone.
+ * - `vote` (default): only a carried vote removes an actor; the owner records the
+ *   removal as EXIT_VOTE, citing the motion.
+ * - `elimination`: only the cull after each vote removes actors.
+ * - `none`: nobody can be removed until the session closes.
  */
-export type ExitPolicy = 'vote' | 'elimination' | 'none';
+export type ExitPolicy = 'owner' | 'vote' | 'elimination' | 'none';
 
 export const EXIT_POLICIES: readonly ExitPolicy[] = Object.freeze([
+  'owner',
   'vote',
   'elimination',
   'none',
@@ -192,6 +219,40 @@ export const EXIT_POLICIES: readonly ExitPolicy[] = Object.freeze([
 
 export const isExitPolicy = (v: unknown): v is ExitPolicy =>
   typeof v === 'string' && (EXIT_POLICIES as readonly string[]).includes(v);
+
+/** The actor a removal vote would remove, or null for an ordinary vote. */
+export const removalTarget = (log: string, motion: string): string | null => {
+  for (const e of parseEntries(log)) {
+    if (e.type === 'BALLOT_OPENED' && e.fields['Motion'] === motion) return e.fields['Removes'] ?? null;
+  }
+  return null;
+};
+
+/**
+ * A carried removal vote removes its target (EXIT_VOTE). Declared by the engine,
+ * like the elimination cull: the vote decided, so no actor needs to record it.
+ */
+export const removeByVote = (log: string, motion: string, at: string): RecordEntry | null => {
+  const target = removalTarget(log, motion);
+  if (target === null) return null;
+  const seat = seatOf(log, target);
+  if (seat === null) return null;
+  return {
+    type: 'ACTOR_EXITED',
+    at,
+    actor: 'RECORD',
+    role: 'OPERATOR',
+    fields: {
+      'Actor affected': target,
+      'Seat held': seat.role,
+      'Exit type': 'EXIT_VOTE',
+      Motion: motion,
+      Declared: 'by the vote',
+      Reason: `voted out on ${motion}`,
+      Appealable: 'yes — escalate',
+    },
+  };
+};
 
 /**
  * The elimination cull: under `exit: elimination`, the actors on the losing side
