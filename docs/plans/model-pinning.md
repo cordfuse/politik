@@ -1,4 +1,4 @@
-# Plan — Model Pinning, Actor Profiles Removed
+# Plan — Model Pinning, Actor and Role Files Removed
 
 **Attribution:** Steve Krisjanovs, Cordfuse
 **Status:** Scoped, not started
@@ -72,16 +72,23 @@ arm puts three OPERATORs from three vendors in the same seat, so a single
    hired one. A mismatch appends a `MODEL_MISMATCH` entry and the turn counts as
    failed (its acts stand in the log, flagged). When the CLI does not report a
    model, the ledger row says `model: unverified` — never assumed.
-6. **No model named = CLI default, recorded as such.** The hire entry says
-   `Model: (agent default)` and the ledger records what ran. Fine for casual use;
-   a research run should always pin.
+. **Remove `roles/*.md`; describe the roles in `AGENTS.md`.** Scaffold writes one
+   prose file per role. The engine never reads them, no agent sees them, and their
+   verb lists are hand-written copies of `ROLE_VERBS` that can drift. The session's
+   `AGENTS.md` — the file the owner's harness actually reads — gains a roles section
+   generated from `ROLE_VERBS` (`src/canon.ts`), so the description cannot disagree
+   with the engine. `init` stops creating `roles/`. End state: a session holds no
+   actor or role markdown; who plays which seat lives in the log, what each seat
+   allows lives in the Charter.
 
 ## Open questions for Steve
 
-- **POLITIK-ARCHITECTURE.md § Actor Capability Profile** (and the line in §
-  Research claiming "actor capability profile" as a controlled variable) describes
-  what this plan removes. Amend it in place by ADR-0014 with an amendment-log
-  entry, as for v0.6.0? It needs your explicit go.
+- **POLITIK-ARCHITECTURE.md** describes what this plan removes: § Actor
+  Capability Profile, the line in § Research claiming "actor capability profile"
+  as a controlled variable, and `roles/*.md` in the session layout and
+  file-sovereignty table. Amend it in place by ADR-0014 with an amendment-log
+  entry, as for v0.6.0? It needs your explicit go. (RUNTIME.md's `.gitignore`
+  example also names `roles/*.md`; that is updated as part of the docs work.)
 - **Name match strictness.** Exact string match between the hired model and the
   ledger's report (e.g. `claude-opus-5-5` vs a dated suffix the API may add).
   Proposal: exact match, plus a per-agent normaliser only where a vendor is shown
@@ -89,15 +96,19 @@ arm puts three OPERATORs from three vendors in the same seat, so a single
 
 ## Work
 
-1. **ADR-0014 — Model pinning; actor profiles removed.** Supersedes ADR-0013 §
+1. **ADR-0014 — Model pinning; actor and role files removed.** Supersedes ADR-0013 §
    Actor capability.
 2. **Engine.** Remove capability; hire takes `--agent` / `--model` and validates
    against the seat; ACTOR_HIRED fields; `run` reads the hire entry and passes the
    model flag (registry gains `model_flag` per agent); post-turn check and
    `MODEL_MISMATCH`; codex model parsing if available.
+   Remove `roleTemplates`, `ROLE_BODY` and the `roles/` and `actors/` folders from
+   `init` / scaffold; `agentsTemplate` renders the roles section from `ROLE_VERBS`.
 3. **Charter and template.** Seat `agents:` / `models:` lists; drop removed fields.
 4. **Tests.** Hire refuses a disallowed model; run passes the flag (spawn args);
    mismatch is recorded; human hire carries no model; profile files are ignored.
+   Scaffold writes no `roles/` or `actors/`; `AGENTS.md` lists exactly the verbs
+   in `ROLE_VERBS` for every role.
 5. **Docs.** README (hire example with `--model`), RUNTIME.md, RESEARCH.md (method:
    models pinned per actor and verified), CLAUDE.md, ADR-0013 superseded note,
    POLITIK-ARCHITECTURE.md if approved.
