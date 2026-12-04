@@ -224,7 +224,7 @@ for the voluntold signatures (coerced-exit, strategic-withdrawal, serial-volunto
 and an honest-concession virtue, surfacing them to the Speaker. Makes "the record
 is the defence against bad faith" a mechanism, not a claim. **v2/v3 open** —
 procedural-abuse patterns, cross-session repeat-target (needs federation), Charter
-knobs. Spec: [`docs/plans/virtues-and-vices.md`](docs/plans/virtues-and-vices.md).
+knobs. Spec: [`docs/plans/bad-faith-detector.md`](docs/plans/bad-faith-detector.md).
 (2) **DONE** —
 `DEADLOCK` auto-suspend on a tie (`division break`, AUTHORITY's casting vote) and
 the `disputed-exit` reinstatement flow (`actor dispute` / `actor reinstate

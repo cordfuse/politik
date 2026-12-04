@@ -240,7 +240,7 @@ POLITIK-ARCHITECTURE, RUNTIME, PROTOCOLS, EXECUTION, RESEARCH, CLAUDE.md,
   - add a prior-work section (ChatDev, MetaGPT, AgentVerse, multi-agent debate,
     LLM repeated-game studies, LLM simulation of people) and state what differs;
   - protocol set is the 6 above; one vocabulary removes the wording confound.
-- `docs/plans/virtues-and-vices.md` cites the Human Flaw thesis as its basis —
+- `docs/plans/virtues-and-vices.md` (now `bad-faith-detector.md`) cites the Human Flaw thesis as its basis —
   re-anchor it on "the record is the defence against bad faith"; the shipped
   `politik integrity` detector stays, with plain labels.
 - Capability profile docs (architecture, RUNTIME, CLAUDE.md `capability.ts`

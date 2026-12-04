@@ -1,8 +1,10 @@
-# Plan — Virtues & Vices as a Bad-Faith Detector
+# Plan — A Bad-Faith Detector
 
 **Attribution:** Steve Krisjanovs, Cordfuse
 **Status:** v1 shipped (`src/integrity.ts` + `politik integrity`); v2/v3 open
-**Parent:** [`CLAUDE.md`](../../CLAUDE.md) · builds on [RESEARCH.md](../../RESEARCH.md) (Human Flaw thesis) and [RUNTIME.md](../../RUNTIME.md) (§ Actor Elimination, The Voluntold Problem)
+**Parent:** [`CLAUDE.md`](../../CLAUDE.md) · builds on [RUNTIME.md](../../RUNTIME.md) (§ Actor Elimination, The Voluntold Problem)
+
+> **v0.6.0:** this plan was written as "Virtues & Vices" on top of the Human Flaw thesis, which RESEARCH.md no longer argues. The detector stands on its own footing — *the log is the defence against bad faith* — and its findings are now `bad-faith` / `good-faith` (ADR-0012). The text below keeps its original vice/virtue wording as history.
 
 ---
 
