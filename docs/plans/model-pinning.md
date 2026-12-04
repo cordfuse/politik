@@ -175,6 +175,17 @@ Decided with Steve after the full session above:
 
 Verified: typecheck clean, 747 tests (pair refusals, including claude-code with
 another vendor's model; version recorded through the real binary with a shim).
+Real agents, rerun under the new names: the crossed pair claude-code +
+gpt-6-luna was refused; claude-code (Haiku, verified) and codex-cli (gpt-6-luna,
+unverified) each voted YES on a real motion; carried 2-0, enacted. Turns record
+`Harness version: 2.1.336 (Claude Code)` and `codex-cli 0.166.0` (a separate field,
+since Codex prints its own name). README example as written: Opus, verified.
+
+**Pre-existing bug surfaced (not fixed here):** in the README run Opus committed
+its motion on a new branch (`motion/0001-...`, following the Charter's "a motion is
+a pull request") and switched back to main. The runner compares only the current
+branch before and after a turn, so it recorded "Files touched: none" and
+AGENT_TURN instead of MOTION_TABLED. The work exists but the record misses it.
 
 ## Follow-up
 
