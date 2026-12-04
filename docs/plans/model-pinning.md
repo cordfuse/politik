@@ -1,7 +1,7 @@
 # Plan — Model Pinning, Actor and Role Files Removed
 
 **Attribution:** Steve Krisjanovs, Cordfuse
-**Status:** Scoped, not started
+**Status:** Scoped and decided; in progress
 **Target release:** v0.6.2 (breaking; acceptable pre-1.0 with no users yet)
 **Parent:** [`CLAUDE.md`](../../CLAUDE.md) · supersedes the capability half of
 [ADR-0013](../adr/0013-rule-defined-protocols.md)
@@ -81,18 +81,14 @@ arm puts three OPERATORs from three vendors in the same seat, so a single
    actor or role markdown; who plays which seat lives in the log, what each seat
    allows lives in the Charter.
 
-## Open questions for Steve
+## Decided with Steve
 
-- **POLITIK-ARCHITECTURE.md** describes what this plan removes: § Actor
-  Capability Profile, the line in § Research claiming "actor capability profile"
-  as a controlled variable, and `roles/*.md` in the session layout and
-  file-sovereignty table. Amend it in place by ADR-0014 with an amendment-log
-  entry, as for v0.6.0? It needs your explicit go. (RUNTIME.md's `.gitignore`
-  example also names `roles/*.md`; that is updated as part of the docs work.)
-- **Name match strictness.** Exact string match between the hired model and the
-  ledger's report (e.g. `claude-opus-5-5` vs a dated suffix the API may add).
-  Proposal: exact match, plus a per-agent normaliser only where a vendor is shown
-  to add suffixes.
+- **POLITIK-ARCHITECTURE.md is amended by ADR-0014**, in place, with an
+  amendment-log entry and each amended passage marked: § Actor Capability Profile,
+  the "actor capability profile" controlled-variable line in § Research, and
+  `roles/*.md` in the session layout and file-sovereignty table.
+- **Exact model-name match** between the hire and the ledger's report. A per-agent
+  normaliser is added only where a vendor is shown to add a suffix.
 
 ## Work
 
