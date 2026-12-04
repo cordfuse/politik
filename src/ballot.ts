@@ -191,6 +191,20 @@ export const ballotOpened = (log: string, motion: string): boolean =>
 
 /** Whether a vote on this Motion has been decided — its outcome recorded.
  * A DEADLOCK records MOTION_REJECTED, so it too closes the vote. */
+/**
+ * The outcome the tally recorded for a motion: true carried, false rejected,
+ * null if no tally is on the record. The record is the authority — a later
+ * recompute could apply a different rule than the one the tally used.
+ */
+export const recordedOutcome = (log: string, motion: string): boolean | null => {
+  for (const e of parseEntries(log)) {
+    if (e.fields['Motion'] !== motion) continue;
+    if (e.type === 'MOTION_CARRIED') return true;
+    if (e.type === 'MOTION_REJECTED') return false;
+  }
+  return null;
+};
+
 export const ballotDecided = (log: string, motion: string): boolean =>
   parseEntries(log).some(
     (e) =>

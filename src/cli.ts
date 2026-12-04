@@ -62,7 +62,7 @@ import {
 } from './misconduct.ts';
 import {
   breakDeadlock, openBallot, castVote, cull, ballotOpened, ballotDecided, enactMotion,
-  isExitPolicy, isResolution, recordOutcome, removalTarget, removeByVote, suspendForDeadlock, tallyBallot, type Vote,
+  isExitPolicy, isResolution, recordOutcome, recordedOutcome, removalTarget, removeByVote, suspendForDeadlock, tallyBallot, type Vote,
 } from './ballot.ts';
 import {
   parseProtocol,
@@ -1468,7 +1468,18 @@ const cmdEnact = async (argv: readonly string[]): Promise<number> => {
   if (gated !== null) return gated;
 
   try {
-    const outcome = tallyBallot(log, values.motion, charter.session.quorum);
+    // Enact what the tally recorded, never a recompute: recomputing used the
+    // default majority rule and let a motion rejected under unanimity be enacted.
+    const recorded = recordedOutcome(log, values.motion);
+    if (recorded === null) {
+      err(`enact refused: no vote on ${values.motion} has been tallied — run politik vote tally first`);
+      return EXIT.REFUSED;
+    }
+    if (!recorded) {
+      err(`enact refused: ${values.motion} did not carry — there is nothing to enact`);
+      return EXIT.REFUSED;
+    }
+    const outcome = tallyBallot(log, values.motion, charter.session.quorum, null, charter.mechanics.resolution);
     const result = enactMotion({
       motion: values.motion, at: nowStamp(), actor: values.actor,
       role: (values.role ?? 'AUTHORITY') as never,
