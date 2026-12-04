@@ -4,6 +4,8 @@
 
 **Status:** Accepted — built (`src/remote.ts`; `politik remote` / `join` / `sync`, `init --remote`; sync-and-retry around acts; shared pending refs; `Politik-Operator` trailer; `signed_confirmations`). Stacked on ADR-0010.
 
+> **v0.6.0:** terminology superseded by [ADR-0012](0012-plain-vocabulary.md) — this record keeps its original wording (Hansard, Division, Assent, Speaker, Writ Drop and so on) as history.
+
 ---
 
 ## Context

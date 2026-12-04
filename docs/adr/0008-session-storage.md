@@ -3,6 +3,8 @@
 **Attribution:** Steve Krisjanovs, Cordfuse
 
 **Status:** Accepted — **fully built.** Phase 1 (monorepo placement, auto-detected),
+
+> **v0.6.0:** terminology superseded by [ADR-0012](0012-plain-vocabulary.md) — this record keeps its original wording (Hansard, Division, Assent, Speaker, Writ Drop and so on) as history.
 phase 2 (federation as local traversal — `politik registry`/`cascade`), and phase 3
 (explicit mode: `init --standalone` overrides the default) all implemented.
 

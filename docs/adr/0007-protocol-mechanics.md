@@ -4,6 +4,8 @@
 
 **Status:** Accepted
 
+> **v0.6.0:** terminology superseded by [ADR-0012](0012-plain-vocabulary.md) — this record keeps its original wording (Hansard, Division, Assent, Speaker, Writ Drop and so on) as history. The exit and resolution rules are extended by ADR-0013 (`exit: owner`, `resolution: owner | both-sides`, removal votes).
+
 ---
 
 ## Context

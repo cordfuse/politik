@@ -4,6 +4,8 @@
 
 **Status:** Accepted — built (`src/tournament.ts`, `src/standings.ts`, `politik pair` / `politik match`).
 
+> **v0.6.0:** terminology superseded by [ADR-0012](0012-plain-vocabulary.md) — this record keeps its original wording (Hansard, Division, Assent, Speaker, Writ Drop and so on) as history.
+
 ---
 
 ## Context
