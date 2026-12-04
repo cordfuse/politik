@@ -92,6 +92,11 @@ Politik controls what a fair comparison needs held fixed:
   and a test proves no two protocols behave alike.
 - **Real, mixed-vendor agents** — Claude Code, Codex, Gemini, OpenCode, Qwen and
   others — each seated through its own CLI.
+- **Pinned models** (ADR-0014): each actor's agent and model are fixed when it is
+  hired and recorded in the log, passed to the agent's CLI, and checked after every
+  turn against the model the agent reports. A vendor changing its default model
+  cannot silently change a condition. Agents that do not report their model
+  (Codex, Antigravity, Copilot) are recorded as unverified.
 
 And it records what the analysis needs:
 

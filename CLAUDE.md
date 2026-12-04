@@ -28,10 +28,10 @@ behavioural enforcement), ADR-0007 (protocol mechanics — `resolution` / `exit`
 `cascade`, `init --standalone`), ADR-0009 (the MATCH primitive and pairing),
 ADR-0010 (operator interface — bring your own harness; permanent acts staged and
 confirmed by the owner at a terminal), ADR-0011 (shared sessions — `remote` /
-`join` / `sync`), ADR-0012 (one plain vocabulary) and ADR-0013 (rule-defined
-protocols). ADRs 0001–0011 keep their original wording as history.
+`join` / `sync`), ADR-0012 (one plain vocabulary), ADR-0013 (rule-defined
+protocols) and ADR-0014 (model pinning; actor and role files removed). ADRs 0001–0011 keep their original wording as history.
 `POLITIK-ARCHITECTURE.md` is amended only by ADR, listed in its amendment log
-(ADR-0004, ADR-0012, ADR-0013).
+(ADR-0004, ADR-0012, ADR-0013, ADR-0014).
 
 `docs/AUDIT.md` is a historical source-vs-docs scan; the v0.6.0 engine audit is
 in the plan above (§ Phase 1).
@@ -273,7 +273,7 @@ The git repository IS the Politik session — charter, record, state, and invite
 - **EXECUTION.md** — Phases 0–11, Politik Tree hierarchical architecture.
 - **README.md** — Public-facing brief description with DOI.
 
-### The implementation — 42 modules
+### The implementation — 41 modules
 
 **Governance core** (pure: no I/O, no clock, no randomness — timestamps and
 GUIDs are always caller-supplied, which is what makes the logic deterministic
@@ -288,8 +288,7 @@ and testable without a network):
 - **`quorum.ts`** — runtime quorum + degraded-session override
 - **`escalation.ts`** — escalation: file, suspend, rule, resume
 - **`misconduct.ts`** — owner misconduct: reports, witness council, external review
-- **`actors.ts`** — HIRE/PROMOTE/DEMOTE/EXIT/VETO/SPAWN, exit policy, owner order, disputed exit
-- **`capability.ts`** — the three actor dimensions; gates seating
+- **`actors.ts`** — HIRE (with the agent and model it pins)/PROMOTE/DEMOTE/EXIT/VETO/SPAWN, exit policy, owner order, disputed exit
 - **`heartbeat.ts`** — staleness, STATE_SNAPSHOT, resume
 - **`closing.ts`** — termination conditions and the seal
 - **`envelope.ts`** — broadcast envelope parser + eligibility
