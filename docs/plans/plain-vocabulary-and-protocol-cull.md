@@ -337,3 +337,45 @@ once the gaps above are built:
 - `panel-review`: `exit: division` (vote-off) + close at verdict + the panel
   (OPERATOR) holds a veto — all three real after phase 3.
 - `adversarial-review`: both-sides acceptance + locked Charter.
+
+---
+
+## Phase 2 — Vocabulary: done
+
+One commit per term group on `feat/v0.6.0`; typecheck clean and the full suite
+green after every commit.
+
+| Was | Now |
+|---|---|
+| Hansard, `HANSARD.md`, `hansard.ts`, `politik hansard` | session log, `LOG.md`, `log.ts`, `politik log` |
+| Prorogue, `PROROGUED`, `prorogation.ts` | close, `CLOSED`, `closing.ts`, `politik close` |
+| `SESSION_TIMEOUT` (written on every close) | `SESSION_CLOSED` |
+| Division, `DIVISION_CALLED`, `division.ts`, `division call/vote/tally/break` | ballot, `BALLOT_OPENED`, `ballot.ts`, `vote open/cast/tally/break` |
+| `exit: division` | `exit: vote` |
+| Assent, `ASSENT_GRANTED`, `session.assent` | enact, `MOTION_ENACTED`, `session.enact`, `politik enact` |
+| Speaker, `--speaker`, `speaker_confirmation`, `SPEAKER_ORDER` | owner, `--owner`, `owner_confirmation`, `OWNER_ORDER` |
+| Writ Drop, `WRIT_DROP`, `WRIT.md`, `writ drop:` commits | session opening, `SESSION_OPENED`, `OPENING.md`, `open:` commits |
+| Constitutional crisis, `crisis file/check/review --against` | misconduct, `misconduct report/status/rule` (the accused is always the owner) |
+| Point of Order, `POINT_OF_ORDER`, `point-of-order` label/workflow | escalation, `ESCALATION`, `escalation` label/workflow |
+| Standing Orders | Charter |
+| AYE, ayes/noes | YES, yes/no |
+| sitting | session |
+| Order Paper, `ORDER-PAPER.md` | agenda, `AGENDA.md` |
+| `templates/parliamentary.ts` | `templates/session.ts`, plain prose throughout |
+| Protocol `roles:` / `primitives:`, `roleTerm` / `term` | removed; every protocol speaks CANON |
+
+Tests: 771 → 746. The 25 removed tests only checked vocabulary translation
+(including "maps every CANON role" repeated per protocol file).
+
+Verified by CLI smoke: scaffold → init → vote open/cast/tally → enact → close,
+plus misconduct report/status; a generated session contains no parliamentary
+words except the protocol name `parliamentary` (renamed in phase 3).
+
+Left on purpose:
+
+- protocol name `parliamentary` and the other protocol files — phase 3;
+- `mode` / `protocol new --mode` — phase 3;
+- "table a motion" / `MOTION_TABLED` — ordinary English;
+- the `chamber` transport layer name (ADR-0001) — internal architecture term,
+  not user-facing; revisit in phase 5 with the docs;
+- all markdown docs — phase 5.
