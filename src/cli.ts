@@ -70,7 +70,7 @@ import {
 } from './protocol.ts';
 import { reviewIntegrity } from './integrity.ts';
 import { checkTermination, isTerminationPolicy, lastStanding, closeSession, type Trigger } from './closing.ts';
-import { RECORD_TYPES, appendEntry, parseEntries } from './log.ts';
+import { RECORD_TYPES, appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import type { FileWrite } from './scm.ts';
 
 /**
@@ -1323,6 +1323,55 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
       return EXIT.OK;
     }
 
+    /**
+     * What a decided vote sets off, the same whether a tally or the owner's tie
+     * break decided it: the elimination cull, a carried removal vote, and the
+     * termination rule. Breaking a tie used to skip all three, so an elimination
+     * session stuck at two actors could never reach its last one standing.
+     */
+    const afterOutcome = async (
+      decided: string, carried: boolean, motion: string, current: SessionStateFile,
+    ): Promise<{ doc: string; eliminated: readonly RecordEntry[]; removed: RecordEntry | null; terminationMsg: string | null }> => {
+      // exit: elimination culls the losing side (ADR-0007). The outcome is
+      // recorded first, then the cull it triggers, so the record reads in order.
+      let doc = decided;
+      const eliminated = cull(doc, motion, charter.mechanics.exit, nowStamp());
+      for (const entry of eliminated) doc = appendEntry(doc, entry);
+      // A carried removal vote removes its target. It is not a verdict: the
+      // session carries on, whatever the termination rule.
+      const removalVote = removalTarget(doc, motion) !== null;
+      const removed = carried ? removeByVote(doc, motion, nowStamp()) : null;
+      if (removed !== null) doc = appendEntry(doc, removed);
+
+      // termination override point (ADR-0007). last-standing seals the moment a
+      // cull leaves one seated actor — checked only after an actual elimination,
+      // so a fresh session is never mistaken for a finished one. verdict seals the
+      // moment a vote carries: a decision has been reached and the session ends.
+      let terminationMsg: string | null = null;
+      const seal = async (trigger: Trigger, summary: string, msg: string) => {
+        const end = closeSession(
+          { at: nowStamp(), actor: 'RECORD', role: 'OPERATOR' as never, trigger, state: current, summary },
+          doc,
+        );
+        doc = end.log;
+        await writeState(dir, end.state);
+        terminationMsg = msg;
+      };
+      if (charter.mechanics.termination === 'last-standing' && eliminated.length > 0) {
+        const standing = lastStanding(doc);
+        if (standing.terminate) {
+          await seal(
+            'TRIGGER_LAST_STANDING' as Trigger,
+            standing.survivor ? `Last standing: ${standing.survivor}` : 'No actors remain',
+            `last standing: ${standing.survivor ?? 'none'}`,
+          );
+        }
+      } else if (charter.mechanics.termination === 'verdict' && carried && !removalVote) {
+        await seal('TRIGGER_VERDICT' as Trigger, `Verdict reached on ${motion}`, `verdict reached on ${motion}`);
+      }
+      return { doc, eliminated, removed, terminationMsg };
+    };
+
     if (verb === 'tally') {
       if (!ballotOpened(log, values.motion)) {
         err(`vote refused: no vote has been opened on ${values.motion}`);
@@ -1358,48 +1407,8 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
 
       const result = recordOutcome(outcome, nowStamp(), values.actor ?? 'RECORD',
         (values.role ?? 'OPERATOR') as never, log);
-      // exit: elimination culls the losing side (ADR-0007). The outcome is
-      // recorded first, then the cull it triggers, so the record reads in order.
-      let doc = result.log;
-      const eliminated = cull(doc, values.motion, charter.mechanics.exit, nowStamp());
-      for (const entry of eliminated) doc = appendEntry(doc, entry);
-      // A carried removal vote removes its target. It is not a verdict: the
-      // session carries on, whatever the termination rule.
-      const removalVote = removalTarget(doc, values.motion) !== null;
-      const removed = outcome.carried ? removeByVote(doc, values.motion, nowStamp()) : null;
-      if (removed !== null) doc = appendEntry(doc, removed);
-
-      // termination override point (ADR-0007). last-standing seals the moment a
-      // cull leaves one seated actor — checked only after an actual elimination,
-      // so a fresh session is never mistaken for a finished one. verdict seals the
-      // moment a vote carries: a decision has been reached and the body rises.
-      let terminationMsg: string | null = null;
-      const seal = async (trigger: Trigger, summary: string, msg: string) => {
-        const end = closeSession(
-          { at: nowStamp(), actor: 'RECORD', role: 'OPERATOR' as never, trigger, state, summary },
-          doc,
-        );
-        doc = end.log;
-        await writeState(dir, end.state);
-        terminationMsg = msg;
-      };
-      if (charter.mechanics.termination === 'last-standing' && eliminated.length > 0) {
-        const standing = lastStanding(doc);
-        if (standing.terminate) {
-          await seal(
-            'TRIGGER_LAST_STANDING' as Trigger,
-            standing.survivor ? `Last standing: ${standing.survivor}` : 'No actors remain',
-            `last standing: ${standing.survivor ?? 'none'}`,
-          );
-        }
-      } else if (charter.mechanics.termination === 'verdict' && outcome.carried && !removalVote) {
-        await seal(
-          'TRIGGER_VERDICT' as Trigger,
-          `Verdict reached on ${values.motion}`,
-          `verdict reached on ${values.motion}`,
-        );
-      }
-
+      const { doc, eliminated, removed, terminationMsg } =
+        await afterOutcome(result.log, outcome.carried, values.motion, state);
       await writeLog(dir, doc);
       await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'OPERATOR') as never,
         `${outcome.carried ? 'MOTION_CARRIED' : 'MOTION_REJECTED'} ${values.motion}`);
@@ -1430,13 +1439,20 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
       }
       const result = breakDeadlock(values.motion, decision, nowStamp(), values.actor, state, log,
         charter.session.quorum, charter.mechanics.resolution);
-      await writeLog(dir, result.log);
+      // The resumed state first; afterOutcome overwrites it if the decision ends the session.
       await writeState(dir, result.state);
+      const { doc, eliminated, removed, terminationMsg } =
+        await afterOutcome(result.log, result.outcome.carried, values.motion, result.state);
+      await writeLog(dir, doc);
       await logAct(dir, values.actor, 'AUTHORITY' as never, `DEADLOCK_BROKEN ${values.motion} ${decision}`);
       const rec = await commitAct(dir, `DEADLOCK_BROKEN — ${values.motion} ${decision}`);
       out(`Motion ${result.outcome.carried ? 'CARRIED' : 'NOT CARRIED'} — AUTHORITY broke the deadlock`);
       out(`  casting vote ${decision === 'carry' ? 'YES' : 'NO'} — ${result.outcome.reason}`);
-      out('  the session resumes');
+      if (removed !== null) out(`  removed ${removed.fields?.['Actor affected'] ?? ''} — voted out`);
+      if (eliminated.length > 0) {
+        out(`  eliminated ${eliminated.length}: ${eliminated.map((e) => e.fields?.['Actor affected']).join(', ')}`);
+      }
+      out(terminationMsg === null ? '  the session resumes' : `  TERMINATED — ${terminationMsg} — the record is sealed`);
       reportCommit(rec);
       return result.outcome.carried ? EXIT.OK : EXIT.REFUSED;
     }

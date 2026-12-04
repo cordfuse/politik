@@ -203,3 +203,19 @@ describe('distinctness — every protocol behaves differently', () => {
     console.log(`\nprotocol fingerprints:\n${report}\n`);
   });
 });
+
+describe('elimination-rounds — a broken tie still eliminates', () => {
+  it('reaches its last one standing when the owner breaks a two-actor tie', async () => {
+    const dir = await open('elimination-rounds', { ada: 'OPERATOR', bo: 'OPERATOR' });
+    try {
+      await run(['vote', 'open', '--dir', dir, '--motion', 'final', ...asOwner]);
+      await run(['vote', 'cast', '--dir', dir, '--motion', 'final', '--actor', 'ada', '--role', 'OPERATOR', '--vote', 'YES']);
+      await run(['vote', 'cast', '--dir', dir, '--motion', 'final', '--actor', 'bo', '--role', 'OPERATOR', '--vote', 'NO']);
+      assert.match((await run(['vote', 'tally', '--dir', dir, '--motion', 'final'])).out, /DEADLOCKED/);
+      const broken = await run(['vote', 'break', '--dir', dir, '--motion', 'final', ...asOwner, '--decide', 'carry']);
+      assert.match(broken.out, /eliminated 1: bo/);
+      assert.match(broken.out, /last standing: ada/);
+      assert.match((await run(['status', '--dir', dir])).out, /CLOSED/);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+});
