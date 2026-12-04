@@ -45,10 +45,6 @@ export interface Protocol {
   readonly version: string;
   readonly mode: ProtocolMode;
   readonly record_mode: ProtocolRecordMode;
-  /** CANON role -> industry term. Every role should be mapped. */
-  readonly roles: Readonly<Partial<Record<Role, string>>>;
-  /** CANON primitive or verb -> industry term. Partial by design. */
-  readonly primitives: Readonly<Record<string, string>>;
   readonly domain_veto: readonly Role[];
   /** True for Darwinist/Authoritarian — no appeals. */
   readonly no_escalation: boolean;
@@ -147,18 +143,6 @@ export const parseProtocol = (source: string): ProtocolParseResult => {
     });
   }
 
-  const roleMap = stringMap(block['roles']);
-  const roles: Partial<Record<Role, string>> = {};
-  for (const [key, value] of Object.entries(roleMap)) {
-    if (isRole(key)) roles[key] = value;
-    else issues.push({ field: `roles.${key}`, message: 'not a CANON role' });
-  }
-  for (const role of ROLES) {
-    if (roles[role] === undefined) {
-      warnings.push({ field: `roles.${role}`, message: 'unmapped — falls back to the CANON term' });
-    }
-  }
-
   const domain_veto: Role[] = [];
   if (Array.isArray(block['domain_veto'])) {
     for (const entry of block['domain_veto']) {
@@ -188,8 +172,6 @@ export const parseProtocol = (source: string): ProtocolParseResult => {
       version: typeof block['version'] === 'string' ? block['version'] : '0.0.0',
       mode: mode as ProtocolMode,
       record_mode: recordMode as ProtocolRecordMode,
-      roles,
-      primitives: stringMap(block['primitives']),
       domain_veto,
       no_escalation: block['no_escalation'] === true,
       no_record,
@@ -207,21 +189,6 @@ export const parseProtocol = (source: string): ProtocolParseResult => {
     },
   };
 };
-
-/* -------------------------------------------------------------------------- */
-/* Translation                                                                 */
-/* -------------------------------------------------------------------------- */
-
-/**
- * Render a CANON role in the protocol's vocabulary.
- * Falls back to the CANON term, which is always readable by design.
- */
-export const roleTerm = (protocol: Protocol, role: Role): string =>
-  protocol.roles[role] ?? role;
-
-/** Render a CANON primitive or verb in the protocol's vocabulary. */
-export const term = (protocol: Protocol, canon: Primitive | Verb | string): string =>
-  protocol.primitives[canon] ?? canon;
 
 /**
  * Does this protocol permit escalation?

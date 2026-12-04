@@ -9,22 +9,6 @@ protocol:
   mode: authoritarian
   record_mode: anchored
 
-  roles:
-    AUTHORITY: The Crown
-    DELEGATE: Lord Chancellor
-    OPERATOR: Lord
-    MEMBER: Knight
-    OBSERVER: Commoner
-
-  primitives:
-    SESSION: Royal Court
-    CHARTER: Royal Decree
-    RECORD: Royal Chronicle
-    MOTION: Petition
-    BALLOT: Royal Assent
-    ESCALATION: Appeal to the Crown
-    EXIT: Banished
-
   domain_veto: []
   no_escalation: false
   no_record: false

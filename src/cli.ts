@@ -65,7 +65,7 @@ import {
   isExitPolicy, isResolution, recordOutcome, suspendForDeadlock, tallyBallot, type Vote,
 } from './ballot.ts';
 import {
-  PROTOCOL_MODES, allowsCharterAmendment, parseProtocol, roleTerm, term,
+  PROTOCOL_MODES, allowsCharterAmendment, parseProtocol,
   type Protocol, type ProtocolMode,
 } from './protocol.ts';
 import { reviewIntegrity } from './integrity.ts';
@@ -954,13 +954,6 @@ const sessionProtocol = async (protocolName: string): Promise<Protocol | null> =
   return parsed.ok ? parsed.protocol : null;
 };
 
-/** Render a CANON role in the session protocol's vocabulary, or CANON if none. */
-const asRoleTerm = (protocol: Protocol | null, role: string): string =>
-  protocol === null ? role : roleTerm(protocol, role as never);
-
-/** Render a CANON primitive/verb in the session protocol's vocabulary. */
-const asTerm = (protocol: Protocol | null, canon: string): string =>
-  protocol === null ? canon : term(protocol, canon);
 
 const loadSession = async (dir: string) => {
   const stateRaw = await readIfPresent(join(dir, 'STATE.json'));
@@ -1306,7 +1299,7 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
       const projMsg = await applyProjection(dir, `BALLOT_OPENED ${values.motion}`, projected, result.log);
 
       const rec = await commitAct(dir, `BALLOT_OPENED — ${values.motion}`);
-      out(`${asTerm(protocol, 'BALLOT')} called on ${values.motion}`);
+      out(`Vote opened on ${values.motion}`);
       out(projMsg);
       reportCommit(rec);
       return EXIT.OK;
@@ -1323,7 +1316,7 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
       }, log);
       await writeLog(dir, result.log);
       const rec = await commitAct(dir, `VOTE_CAST — ${values.actor} on ${values.motion}`);
-      out(`${asTerm(protocol, 'VOTE')} recorded — ${values.actor}: ${values.vote.toUpperCase()}`);
+      out(`Vote recorded — ${values.actor}: ${values.vote.toUpperCase()}`);
       reportCommit(rec);
       return EXIT.OK;
     }
@@ -1351,7 +1344,7 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
         await writeState(dir, deadlock.state);
         await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'OPERATOR') as never, `DEADLOCK ${values.motion}`);
         const rec = await commitAct(dir, `DEADLOCK — ${values.motion}`);
-        out(`${asTerm(protocol, 'MOTION')} DEADLOCKED — tied ${outcome.yes} all, no majority`);
+        out(`Motion DEADLOCKED — tied ${outcome.yes} all, no majority`);
         out('  the session is SUSPENDED — AUTHORITY must break the tie:');
         out(`    politik vote break --motion ${values.motion} --actor <owner> --decide carry|reject`);
         reportCommit(rec);
@@ -1402,7 +1395,7 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
         `${outcome.carried ? 'MOTION_CARRIED' : 'MOTION_REJECTED'} ${values.motion}`);
       const rec = await commitAct(dir, `${outcome.carried ? 'MOTION_CARRIED' : 'MOTION_REJECTED'} — ${values.motion}`);
 
-      out(outcome.carried ? `${asTerm(protocol, 'MOTION')} CARRIED` : `${asTerm(protocol, 'MOTION')} NOT CARRIED`);
+      out(outcome.carried ? 'Motion CARRIED' : 'Motion NOT CARRIED');
       out(`  yes ${outcome.yes}  no ${outcome.no}  abstentions ${outcome.abstentions}`);
       out(`  quorum ${outcome.quorum_met ? 'met' : 'NOT MET'}`);
       out(`  ${outcome.reason}`);
@@ -1430,7 +1423,7 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
       await writeState(dir, result.state);
       await logAct(dir, values.actor, 'AUTHORITY' as never, `DEADLOCK_BROKEN ${values.motion} ${decision}`);
       const rec = await commitAct(dir, `DEADLOCK_BROKEN — ${values.motion} ${decision}`);
-      out(`${asTerm(protocol, 'MOTION')} ${result.outcome.carried ? 'CARRIED' : 'NOT CARRIED'} — AUTHORITY broke the deadlock`);
+      out(`Motion ${result.outcome.carried ? 'CARRIED' : 'NOT CARRIED'} — AUTHORITY broke the deadlock`);
       out(`  casting vote ${decision === 'carry' ? 'YES' : 'NO'} — ${result.outcome.reason}`);
       out('  the session resumes');
       reportCommit(rec);
@@ -1489,7 +1482,7 @@ const cmdEnact = async (argv: readonly string[]): Promise<number> => {
 
     await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'AUTHORITY') as never, `ENACT ${values.motion}`);
     const rec = await commitAct(dir, `MOTION_ENACTED — ${values.motion} enacted`);
-    out(`${asTerm(await sessionProtocol(charter.protocol), 'ENACT')} granted — ${values.motion} is enacted`);
+    out(`ENACTED — ${values.motion}`);
     out(projMsg);
     reportCommit(rec);
     return EXIT.OK;
@@ -1754,7 +1747,7 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
     const protocol = await sessionProtocol(charter.protocol);
     const held = seats(log);
     if (held.length === 0) out('no actors seated');
-    for (const seat of held) out(`  ${asRoleTerm(protocol, seat.role).padEnd(16)} ${seat.actor}`);
+    for (const seat of held) out(`  ${seat.role.padEnd(16)} ${seat.actor}`);
     return EXIT.OK;
   }
 
@@ -1812,14 +1805,14 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
         err('actor hire: --subject and --seat are required'); return EXIT.USAGE;
       }
       result = hire({ ...by, subject: values.subject, seat: values.seat as never, reason: values.reason ?? 'seated' }, log);
-      message = `HIRED ${values.subject} as ${asRoleTerm(protocol, values.seat)}`;
+      message = `HIRED ${values.subject} as ${values.seat}`;
     } else if (verb === 'promote' || verb === 'demote') {
       if (values.subject === undefined || values.to === undefined) {
         err(`actor ${verb}: --subject and --to are required`); return EXIT.USAGE;
       }
       const move = verb === 'promote' ? promote : demote;
       result = move({ ...by, subject: values.subject, to: values.to as never, reason: values.reason ?? '' }, log);
-      message = `${verb.toUpperCase()}D ${values.subject} to ${asRoleTerm(protocol, values.to)}`;
+      message = `${verb.toUpperCase()}D ${values.subject} to ${values.to}`;
     } else if (verb === 'exit') {
       if (values.subject === undefined || values.type === undefined) {
         err('actor exit: --subject and --type are required'); return EXIT.USAGE;
@@ -1918,7 +1911,7 @@ const cmdEscalate = async (argv: readonly string[]): Promise<number> => {
   // The record cites the escalation file by path as the record; commit it, or
   // the substance of the escalation lives only in an untracked file.
   const rec = await commitAct(dir, `ESCALATION — ${values.actor}: ${values.title}`, [filed.escalation_path]);
-  out(`${asTerm(await sessionProtocol(charter?.protocol ?? 'parliamentary'), 'ESCALATION')} raised`);
+  out('Escalation raised');
   out(`  escalation  ${filed.escalation_path}`);
   out(`  ruling due  ${filed.ruling_path}`);
   out('  session is SUSPENDED pending an owner ruling');
@@ -2306,28 +2299,26 @@ const cmdRun = async (argv: readonly string[]): Promise<number> => {
 };
 
 /**
- * Render a CANON entry type in the protocol's vocabulary. The stored type stays
- * CANON (the engine parses it); this is only for the human-facing `log` view.
+ * Render a log entry type as a readable heading for the `log` view.
  * Unknown types humanise gracefully rather than showing a raw token.
  */
-const translateEntryType = (protocol: Protocol | null, type: string): string => {
-  const t = (canon: string) => asTerm(protocol, canon);
+const translateEntryType = (type: string): string => {
   const map: Record<string, string> = {
     SESSION_OPENED: 'Session opened',
-    MOTION_TABLED: `${t('MOTION')} tabled`,
-    MOTION_CARRIED: `${t('MOTION')} carried`,
-    MOTION_REJECTED: `${t('MOTION')} rejected`,
-    VOTE_CAST: `${t('VOTE')} cast`,
-    BALLOT_OPENED: `${t('BALLOT')} called`,
-    ESCALATION: `${t('ESCALATION')} raised`,
+    MOTION_TABLED: 'Motion tabled',
+    MOTION_CARRIED: 'Motion carried',
+    MOTION_REJECTED: 'Motion rejected',
+    VOTE_CAST: 'Vote cast',
+    BALLOT_OPENED: 'Vote opened',
+    ESCALATION: 'Escalation raised',
     RULING: 'Ruling',
-    MOTION_ENACTED: `${t('ENACT')} granted`,
+    MOTION_ENACTED: 'Motion enacted',
     ACTOR_HIRED: 'Seated',
-    ACTOR_EXITED: `${t('EXIT')}`,
-    ACTOR_PROMOTED: `${t('PROMOTE')}`,
-    ACTOR_DEMOTED: `${t('DEMOTE')}`,
+    ACTOR_EXITED: 'Exited',
+    ACTOR_PROMOTED: 'Promoted',
+    ACTOR_DEMOTED: 'Demoted',
     STATE_SNAPSHOT: 'Checkpoint',
-    SESSION_TIMEOUT: `${t('DISSOLVE')}`,
+    SESSION_TIMEOUT: 'Timed out',
   };
   return map[type] ?? type.toLowerCase().replace(/_/g, ' ');
 };
@@ -2380,8 +2371,8 @@ const cmdLog = async (argv: readonly string[]): Promise<number> => {
   out(`RECORD — ${charter?.protocol ?? 'session'} (${entries.length} entr${entries.length === 1 ? 'y' : 'ies'})`);
   out('');
   for (const entry of entries) {
-    out(`${entry.at}  ${translateEntryType(protocol, entry.type)}`);
-    out(`  by ${entry.actor} (${asRoleTerm(protocol, entry.role)})`);
+    out(`${entry.at}  ${translateEntryType(entry.type)}`);
+    out(`  by ${entry.actor} (${entry.role})`);
     const body = (entry.fields['Body'] ?? '').trim();
     if (body !== '') out(`  ${body}`);
   }
@@ -2596,7 +2587,7 @@ const cmdStandings = async (argv: readonly string[]): Promise<number> => {
     rankNo += 1;
     const seat = row.seat === null
       ? (row.eliminated ? 'eliminated' : 'out')
-      : asRoleTerm(protocol, row.seat);
+      : row.seat;
     const buch = showBuchholz ? `  ·  B ${row.buchholz}` : '';
     out(`  ${String(rankNo).padStart(2)}. ${row.actor.padEnd(14)} ${row.wins}–${row.losses}${buch}  ·  ${seat}`);
   }

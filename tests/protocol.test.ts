@@ -9,8 +9,6 @@ import {
   allowsEscalation,
   keepsRecord,
   parseProtocol,
-  roleTerm,
-  term,
   type Protocol,
 } from '../src/protocol.ts';
 import { ROLES } from '../src/canon.ts';
@@ -43,7 +41,7 @@ const parseOk = (source: string): Protocol => {
 describe('the shipped Parliamentary protocol', () => {
   const protocol = parseOk(PARLIAMENTARY);
 
-  it('parses with no warnings — every CANON role is mapped', () => {
+  it('parses with no warnings', () => {
     const result = parseProtocol(PARLIAMENTARY);
     assert.ok(result.ok);
     assert.deepEqual(result.warnings, []);
@@ -55,25 +53,6 @@ describe('the shipped Parliamentary protocol', () => {
     assert.equal(protocol.record_mode, 'distributed');
   });
 
-  it('translates every CANON role', () => {
-    assert.equal(roleTerm(protocol, 'AUTHORITY'), 'Speaker');
-    assert.equal(roleTerm(protocol, 'DELEGATE'), 'Deputy Speaker');
-    assert.equal(roleTerm(protocol, 'OPERATOR'), 'Minister');
-    assert.equal(roleTerm(protocol, 'MEMBER'), 'Backbencher');
-    assert.equal(roleTerm(protocol, 'OBSERVER'), 'Gallery');
-  });
-
-  it('translates primitives and verbs', () => {
-    assert.equal(term(protocol, 'RECORD'), 'Hansard');
-    assert.equal(term(protocol, 'ESCALATION'), 'Point of Order');
-    assert.equal(term(protocol, 'ENACT'), 'Royal Assent');
-    // Parliamentary vocabulary, per PROTOCOLS.md — "Merge Conflict" is the
-    // Agile term and was previously miscopied into this manifest.
-    assert.equal(term(protocol, 'CONFLICT'), 'Competing Amendments');
-    assert.equal(term(protocol, 'DEADLOCK'), 'Hung Parliament');
-    assert.equal(term(protocol, 'SUSPENSION'), 'Adjournment');
-  });
-
   it('permits escalation, keeps a record, allows amendment', () => {
     assert.ok(allowsEscalation(protocol));
     assert.ok(keepsRecord(protocol));
@@ -82,28 +61,6 @@ describe('the shipped Parliamentary protocol', () => {
 
   it('grants no domain veto', () => {
     assert.deepEqual([...protocol.domain_veto], []);
-  });
-});
-
-describe('translation fallback', () => {
-  const minimal = parseOk(
-    'protocol:\n  name: bare\n  mode: darwinist\n  record_mode: anchored\n',
-  );
-
-  it('falls back to the CANON term for unmapped roles', () => {
-    for (const role of ROLES) {
-      assert.equal(roleTerm(minimal, role), role);
-    }
-  });
-
-  it('falls back to the CANON term for unmapped primitives', () => {
-    assert.equal(term(minimal, 'BALLOT'), 'BALLOT');
-  });
-
-  it('warns about unmapped roles rather than refusing to load', () => {
-    const result = parseProtocol('protocol:\n  name: bare\n  mode: darwinist\n  record_mode: anchored\n');
-    assert.ok(result.ok);
-    assert.equal(result.warnings.length, ROLES.length);
   });
 });
 
@@ -156,13 +113,6 @@ describe('rejection', () => {
     assert.ok(result.issues.some((i) => i.field === 'mode'));
   });
 
-  it('rejects a role outside CANON', () => {
-    const result = parseProtocol(
-      'protocol:\n  name: x\n  mode: constitutional\n  record_mode: anchored\n  roles:\n    MINISTER: Minister\n',
-    );
-    assert.ok(!result.ok);
-    assert.ok(result.issues.some((i) => i.field === 'roles.MINISTER'));
-  });
 });
 
 describe('Parliamentary templates', () => {
@@ -195,20 +145,17 @@ describe('Parliamentary templates', () => {
     assert.ok(!result.issues.some((i) => i.rule === 3), 'template understaffs itself');
   });
 
-  it('writes one role file per CANON role, each naming its mapping', () => {
+  it('writes one role file per CANON role, named after the role', () => {
     const files = roleTemplates(parliamentaryProtocol);
     assert.equal(files.length, ROLES.length);
     for (const role of ROLES) {
-      assert.ok(
-        files.some((f) => f.content.includes(`\`${role}\``)),
-        `no role file maps ${role}`,
-      );
+      assert.ok(files.some((f) => f.path === `roles/${role.toLowerCase()}.md`), `no role file for ${role}`);
     }
   });
 
   it('states that the owner must be human', () => {
-    const owner = roleTemplates(parliamentaryProtocol).find((f) => f.path.endsWith('owner.md'));
-    assert.match(owner?.content ?? '', /Always human/);
+    const owner = roleTemplates(parliamentaryProtocol).find((f) => f.path === 'roles/authority.md');
+    assert.match(owner?.content ?? '', /always human/i);
   });
 
   it('bundles Charter, Order Paper and roles', () => {
@@ -220,36 +167,19 @@ describe('Parliamentary templates', () => {
   });
 });
 
-describe('per-protocol scaffold templates', () => {
+describe('every protocol speaks CANON', () => {
   const monarchy = parseOk(
     readFileSync(join(here, '..', 'protocols', 'monarchy.yml'), 'utf8'),
   );
 
-  it('renders role docs in the protocol\'s own vocabulary, not parliamentary', () => {
-    const files = roleTemplates(monarchy);
-    const crown = files.find((f) => f.path === 'roles/the-crown.md');
-    assert.ok(crown, 'no monarchy AUTHORITY role file');
-    assert.match(crown.content, /`AUTHORITY`/);
-    assert.match(crown.content, /Protocol:\*\* monarchy/);
-    // and none of the parliamentary filenames leak in
-    assert.ok(!files.some((f) => f.path === 'roles/owner.md'));
-    assert.ok(!files.some((f) => f.path === 'roles/minister.md'));
+  it('writes the same role files under every protocol', () => {
+    assert.deepEqual(roleTemplates(monarchy), roleTemplates(parliamentaryProtocol));
   });
 
-  it('generates one role file per CANON role the protocol names', () => {
-    const files = roleTemplates(monarchy);
-    const named = Object.keys(monarchy.roles).length;
-    assert.equal(files.length, named);
-  });
-
-  it('the Order Paper speaks the protocol vocabulary', () => {
-    assert.match(orderPaperTemplate(monarchy), /Royal Court/); // SESSION term
-    assert.match(orderPaperTemplate(monarchy), /Petition/); // MOTION term
-  });
-
-  it('parliamentary keeps its hand-written role prose', () => {
-    const files = roleTemplates(parliamentaryProtocol);
-    assert.ok(files.some((f) => f.path === 'roles/owner.md'));
+  it('the Order Paper uses plain words, not protocol vocabulary', () => {
+    const paper = orderPaperTemplate(monarchy);
+    assert.doesNotMatch(paper, /Royal Court|Petition/);
+    assert.match(paper, /motion/);
   });
 });
 

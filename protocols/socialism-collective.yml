@@ -10,21 +10,6 @@ protocol:
   mode: authoritarian
   record_mode: anchored
 
-  roles:
-    AUTHORITY: Party Chair
-    DELEGATE: Deputy Chair
-    OPERATOR: Comrade Commissar
-    MEMBER: Worker Delegate
-    OBSERVER: Civilian
-
-  primitives:
-    SESSION: Collective
-    RECORD: Party Record
-    MOTION: Party Directive
-    ESCALATION: Party Challenge
-    DEADLOCK: Party Purge
-    EXIT: Purged
-
   domain_veto: []
   no_escalation: false
   no_record: false

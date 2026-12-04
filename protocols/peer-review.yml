@@ -11,27 +11,6 @@ protocol:
   mode: constitutional
   record_mode: anchored
 
-  roles:
-    AUTHORITY: Editor / Programme Chair
-    DELEGATE: Associate Editor
-    OPERATOR: Reviewer
-    MEMBER: Author
-    OBSERVER: Scientific Community
-
-  primitives:
-    SESSION: Review Cycle
-    PROCEEDING: Review Cycle
-    CHARTER: Review Criteria
-    RECORD: Decision Log
-    MOTION: Submission
-    BALLOT: Accept / Reject / Major Revision
-    ESCALATION: Appeal to Editor-in-Chief
-    SUSPENSION: Decision Issued
-    QUORUM: Minimum Reviewers
-    DEADLOCK: Split Decision — additional reviewer assigned
-    ENACT: Decision Issued
-    EXIT: Withdrawn / Desk Rejected
-
   domain_veto:
     - OPERATOR
   no_escalation: false

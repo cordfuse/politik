@@ -16,7 +16,7 @@
  */
 
 import { ROLE_PRECEDENCE, type Role } from '../canon.ts';
-import { roleTerm, term, type Protocol } from '../protocol.ts';
+import type { Protocol } from '../protocol.ts';
 import type { FileWrite } from '../scm.ts';
 
 /* -------------------------------------------------------------------------- */
@@ -316,34 +316,18 @@ const CANON_ROLE_BODY: Readonly<Record<Role, string>> = {
 **Verbs:** READ.`,
 };
 
-/** A filesystem-safe slug from a protocol's role term (e.g. "The Crown" -> "the-crown"). */
-const slug = (title: string): string =>
-  title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'role';
-
 /**
- * Role definition files in the protocol's own vocabulary. Parliamentary keeps its
- * hand-written constituency prose; every other protocol gets one role doc per
- * CANON role it names, titled with the protocol's term and carrying the generic
- * CANON body — so `scaffold --protocol monarchy` no longer drops Owner/Minister.
+ * Role definition files: one per CANON role, named after the role. Every
+ * protocol speaks CANON, so the files are the same under every protocol.
  */
-export const roleTemplates = (protocol: Protocol): readonly FileWrite[] => {
-  if (protocol.name === 'parliamentary') return parliamentaryRoleTemplates();
-  return ROLE_PRECEDENCE
-    .filter((role) => protocol.roles[role] !== undefined)
-    .map((role) => {
-      const title = roleTerm(protocol, role);
-      return {
-        path: `roles/${slug(title)}.md`,
-        content: `# ${title}
-
-**CANON role:** \`${role}\`
-**Protocol:** ${protocol.name}
+export const roleTemplates = (_protocol: Protocol): readonly FileWrite[] =>
+  ROLE_PRECEDENCE.map((role) => ({
+    path: `roles/${role.toLowerCase()}.md`,
+    content: `# ${role}
 
 ${CANON_ROLE_BODY[role]}
 `,
-      };
-    });
-};
+  }));
 
 /* -------------------------------------------------------------------------- */
 /* Label taxonomy                                                              */
@@ -385,10 +369,11 @@ export const LABEL_TAXONOMY: readonly LabelSpec[] = Object.freeze([
  * the proceeding. Closing the Milestone is part of closing.
  */
 export const orderPaperTemplate = (protocol: Protocol): string => {
-  const session = term(protocol, 'SESSION');
-  const motion = term(protocol, 'MOTION');
-  const vote = term(protocol, 'BALLOT');
-  const escalation = term(protocol, 'ESCALATION');
+  void protocol;
+  const session = 'session';
+  const motion = 'motion';
+  const vote = 'vote';
+  const escalation = 'escalation';
   return `# ORDER PAPER
 
 The business before this ${session}, in the order it is to be taken. Mirrored as

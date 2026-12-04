@@ -27,41 +27,6 @@ protocol:
   # expects. Forbids merge_strategy: squash in a Charter under this protocol.
   record_mode: distributed
 
-  roles:
-    AUTHORITY: Product Owner
-    # The Scrum Master serves the process, not the product: facilitates,
-    # removes impediments, does not decide what gets built.
-    DELEGATE: Scrum Master
-    OPERATOR: Developer
-    # Scrum has three roles. MEMBER covers anyone on the team who contributes
-    # without carrying a Developer seat.
-    MEMBER: Team Member
-    OBSERVER: Stakeholder
-
-  primitives:
-    SESSION: Sprint
-    PROCEEDING: Release
-    CHARTER: Working Agreement
-    RECORD: Sprint Log
-    MOTION: Backlog Item
-    BALLOT: Sprint Review
-    ESCALATION: Impediment
-    SUSPENSION: Blocked
-    QUORUM: Quorum
-    CONFLICT: Merge Conflict
-    DEADLOCK: No Consensus
-
-    # Verbs
-    ENACT: Accepted as Done
-    VOTE: Review
-    ESCALATE: Raise an Impediment
-    SUSPEND: Pause the Sprint
-    EXPEL: Removed from the Team
-    VETO: Rejected by the Product Owner
-    SPAWN: Split the Story
-    DISSOLVE: Sprint Ends
-    EXIT: Left the Team
-
   # AUTHORITY already holds VETO; nobody else has a domain veto in Scrum.
   domain_veto: []
 

@@ -35,14 +35,6 @@ describe('shipped protocol library', () => {
       assert.deepEqual(errors, [], `${file} has lint errors`);
     });
 
-    it(`${file} maps every CANON role`, () => {
-      const parsed = parseProtocol(source);
-      assert.ok(parsed.ok);
-      for (const role of ROLES) {
-        assert.ok(parsed.protocol.roles[role], `${file} leaves ${role} unmapped`);
-      }
-    });
-
     it(`${file} declares a name matching its filename`, () => {
       const parsed = parseProtocol(source);
       assert.ok(parsed.ok);
@@ -73,15 +65,12 @@ describe('mode families', () => {
   it('emergency-response gives the Safety Officer a domain veto', () => {
     const p = load('emergency-response-ics.yml');
     assert.deepEqual([...p.domain_veto], ['OBSERVER']);
-    assert.equal(p.roles.OBSERVER, 'Safety Officer');
   });
 
   it('scrum is constitutional, keeps its Working Agreement fixed, and votes nobody out', () => {
     const p = load('scrum.yml');
     assert.equal(p.mode, 'constitutional');
     assert.equal(p.immutable_charter, true);
-    assert.equal(p.roles.AUTHORITY, 'Product Owner');
-    assert.equal(p.roles.DELEGATE, 'Scrum Master');
     assert.equal(p.mechanics.exit, 'none');
     assert.equal(p.mechanics.termination, 'objective');
   });
@@ -106,8 +95,6 @@ describe('linter — errors', () => {
     version: '1.0.0',
     mode: 'constitutional' as const,
     record_mode: 'anchored' as const,
-    roles: { AUTHORITY: 'A', DELEGATE: 'B', OPERATOR: 'C', MEMBER: 'D', OBSERVER: 'E' },
-    primitives: {},
     domain_veto: [],
     no_escalation: false,
     no_record: false,
@@ -119,29 +106,6 @@ describe('linter — errors', () => {
     const result = lintProtocol({ ...base, name: 'Peer Review' });
     assert.ok(!result.ok);
     assert.ok(result.findings.some((f) => f.field === 'name' && f.severity === 'error'));
-  });
-
-  it('rejects a term that is not a CANON primitive or verb', () => {
-    const result = lintProtocol({ ...base, primitives: { SPRINT_GOAL: 'Sprint Goal' } });
-    assert.ok(!result.ok);
-    assert.ok(result.findings.some((f) => f.field === 'primitives.SPRINT_GOAL'));
-  });
-
-  it('accepts translations of both primitives and verbs', () => {
-    const result = lintProtocol({
-      ...base,
-      primitives: { MOTION: 'Pull Request', ENACT: 'Merge' },
-    });
-    assert.ok(result.ok);
-  });
-
-  it('rejects two roles sharing one term', () => {
-    const result = lintProtocol({
-      ...base,
-      roles: { ...base.roles, OPERATOR: 'Lead', MEMBER: 'Lead' },
-    });
-    assert.ok(!result.ok);
-    assert.ok(result.findings.some((f) => f.message.includes('duplicate term')));
   });
 
   it('rejects an ephemeral record mode that still claims to record', () => {
@@ -156,8 +120,6 @@ describe('linter — warnings', () => {
     version: '1.0.0',
     mode: 'darwinist' as const,
     record_mode: 'anchored' as const,
-    roles: { AUTHORITY: 'A', DELEGATE: 'B', OPERATOR: 'C', MEMBER: 'D', OBSERVER: 'E' },
-    primitives: {},
     domain_veto: [],
     no_escalation: true,
     no_record: false,
@@ -183,16 +145,14 @@ describe('linter — warnings', () => {
     assert.ok(result.findings.some((f) => f.field === 'no_escalation'));
   });
 
-  it('warns on an unmapped role', () => {
-    const { OBSERVER: _drop, ...roles } = base.roles;
-    const result = lintProtocol({ ...base, roles });
-    assert.ok(result.ok);
-    assert.ok(result.findings.some((f) => f.field === 'roles.OBSERVER'));
-  });
 });
 
 describe('generator', () => {
   const generated = generateProtocol({ name: 'my-protocol' });
+
+  it('generates a manifest with no vocabulary blocks', () => {
+    assert.doesNotMatch(generated, /^\s+(roles|primitives):/m);
+  });
 
   it('generates a manifest that parses and lints clean', () => {
     const parsed = parseProtocol(generated);
@@ -205,15 +165,6 @@ describe('generator', () => {
     );
   });
 
-  it('exposes the full translatable surface', () => {
-    for (const term of [...PRIMITIVES, ...VERBS]) {
-      assert.ok(generated.includes(`${term}: ${term}`), `${term} missing from skeleton`);
-    }
-    for (const role of ROLES) {
-      assert.ok(generated.includes(`${role}: ${role}`), `${role} missing from skeleton`);
-    }
-  });
-
   it('sets flags consistent with the requested mode', () => {
     const ephemeral = generateProtocol({ name: 'spy', mode: 'ephemeral' });
     const parsed = parseProtocol(ephemeral);
@@ -221,16 +172,6 @@ describe('generator', () => {
     assert.ok(parsed.protocol.no_record, 'ephemeral skeleton must set no_record');
   });
 
-  it('honours supplied role terms', () => {
-    const custom = generateProtocol({
-      name: 'kitchen',
-      roles: { AUTHORITY: 'Head Chef', MEMBER: 'Line Cook' },
-    });
-    const parsed = parseProtocol(custom);
-    assert.ok(parsed.ok);
-    assert.equal(parsed.protocol.roles.AUTHORITY, 'Head Chef');
-    assert.equal(parsed.protocol.roles.MEMBER, 'Line Cook');
-  });
 });
 
 describe('manifests carry mechanics (ADR-0007 plumbing)', () => {

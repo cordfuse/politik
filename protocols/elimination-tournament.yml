@@ -9,27 +9,6 @@ protocol:
   mode: darwinist
   record_mode: anchored
 
-  roles:
-    AUTHORITY: Tournament Director
-    DELEGATE: Deputy Director
-    OPERATOR: Team Captain
-    MEMBER: Competitor
-    OBSERVER: Spectator
-
-  primitives:
-    SESSION: Tournament
-    PROCEEDING: Tournament
-    CHARTER: Tournament Rules
-    RECORD: Bracket
-    MOTION: Match
-    BALLOT: Match Result
-    ESCALATION: Protest / Appeal
-    SUSPENSION: Bye Round
-    QUORUM: Minimum Entrants
-    DEADLOCK: Tiebreaker Round
-    ENACT: Result Certified
-    EXIT: Eliminated — bracket closes
-
   domain_veto: []
   no_escalation: false
   no_record: false

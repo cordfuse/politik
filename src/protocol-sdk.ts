@@ -37,9 +37,6 @@ export interface LintResult {
   readonly findings: readonly LintFinding[];
 }
 
-/** Every CANON term a protocol may legitimately translate. */
-const TRANSLATABLE: readonly string[] = Object.freeze([...PRIMITIVES, ...VERBS]);
-
 /**
  * Behavioural expectations implied by each mode.
  *
@@ -80,45 +77,6 @@ export const lintProtocol = (protocol: Protocol): LintResult => {
       field: 'version',
       message: `not semver: "${protocol.version}"`,
     });
-  }
-
-  // Translating a term CANON does not have is always an error: it will never be
-  // looked up, so it is dead vocabulary that misleads whoever reads the file.
-  for (const key of Object.keys(protocol.primitives)) {
-    if (!TRANSLATABLE.includes(key)) {
-      findings.push({
-        severity: 'error',
-        field: `primitives.${key}`,
-        message: 'not a CANON primitive or verb — this term will never be used',
-      });
-    }
-  }
-
-  for (const role of ROLES) {
-    if (protocol.roles[role] === undefined) {
-      findings.push({
-        severity: 'warning',
-        field: `roles.${role}`,
-        message: 'unmapped — falls back to the CANON term',
-      });
-    }
-  }
-
-  // Duplicate role terms make the interface ambiguous: two constituencies would
-  // render identically and a human could not tell which one acted.
-  const seen = new Map<string, Role>();
-  for (const role of ROLES) {
-    const label = protocol.roles[role];
-    if (label === undefined) continue;
-    const prior = seen.get(label.toLowerCase());
-    if (prior !== undefined) {
-      findings.push({
-        severity: 'error',
-        field: `roles.${role}`,
-        message: `duplicate term "${label}" — already maps ${prior}`,
-      });
-    }
-    seen.set(label.toLowerCase(), role);
   }
 
   const expectations = MODE_EXPECTATIONS[protocol.mode];
@@ -185,7 +143,7 @@ export const lintSource = (source: string): LintResult => {
         field: w.field,
         message: w.message,
       })),
-      ...result.findings.filter((f) => !f.field.startsWith('roles.')),
+      ...result.findings,
     ],
   };
 };
@@ -197,31 +155,21 @@ export const lintSource = (source: string): LintResult => {
 export interface GenerateOptions {
   readonly name: string;
   readonly mode?: ProtocolMode;
-  readonly roles?: Readonly<Partial<Record<Role, string>>>;
 }
 
 /**
  * Generate a protocol manifest skeleton.
  *
- * Every CANON role and primitive appears, mapped to itself where the author has
- * not supplied a term. That makes the full translatable surface visible in the
- * file rather than something to be discovered from documentation.
+ * A protocol is its rules: mechanics and behavioural flags. There is no
+ * vocabulary to translate — every protocol speaks CANON.
  */
 export const generateProtocol = (options: GenerateOptions): string => {
   const mode = options.mode ?? 'constitutional';
   const expectations = MODE_EXPECTATIONS[mode];
 
-  const roleLines = ROLES.map(
-    (role) => `    ${role}: ${options.roles?.[role] ?? role}`,
-  ).join('\n');
-
-  const primitiveLines = PRIMITIVES.map((p) => `    ${p}: ${p}`).join('\n');
-  const verbLines = VERBS.map((v) => `    ${v}: ${v}`).join('\n');
-
   return `# ${options.name} — protocol manifest.
 #
-# Generated skeleton. Replace the right-hand side of each mapping with your
-# domain's vocabulary; delete any line you want to fall back to the CANON term.
+# Generated skeleton. Set the rules; a protocol has no vocabulary of its own.
 #
 # Lint before shipping:  politik protocol lint protocols/${options.name}.yml
 
@@ -230,15 +178,6 @@ protocol:
   version: 0.1.0
   mode: ${mode}
   record_mode: anchored
-
-  roles:
-${roleLines}
-
-  primitives:
-${primitiveLines}
-
-    # Verbs
-${verbLines}
 
   domain_veto: []
   no_escalation: ${expectations.no_escalation ?? false}

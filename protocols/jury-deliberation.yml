@@ -7,21 +7,6 @@ protocol:
   version: 1.0.0
   mode: constitutional
   record_mode: distributed
-  roles:
-    AUTHORITY: Foreperson
-    DELEGATE: Deputy Foreperson
-    OPERATOR: Senior Juror
-    MEMBER: Juror
-    OBSERVER: Court Officer
-  primitives:
-    SESSION: Deliberation
-    CHARTER: Jury Instructions
-    MOTION: Argument
-    BALLOT: Verdict Vote
-    ESCALATION: Note to Judge
-    SUSPENSION: Recess
-    EXIT: Dismissed
-    DEADLOCK: Hung Jury
   domain_veto: []
   no_escalation: false
   no_record: false
