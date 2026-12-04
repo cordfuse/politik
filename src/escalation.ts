@@ -47,7 +47,7 @@ export interface EscalationInput {
   readonly state: SessionStateFile;
   /**
    * True when the Charter's protocol declares `session.escalation: disabled`
-   * (ADR-0006). A protocol with no appeals — a Darwinist chamber — has no
+   * (ADR-0006). A protocol with no appeals — has no
    * mechanism to resolve an escalation, so it refuses to raise one at all.
    */
   readonly escalation_disabled?: boolean;

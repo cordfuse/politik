@@ -19,7 +19,7 @@ const vote = (h: string, actor: string, motion: string, v: string) =>
 const outcome = (h: string, motion: string, carried: boolean) =>
   appendEntry(h, { type: carried ? 'MOTION_CARRIED' : 'MOTION_REJECTED', at: T, actor: 'RECORD', role: 'OPERATOR', fields: { Motion: motion } });
 const exited = (h: string, actor: string, when: string) =>
-  appendEntry(h, { type: 'ACTOR_EXITED', at: when, actor: 'RECORD', role: 'MEMBER', fields: { 'Actor affected': actor, 'Exit type': 'EXIT_DARWINIST' } });
+  appendEntry(h, { type: 'ACTOR_EXITED', at: when, actor: 'RECORD', role: 'MEMBER', fields: { 'Actor affected': actor, 'Exit type': 'EXIT_ELIMINATED' } });
 const decided = (h: string, winner: string, loser: string) =>
   appendEntry(h, { type: 'MATCH_DECIDED', at: T, actor: 'ref', role: 'AUTHORITY', fields: { Match: `m-${winner}-${loser}`, Round: '1', Winner: winner, Loser: loser } });
 

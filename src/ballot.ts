@@ -16,7 +16,7 @@ import { isRole, type Role } from './canon.ts';
 import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import { checkQuorum, type QuorumOverride } from './quorum.ts';
 import { createState, type SessionStateFile } from './state.ts';
-import { darwinistExit, seatOf } from './actors.ts';
+import { eliminationExit, seatOf } from './actors.ts';
 
 /* -------------------------------------------------------------------------- */
 /* Votes                                                                       */
@@ -284,7 +284,7 @@ export const removeByVote = (log: string, motion: string, at: string): RecordEnt
 
 /**
  * The elimination cull: under `exit: elimination`, the actors on the losing side
- * of a decided vote are removed (EXIT_DARWINIST). The minority is culled; a
+ * of a decided vote are removed (EXIT_ELIMINATED). The minority is culled; a
  * tie culls no one; abstainers took no side and survive. Only seated actors are
  * culled, so AUTHORITY — which holds no seat in the register — is never touched.
  * Returns the exit entries to append; empty under any other policy.
@@ -303,7 +303,7 @@ export const cull = (
   const entries: RecordEntry[] = [];
   for (const loser of losers) {
     const seat = seatOf(log, loser.actor);
-    if (seat !== null) entries.push(darwinistExit(loser.actor, seat.role, at));
+    if (seat !== null) entries.push(eliminationExit(loser.actor, seat.role, at));
   }
   return entries;
 };

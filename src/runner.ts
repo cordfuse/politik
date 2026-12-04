@@ -313,6 +313,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
 
     const prompt = composePrompt({
       envelope,
+      actor: options.actor,
       role: options.role,
       // The role's own verbs, minus ESCALATE where the protocol allows no appeals.
       // A fixed READ/WRITE/ESCALATE list here told voting roles they could not vote.
@@ -324,7 +325,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
           ? (['VETO'] as const) : []),
       ],
       protocol: charter.protocol,
-      standing_orders: charter.body,
+      charter: charter.body,
       log_excerpt: recentRecord(log),
       escalation_enabled: charter.session.escalation !== 'disabled',
     });

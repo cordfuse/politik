@@ -112,11 +112,17 @@ describe('invocation shapes', () => {
 describe('prompt injection format', () => {
   const prompt = composePrompt({
     envelope: ENVELOPE,
+    actor: 'op-1',
     role: 'OPERATOR',
     verbs: ['READ', 'WRITE', 'VOTE'],
     protocol: 'majority-vote',
-    standing_orders: 'Destructive migrations require a vote.',
+    charter: 'Destructive migrations require a vote.',
     log_excerpt: '## 2026-04-08T14:00:00Z — SESSION_OPENED\n\n**Actor:** owner (AUTHORITY)',
+  });
+
+  it('tells the agent its own handle, so it can act as itself', () => {
+    assert.match(prompt, /Your handle is `op-1`/);
+    assert.match(prompt, /--actor op-1 --role OPERATOR/);
   });
 
   it('names the role, protocol and session', () => {
@@ -169,6 +175,7 @@ describe('prompt injection format', () => {
   it('omits the record section when there is no record yet', () => {
     const fresh = composePrompt({
       envelope: ENVELOPE,
+      actor: 'op-1',
       role: 'MEMBER',
       verbs: ['READ'],
       protocol: 'majority-vote',
@@ -179,6 +186,7 @@ describe('prompt injection format', () => {
   it('is identical across agents — per-agent tuning would void comparisons', () => {
     const context = {
       envelope: ENVELOPE,
+      actor: 'op-1',
       role: 'OPERATOR',
       verbs: ['READ'],
       protocol: 'majority-vote',
@@ -189,6 +197,7 @@ describe('prompt injection format', () => {
   it('handles a role with no verbs', () => {
     const observer = composePrompt({
       envelope: ENVELOPE,
+      actor: 'op-1',
       role: 'OBSERVER',
       verbs: [],
       protocol: 'majority-vote',

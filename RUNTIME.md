@@ -107,7 +107,7 @@ The following EXIT classifications must be declared in the log at the point of a
 | Voluntary — Concession | `EXIT_VOLUNTARY_CONCESSION` | Actor evaluated the evidence, accepted they lost on merit, withdrew with integrity |
 | Voluntary — Strategic | `EXIT_VOLUNTARY_STRATEGIC` | Actor withdrew before a vote to deny quorum, deprive rival of formal win, or avoid a recorded defeat |
 | Voluntary — Coerced | `EXIT_VOLUNTARY_COERCED` | Actor was pressured, threatened, or manipulated into withdrawing. On paper voluntary. In practice expulsion by other means. Also known as "voluntold." |
-| Darwinist | `EXIT_DARWINIST` | Protocol-mandated elimination (Elimination Tournament) |
+| Eliminated | `EXIT_ELIMINATED` | Knocked out by the cull after a vote (`elimination-rounds`) |
 | owner | `EXIT_OWNER` | AUTHORITY ruled removal — owner ruling committed to log |
 | Disputed | `EXIT_DISPUTED` | Actor filed an escalation challenging their own removal |
 

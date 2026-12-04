@@ -107,9 +107,9 @@ Every command is a git commit; `git log` in the session directory is the history
 politik scaffold --dir ./s --quorum 2                      # write a Charter to edit
 politik init     --dir ./s --charter ./s/CHARTER.md --owner you
 politik vote open  --dir ./s --motion adopt-standard --actor you --role AUTHORITY
-politik vote cast  --dir ./s --motion adopt-standard --actor ada --role MEMBER --vote YES
-politik vote cast  --dir ./s --motion adopt-standard --actor bo  --role MEMBER --vote YES
-politik vote tally --dir ./s --motion adopt-standard       # → Motion CARRIED
+politik vote cast  --dir ./s --motion adopt-standard --actor member-1 --role MEMBER --vote YES
+politik vote cast  --dir ./s --motion adopt-standard --actor member-2 --role MEMBER --vote YES
+politik vote tally --dir ./s --motion adopt-standard            # → Motion CARRIED
 politik enact      --dir ./s --motion adopt-standard --actor you --role AUTHORITY
 politik log        --dir ./s                               # every act so far
 politik close      --dir ./s --actor you --role AUTHORITY
@@ -123,9 +123,14 @@ be switched off later.
 Seat a real agent to do the work:
 
 ```sh
-politik run --dir ./s --agent claude-code --actor ada --role OPERATOR \
+politik run --dir ./s --agent claude-code --actor op-1 --role OPERATOR \
   --task "Draft and commit a motion to adopt trunk-based development."
 ```
+
+The agent is told its role, its verbs and its handle (`op-1`), so the votes it
+casts from inside its turn are recorded under that handle. Use neutral handles for
+agents: a human-sounding name can change how a model behaves, and that would show
+up in the results as if the protocol caused it.
 
 The turn is captured, its cost measured and the result recorded (`politik ledger`).
 An agent acts through the CLI during its turn — casting a vote, vetoing, raising an
