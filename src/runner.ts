@@ -548,7 +548,8 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       actor: options.actor,
       role: role,
       fields: {
-        Harness: `${agent.id} ${version ?? '(version unknown)'}`,
+        Harness: agent.id,
+        'Harness version': version ?? 'unknown — the harness gave no --version line',
         Model: modelField,
         Outcome: result.timed_out
           ? 'TIMED OUT'

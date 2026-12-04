@@ -256,7 +256,8 @@ describe('turn recording', () => {
       const entries = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8'));
       assert.equal(entries.at(-1)?.type, 'AGENT_TURN');
       assert.equal(entries.at(-1)?.actor, 'operator-alpha');
-      assert.equal(entries.at(-1)?.fields['Harness'], 'claude-code 1.0.0 (fake)');
+      assert.equal(entries.at(-1)?.fields['Harness'], 'claude-code');
+      assert.equal(entries.at(-1)?.fields['Harness version'], '1.0.0 (fake)');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

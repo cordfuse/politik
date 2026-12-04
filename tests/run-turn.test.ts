@@ -173,7 +173,7 @@ echo '{"type":"result","result":"ok","usage":{"input_tokens":1,"output_tokens":1
     assert.match(out, /TURN COMPLETE/, out);
     assert.match(args, /^--model\nclaude-opus-4-8$/m, `the model flag was not passed:\n${args}`);
     assert.match(log, /\*\*Model:\*\* claude-opus-4-8 \(verified\)/);
-    assert.match(log, /\*\*Harness:\*\* claude-code 9\.9\.9 \(shim\)/, 'the harness version was not recorded');
+    assert.match(log, /\*\*Harness version:\*\* 9\.9\.9 \(shim\)/, 'the harness version was not recorded');
     assert.doesNotMatch(log, /MODEL_MISMATCH/);
   });
 

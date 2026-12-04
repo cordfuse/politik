@@ -75,8 +75,8 @@ harness and records what actually ran.**
   `--model`; codex-cli, gemini-cli, qwen-code, opencode `-m`; antigravity, copilot
   `--model`). A harness with no known flag refuses a hire that names a model.
 - **Record what ran.** Each turn entry records:
-  - `Harness: <id> <version>` — the harness's own `--version` line, e.g.
-    `claude-code 2.1.336 (Claude Code)`, or `(version unknown)`.
+  - `Harness: <id>` and `Harness version:` — the harness's own `--version` line,
+    e.g. `2.1.336 (Claude Code)`, or `unknown` when it gives none.
   - `Model:` — `<model> (verified)`; `<model> (unverified — <harness> does not
     report its model)`; or a mismatch, which appends `MODEL_MISMATCH` (pinned, ran)
     and fails the turn. Acts recorded during the turn stand, flagged by that entry.
