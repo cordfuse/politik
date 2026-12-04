@@ -8,7 +8,7 @@ See [POLITIK-ARCHITECTURE.md](POLITIK-ARCHITECTURE.md) for CANON and the engine 
 
 ---
 
-## POINT OF ORDER — ESCALATION FLOW
+## ESCALATION FLOW
 
 ```
 Agent hits decision requiring human judgement
@@ -46,7 +46,7 @@ on:
     paths:
       - 'escalations/[0-9]*.md'
 jobs:
-  notify-speaker:
+  notify-owner:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -66,7 +66,7 @@ jobs:
           server_port: 465
           username: ${{ secrets.MAIL_USERNAME }}
           password: ${{ secrets.MAIL_PASSWORD }}
-          to: ${{ secrets.SPEAKER_EMAIL }}
+          to: ${{ secrets.OWNER_EMAIL }}
           subject: "⚖️ escalation — ${{ github.repository }}"
           body: |
             A escalation has been raised.
@@ -108,7 +108,7 @@ The following EXIT classifications must be declared in the log at the point of a
 | Voluntary — Strategic | `EXIT_VOLUNTARY_STRATEGIC` | Actor withdrew before a vote to deny quorum, deprive rival of formal win, or avoid a recorded defeat |
 | Voluntary — Coerced | `EXIT_VOLUNTARY_COERCED` | Actor was pressured, threatened, or manipulated into withdrawing. On paper voluntary. In practice expulsion by other means. Also known as "voluntold." |
 | Darwinist | `EXIT_DARWINIST` | Protocol-mandated elimination (Elimination Tournament) |
-| owner | `EXIT_SPEAKER` | AUTHORITY ruled removal — owner ruling committed to log |
+| owner | `EXIT_OWNER` | AUTHORITY ruled removal — owner ruling committed to log |
 | Disputed | `EXIT_DISPUTED` | Actor filed an escalation challenging their own removal |
 
 ### The Voluntold Problem
@@ -134,7 +134,7 @@ It is common in real governance for exactly this reason: it produces all the out
 voluntary_exit_during_division:
   require_concession_statement: true   # Actor must commit reason to log
   cooling_off_minutes: 15              # Delay before exit is processed
-  auto_notify_speaker: true            # owner notified even without escalation
+  auto_notify_owner: true            # owner notified even without escalation
   allow_disputed_conversion: true      # Actor can convert to EXIT_DISPUTED
                                        # within the cooling-off window
 ```
@@ -428,7 +428,7 @@ A proceeding ends when **any one** of the following conditions is met first — 
 TERMINATE if (motions >= max_motions)          ← TRIGGER_TURNS
          OR (now >= deadline)                  ← TRIGGER_DEADLINE
          OR (total_cost >= max_cost_usd)       ← TRIGGER_COST
-         OR (AUTHORITY issues DISSOLVE verb)   ← TRIGGER_SPEAKER
+         OR (AUTHORITY issues DISSOLVE verb)   ← TRIGGER_OWNER
 ```
 
 ```yaml
@@ -485,7 +485,7 @@ Three trigger codes:
 | Turns exhausted | `TRIGGER_TURNS` | `motions >= max_motions` |
 | Wall-clock deadline | `TRIGGER_DEADLINE` | `now >= deadline` |
 | Cost ceiling | `TRIGGER_COST` | `total_cost >= max_cost_usd` |
-| owner closed | `TRIGGER_SPEAKER` | `DISSOLVE` verb issued |
+| owner closed | `TRIGGER_OWNER` | `DISSOLVE` verb issued |
 
 **Protocol-specific defaults:**
 
@@ -514,7 +514,7 @@ The log is the session record. The LEDGER is the secretarial accounting record. 
 | 01 | OPERATOR-1 | 3:02pm EDT Apr 9 | 45s | 1,842 | 347 | 1,200 | $0.008 | Scaffolded auth module |
 | 02 | OPERATOR-2 | 3:48pm EDT Apr 9 | 2m 12s | 3,104 | 891 | 2,800 | $0.019 | Wrote JWT integration |
 | 03 | MEMBER-1   | 4:15pm EDT Apr 9 | 38s | 922 | 203 | 800 | $0.004 | Filed escalation |
-| — | SPEAKER    | 4:22pm EDT Apr 9 | — | — | — | — | — | Ruled: scope confirmed |
+| — | OWNER      | 4:22pm EDT Apr 9 | — | — | — | — | — | Ruled: scope confirmed |
 | 04 | OPERATOR-1 | 4:30pm EDT Apr 9 | 1m 55s | 2,441 | 654 | 2,100 | $0.014 | Completed test suite |
 
 **Session totals**
@@ -526,7 +526,7 @@ The log is the session record. The LEDGER is the secretarial accounting record. 
 - Total estimated cost: $0.045
 
 **Termination**
-- Trigger: TRIGGER_SPEAKER
+- Trigger: TRIGGER_OWNER
 - Closed: 5:12pm EDT Apr 9, 2026
 ```
 
@@ -981,7 +981,7 @@ roles:
 
 session_rules:
   managed_repo: read_only      # investigators never touch the evidence
-  hansard_access: read_only    # the log IS the evidence
+  log_access: read_only    # the log IS the evidence
   new_commits: findings_only   # only the investigation report is written
 ```
 
@@ -1131,7 +1131,7 @@ integrations:
     sync_on: closing        # push session summary to Jira on close
     create_ticket: session_opened    # create a Jira ticket when the session opens
     update_status: state_change # sync STATE.json to Jira status
-    link_commits: hansard       # auto-link all commit hashes
+    link_commits: log       # auto-link all commit hashes
     log_time: ledger            # push LEDGER elapsed to Jira time tracking
     close_ticket: closing   # close Jira ticket on closing
 ```

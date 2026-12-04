@@ -327,9 +327,9 @@ Human actors carry accumulated assumptions and emotional history from prior sess
 
 Research question: does providing prior session log summaries via LINEAGE.md affect agent behaviour, and does that effect resemble human prior-interaction bias or something different?
 
-**Personality Composition Optimisation**
+**Seat Composition**
 
-Does a session with complementary personality archetypes outperform one with homogeneous profiles? Does a CREATIVE OPERATOR in an ANALYST-heavy session improve output quality or introduce noise? Does a HARDLINER in a DIPLOMAT-majority session produce better outcomes or deadlock?
+Does a session seated with a mix of models outperform one seated with a single model? *(Amended by ADR-0013: this question previously asked about personality archetypes, which were removed.)*
 
 Research question: what personality composition is optimal for each protocol mode — and does the optimal composition predicted by game theory match the empirical LEDGER results?
 
@@ -581,7 +581,7 @@ For latency-sensitive sessions that want real-time nudges instead of poll cadenc
 |---|---|
 | [PROTOCOLS.md](PROTOCOLS.md) | Full protocol library — 35+ protocols across 12 domains |
 | [RUNTIME.md](RUNTIME.md) | Session mechanics, escalation flows, cost model, governance tiers |
-| [RESEARCH.md](RESEARCH.md) | Human Flaw Thesis, Game Theory layer, publication strategy |
+| [RESEARCH.md](RESEARCH.md) | Research question, hypotheses, study design, publication |
 | [EXECUTION.md](EXECUTION.md) | Phases 0–11, Politik Tree hierarchical architecture |
 
 ---
