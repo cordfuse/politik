@@ -113,7 +113,7 @@ types, state values, file names and protocol names are simply gone.
 
 ## Phases
 
-One PR per phase. One commit per fix or feature inside each.
+All phases land on one branch, `feat/v0.6.0`, one commit per fix or feature, merged to `main` by a single PR at the end.
 
 ### Phase 1 — Engine audit
 
@@ -249,8 +249,8 @@ POLITIK-ARCHITECTURE, RUNTIME, PROTOCOLS, EXECUTION, RESEARCH, CLAUDE.md,
 ### Release
 
 v0.6.0 per the usual release flow — explicit "ship it" from Steve before tag,
-publish, and the hand Zenodo deposit. PR description dumps to `<NAS>/temp/` per
-phase PR.
+publish, and the hand Zenodo deposit. PR description dump to `<NAS>/temp/` for
+the single `feat/v0.6.0` PR.
 
 ---
 
