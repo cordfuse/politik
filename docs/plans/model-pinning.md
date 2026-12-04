@@ -181,11 +181,29 @@ unverified) each voted YES on a real motion; carried 2-0, enacted. Turns record
 `Harness version: 2.1.336 (Claude Code)` and `codex-cli 0.166.0` (a separate field,
 since Codex prints its own name). README example as written: Opus, verified.
 
-**Pre-existing bug surfaced (not fixed here):** in the README run Opus committed
-its motion on a new branch (`motion/0001-...`, following the Charter's "a motion is
-a pull request") and switched back to main. The runner compares only the current
-branch before and after a turn, so it recorded "Files touched: none" and
-AGENT_TURN instead of MOTION_TABLED. The work exists but the record misses it.
+**Existing bug surfaced:** in the README run Opus committed its motion on a new
+branch (`motion/0001-...`, following the Charter's "a motion is a pull request")
+and switched back to main. The runner compared only the current branch before
+and after a turn, so it recorded "Files touched: none" and AGENT_TURN instead of
+MOTION_TABLED. The work existed but the record missed it.
+
+## Fix: work committed on another branch
+
+Steve chose both fixes, in this PR:
+
+- **Template:** the scaffolded Charter now says "a motion is a commit on the
+  session's branch (on a hosted session it becomes a pull request)", so a local
+  agent has no reason to make a branch.
+- **Runner:** every branch's tip is recorded before the turn and compared after.
+  A new or moved branch counts as work: its files join `Files touched` and the
+  turn entry lists it under `Other branches`. A record file (LOG.md, STATE.json,
+  LEDGER.md) changed on another branch is a Charter violation.
+
+Verified: 749 tests (shim agent branching, committing and switching back →
+MOTION_TABLED with `Other branches`; LOG.md edited on a branch → violation).
+Real agents: the README example as written (Opus) committed on main →
+MOTION_TABLED, verified; Haiku told to use `motion/0002-semver` and switch back →
+MOTION_TABLED, the branch listed, verified.
 
 ## Follow-up
 
