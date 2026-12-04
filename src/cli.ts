@@ -2333,6 +2333,7 @@ const translateEntryType = (type: string): string => {
   const map: Record<string, string> = {
     SESSION_OPENED: 'Session opened',
     MOTION_TABLED: 'Motion tabled',
+    AGENT_TURN: 'Agent turn',
     MOTION_CARRIED: 'Motion carried',
     MOTION_REJECTED: 'Motion rejected',
     VOTE_CAST: 'Vote cast',

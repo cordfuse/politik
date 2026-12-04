@@ -469,8 +469,16 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     // framework's answer to most of what it cannot prevent.
     const containment = checkContainment(options.dir, touched, `${result.stdout}\n${answer}`);
 
+    // Work is any file the turn touched other than the record and escalations.
+    const producedWork = touched.some(
+      (f) => !OWNED_BY_RECORD.includes(f) && !f.startsWith('escalations/'),
+    );
+
     const entry: RecordEntry = {
-      type: result.ok ? 'MOTION_TABLED' : 'SESSION_FAULT',
+      // A turn that produced work tabled a motion. A turn that only read, or acted
+      // through the CLI (a vote, an escalation), tabled nothing: recording it as
+      // MOTION_TABLED misread every review as a proposal.
+      type: !result.ok ? 'SESSION_FAULT' : producedWork ? 'MOTION_TABLED' : 'AGENT_TURN',
       at: options.now,
       actor: options.actor,
       role: options.role,

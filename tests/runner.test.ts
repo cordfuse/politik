@@ -221,12 +221,12 @@ describe('turn recording', () => {
       });
 
       assert.ok(outcome.ok, `expected the turn to complete: ${JSON.stringify(outcome)}`);
-      assert.equal(outcome.entry.type, 'MOTION_TABLED');
+      assert.equal(outcome.entry.type, 'AGENT_TURN');
       assert.equal(outcome.entry.actor, 'operator-alpha');
       assert.equal(outcome.entry.role, 'OPERATOR');
 
       const entries = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8'));
-      assert.equal(entries.at(-1)?.type, 'MOTION_TABLED');
+      assert.equal(entries.at(-1)?.type, 'AGENT_TURN');
       assert.equal(entries.at(-1)?.actor, 'operator-alpha');
       assert.equal(entries.at(-1)?.fields['Agent'], 'claude-code');
     } finally {
@@ -247,7 +247,7 @@ describe('turn recording', () => {
         spawnFn: fakeSpawn,
       });
       const types = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8')).map((e) => e.type);
-      assert.deepEqual(types, ['SESSION_OPENED', 'MOTION_TABLED']);
+      assert.deepEqual(types, ['SESSION_OPENED', 'AGENT_TURN']);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -451,7 +451,8 @@ describe('acts recorded during a turn survive it', () => {
       const entries = parseEntries(readFileSync(logPath, 'utf8'));
       assert.ok(entries.some((e) => e.type === 'VOTE_CAST'), 'the vote cast during the turn must survive');
       const last = entries.at(-1);
-      assert.equal(last?.type, 'MOTION_TABLED');
+      // A review that only voted tabled nothing: it is an AGENT_TURN, not a motion.
+      assert.equal(last?.type, 'AGENT_TURN');
       assert.equal(last?.fields['Charter violation'], undefined);
       assert.match(last?.fields['Acts during turn'] ?? '', /^1 recorded/);
     } finally {
