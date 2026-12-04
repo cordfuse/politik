@@ -173,7 +173,7 @@ export interface Charter {
   readonly minimum_cast: Readonly<Partial<Record<Role, number>>>;
   readonly domain_veto: readonly Role[];
   /** Protocol override points (ADR-0007). Absent selections default to the
-   * parliamentary behavior, so an older Charter is unchanged. */
+   * default protocol (majority-vote) behavior. */
   readonly mechanics: {
     readonly resolution: Resolution;
     readonly exit: ExitPolicy;

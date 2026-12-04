@@ -7,7 +7,7 @@
  *     # [SESSION-GUID]
  *     ## target-actor: OPERATOR
  *     ## slots-remaining: 3
- *     ## protocol: parliamentary
+ *     ## protocol: majority-vote
  *     ## prompt: |
  *       Review the authentication refactor in motion-003
  *       and file your assessment as a PR review.

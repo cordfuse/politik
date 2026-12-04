@@ -2,12 +2,12 @@
  * Regression: an immutable-charter protocol refuses acts under an edited Charter.
  *
  * A protocol whose mechanics forbid mid-session amendment (ADR-0007
- * `immutable_charter` — adversarial-collaboration, elimination-tournament) fixes
+ * `immutable_charter` — adversarial-review, elimination-rounds) fixes
  * its Charter at session opening. The engine records the Charter's fingerprint
  * on the SESSION_OPENED entry; if CHARTER.md is edited afterwards, a governance act
  * must be refused, because the whole point of this protocol class is that the
  * constitution cannot change once the session opens. A mutable protocol
- * (parliamentary) must be unaffected — amendment is legitimate there — and
+ * (majority-vote) must be unaffected — amendment is legitimate there — and
  * close stays available so a tampered session can still be ended.
  *
  * This drives the real binary end to end.
@@ -41,7 +41,7 @@ describe('immutable Charter enforcement', () => {
   it('refuses a governance act once an immutable Charter is edited', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'politik-immutable-'));
     try {
-      await convene(dir, 'elimination-tournament');
+      await convene(dir, 'elimination-rounds');
 
       // Intact Charter — the act proceeds.
       assert.equal(
@@ -74,13 +74,13 @@ describe('immutable Charter enforcement', () => {
   it('leaves a mutable protocol unaffected by a Charter edit', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'politik-mutable-'));
     try {
-      await convene(dir, 'parliamentary');
+      await convene(dir, 'majority-vote');
       await appendFile(join(dir, 'CHARTER.md'), '\n# a legitimate amendment\n');
 
       assert.equal(
         await run(['vote', 'open', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY']),
         0,
-        'parliamentary permits amendment — an edited Charter must not block acts',
+        'majority-vote permits amendment — an edited Charter must not block acts',
       );
     } finally {
       await rm(dir, { recursive: true, force: true });

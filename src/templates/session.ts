@@ -47,7 +47,7 @@ export const charterTemplate = (options: CharterTemplateOptions = {}): string =>
   const termination = options.termination ?? 'objective';
   const escalation = options.escalation ?? 'enabled';
   const ownerConfirmation = options.owner_confirmation ?? 'required';
-  const protocol = options.protocol ?? 'parliamentary';
+  const protocol = options.protocol ?? 'majority-vote';
 
   return `---
 charter_version: 1.0.0
@@ -278,7 +278,7 @@ A **Milestone** is a session; closing it is part of closing the session, and
  * cross-agent convention; one-line pointer files send other harnesses to it.
  */
 export const agentsTemplate = (options: CharterTemplateOptions = {}): string => {
-  const protocol = options.protocol ?? 'parliamentary';
+  const protocol = options.protocol ?? 'majority-vote';
   return `# Agent guide — this is a Politik session
 
 You are inside a **Politik** governance session: a git-tracked directory that *is*

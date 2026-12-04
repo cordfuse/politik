@@ -15,7 +15,7 @@ import { closeSession } from '../src/closing.ts';
 
 const CONVENED = createState({
   session_guid: 'collapse',
-  protocol: 'parliamentary',
+  protocol: 'majority-vote',
   state: 'CONVENED',
   quorum: { required: 2, present: 2 },
   updated_at: '2026-04-08T14:00:00Z',

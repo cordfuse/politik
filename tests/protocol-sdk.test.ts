@@ -14,11 +14,14 @@ const PROTOCOL_DIR = join(here, '..', 'protocols');
 const manifests = readdirSync(PROTOCOL_DIR).filter((f) => f.endsWith('.yml'));
 
 describe('shipped protocol library', () => {
-  it('ships the reference protocol library', () => {
-    assert.ok(manifests.length >= 10, `expected at least 10 manifests, found: ${manifests.join(', ')}`);
-    for (const core of ['parliamentary.yml', 'jury-deliberation.yml', 'peer-review.yml']) {
-      assert.ok(manifests.includes(core), `missing core protocol ${core}`);
-    }
+  it('ships exactly the rule-defined protocol set', () => {
+    assert.deepEqual([...manifests].sort(), [
+      'adversarial-review.yml',
+      'elimination-rounds.yml',
+      'majority-vote.yml',
+      'panel-review.yml',
+      'unanimous-vote.yml',
+    ]);
   });
 
   for (const file of manifests) {
@@ -50,25 +53,13 @@ describe('shipped protocol rules', () => {
     return parsed.protocol;
   };
 
-  it('elimination-tournament eliminates', () => {
-    const p = load('elimination-tournament.yml');
+  it('elimination-rounds eliminates', () => {
+    const p = load('elimination-rounds.yml');
     assert.equal(p.mechanics.exit, 'elimination');
   });
 
-  it('emergency-response gives the Safety Officer a domain veto', () => {
-    const p = load('emergency-response-ics.yml');
-    assert.deepEqual([...p.domain_veto], ['OBSERVER']);
-  });
-
-  it('scrum keeps its Working Agreement fixed and votes nobody out', () => {
-    const p = load('scrum.yml');
-    assert.equal(p.immutable_charter, true);
-    assert.equal(p.mechanics.exit, 'none');
-    assert.equal(p.mechanics.termination, 'objective');
-  });
-
-  it('peer-review grants a reviewer-level domain veto', () => {
-    assert.deepEqual([...load('peer-review.yml').domain_veto], ['OPERATOR']);
+  it('panel-review grants a reviewer-level domain veto', () => {
+    assert.deepEqual([...load('panel-review.yml').domain_veto], ['OPERATOR']);
   });
 
 });
@@ -140,15 +131,15 @@ describe('generator', () => {
 });
 
 describe('manifests carry mechanics (ADR-0007 plumbing)', () => {
-  it('elimination-tournament declares elimination + last-standing', () => {
-    const parsed = parseProtocol(readFileSync(join(PROTOCOL_DIR, 'elimination-tournament.yml'), 'utf8'));
+  it('elimination-rounds declares elimination + last-standing', () => {
+    const parsed = parseProtocol(readFileSync(join(PROTOCOL_DIR, 'elimination-rounds.yml'), 'utf8'));
     assert.ok(parsed.ok);
     assert.equal(parsed.protocol.mechanics.exit, 'elimination');
     assert.equal(parsed.protocol.mechanics.termination, 'last-standing');
   });
 
-  it('peer-review declares a verdict termination', () => {
-    const parsed = parseProtocol(readFileSync(join(PROTOCOL_DIR, 'peer-review.yml'), 'utf8'));
+  it('panel-review declares a verdict termination', () => {
+    const parsed = parseProtocol(readFileSync(join(PROTOCOL_DIR, 'panel-review.yml'), 'utf8'));
     assert.ok(parsed.ok);
     assert.equal(parsed.protocol.mechanics.termination, 'verdict');
   });

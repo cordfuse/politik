@@ -8,7 +8,7 @@ import { parseState, validateState } from '../src/state.ts';
 
 const CHARTER = `---
 charter_version: 1.0.0
-protocol: parliamentary
+protocol: majority-vote
 inherits_from: null
 
 session:
@@ -42,7 +42,7 @@ const INPUT: OpenSessionInput = {
   session_guid: '0f9c1b3e-0000-4000-8000-000000000000',
   now: '2026-04-08T14:02:11Z',
   owner: 'owner-handle',
-  protocol: { name: 'parliamentary' },
+  protocol: { name: 'majority-vote' },
 };
 
 const fileMap = (files: readonly { path: string; content: string }[]) =>
@@ -141,7 +141,7 @@ describe('session opening — success', () => {
   it('names the session and protocol in the Opening', () => {
     const doc = files.get('OPENING.md') ?? '';
     assert.match(doc, /0f9c1b3e-0000-4000-8000-000000000000/);
-    assert.match(doc, /parliamentary/);
+    assert.match(doc, /majority-vote/);
     assert.match(doc, /none \(root node\)/);
   });
 });

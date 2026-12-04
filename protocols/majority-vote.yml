@@ -1,0 +1,18 @@
+# majority-vote — the default protocol.
+#
+# A simple majority carries a motion; the owner enacts it. Escalations are
+# allowed and the Charter can be amended. Every other protocol is described by
+# how it differs from this one.
+#
+# Attribution: Steve Krisjanovs, Cordfuse
+protocol:
+  name: majority-vote
+  version: 1.0.0
+  record_mode: distributed
+  domain_veto: []
+  no_escalation: false
+  immutable_charter: false
+  mechanics:
+    resolution: majority
+    exit: vote
+    termination: objective

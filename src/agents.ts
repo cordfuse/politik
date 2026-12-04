@@ -269,7 +269,7 @@ export interface PromptContext {
   readonly role: Role;
   /** Verbs the Charter grants this role. */
   readonly verbs: readonly Verb[];
-  /** Protocol vocabulary name, e.g. parliamentary. */
+  /** Protocol vocabulary name, e.g. majority-vote. */
   readonly protocol: string;
   /** Recent record, so a fresh agent has session context. */
   readonly log_excerpt?: string;

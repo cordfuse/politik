@@ -36,7 +36,7 @@ const totals = (over: Partial<{ motions: number; total_cost_usd: number; now: st
 
 const CONVENED = createState({
   session_guid: 'session-1',
-  protocol: 'parliamentary',
+  protocol: 'majority-vote',
   state: 'CONVENED',
   quorum: { required: 2, present: 2 },
   updated_at: '2026-04-08T14:00:00Z',
@@ -205,7 +205,7 @@ describe('constraints', () => {
   it('refuses to close an already-closed session', () => {
     const sealed = createState({
       session_guid: 'session-1',
-      protocol: 'parliamentary',
+      protocol: 'majority-vote',
       state: 'CLOSED',
       quorum: { required: 2, present: 2 },
       updated_at: '2026-04-09T21:12:00Z',
@@ -219,7 +219,7 @@ describe('constraints', () => {
   it('refuses to close a session in MISCONDUCT', () => {
     const captured = createState({
       session_guid: 'session-1',
-      protocol: 'parliamentary',
+      protocol: 'majority-vote',
       state: 'SUSPENDED',
       quorum: { required: 2, present: 2 },
       updated_at: '2026-04-09T20:00:00Z',
@@ -239,7 +239,7 @@ describe('constraints', () => {
   it('still allows a suspended session to be closed for ordinary causes', () => {
     const paused = createState({
       session_guid: 'session-1',
-      protocol: 'parliamentary',
+      protocol: 'majority-vote',
       state: 'SUSPENDED',
       quorum: { required: 2, present: 2 },
       updated_at: '2026-04-09T20:00:00Z',
@@ -273,7 +273,7 @@ describe('sealed record', () => {
 describe('termination: last-standing (ADR-0007)', () => {
   const CONVENED = createState({
     session_guid: 'ls',
-    protocol: 'parliamentary',
+    protocol: 'majority-vote',
     state: 'CONVENED',
     quorum: { required: 1, present: 1 },
     updated_at: '2026-04-08T14:00:00Z',
@@ -302,7 +302,7 @@ describe('termination: last-standing (ADR-0007)', () => {
 describe('termination: verdict (ADR-0007)', () => {
   const CONVENED_V = createState({
     session_guid: 'v',
-    protocol: 'parliamentary',
+    protocol: 'majority-vote',
     state: 'CONVENED',
     quorum: { required: 1, present: 1 },
     updated_at: '2026-04-08T14:00:00Z',

@@ -9,7 +9,7 @@ import { parseEnvelope, type Envelope } from '../src/envelope.ts';
 
 const envelope = (guid = 'session-1', task = 'Review motion-003.'): Envelope => {
   const result = parseEnvelope(
-    `# [${guid}]\n## target-actor: OPERATOR\n## slots-remaining: 2\n## protocol: parliamentary\n## prompt: |\n  ${task}\n`,
+    `# [${guid}]\n## target-actor: OPERATOR\n## slots-remaining: 2\n## protocol: majority-vote\n## prompt: |\n  ${task}\n`,
   );
   assert.ok(result.ok);
   return result.envelope;

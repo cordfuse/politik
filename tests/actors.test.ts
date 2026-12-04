@@ -23,7 +23,7 @@ import { createState } from '../src/state.ts';
 
 const CONVENED = createState({
   session_guid: 'actors',
-  protocol: 'parliamentary',
+  protocol: 'majority-vote',
   state: 'CONVENED',
   quorum: { required: 2, present: 2 },
   updated_at: '2026-04-08T14:00:00Z',

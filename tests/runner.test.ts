@@ -142,7 +142,7 @@ const fakeSpawnShared = ((command: string, args: readonly string[]) => {
 describe('received broadcasts', () => {
   const envelope = (target = 'OPERATOR', slots = 2, guid = 'run-test'): Envelope => {
     const result = parseEnvelope(
-      `# [${guid}]\n## target-actor: ${target}\n## slots-remaining: ${slots}\n## protocol: parliamentary\n## prompt: |\n  Business from the bus.\n`,
+      `# [${guid}]\n## target-actor: ${target}\n## slots-remaining: ${slots}\n## protocol: majority-vote\n## prompt: |\n  Business from the bus.\n`,
     );
     assert.ok(result.ok);
     return result.envelope;

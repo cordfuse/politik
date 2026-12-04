@@ -24,7 +24,7 @@ const BIN = fileURLToPath(new URL('../bin/politik.js', import.meta.url));
 const raw = (dir: string, parentDir: string | null, over: Record<string, unknown> = {}) => ({
   dir,
   guid: `guid-${dir}`,
-  protocol: 'parliamentary',
+  protocol: 'majority-vote',
   state: 'CONVENED',
   cause: null as string | null,
   since: null as string | null,

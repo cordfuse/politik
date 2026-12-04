@@ -12,7 +12,7 @@ import {
 /** The reference Charter from ADR-0002, verbatim in shape. */
 const REFERENCE = `---
 charter_version: 1.0.0
-protocol: parliamentary
+protocol: majority-vote
 inherits_from: cordfuse/politik-sprint-2026-04
 
 session:
@@ -97,7 +97,7 @@ describe('parse — reference charter', () => {
 
   it('reads the top-level fields', () => {
     assert.equal(charter.charter_version, '1.0.0');
-    assert.equal(charter.protocol, 'parliamentary');
+    assert.equal(charter.protocol, 'majority-vote');
     assert.equal(charter.inherits_from, 'cordfuse/politik-sprint-2026-04');
   });
 
@@ -123,7 +123,7 @@ describe('parse — reference charter', () => {
   });
 
   it('passes session opening', () => {
-    const result = validateCharter(charter, { name: 'parliamentary' });
+    const result = validateCharter(charter, { name: 'majority-vote' });
     assert.deepEqual(result.issues, []);
     assert.ok(result.valid);
   });
@@ -131,7 +131,7 @@ describe('parse — reference charter', () => {
 
 describe('parse — defaults', () => {
   it('defaults merge_strategy to merge_commit and enact to AUTHORITY', () => {
-    const charter = parseOk('---\ncharter_version: 1.0.0\nprotocol: parliamentary\n---\n');
+    const charter = parseOk('---\ncharter_version: 1.0.0\nprotocol: majority-vote\n---\n');
     assert.equal(charter.session.merge_strategy, 'merge_commit');
     assert.equal(charter.session.enact, 'AUTHORITY');
     assert.equal(charter.session.heartbeat_timeout_hours, 4);
@@ -146,7 +146,7 @@ describe('parse — defaults', () => {
   });
 
   it('defaults the mechanics override points to majority, vote, objective (ADR-0007)', () => {
-    const charter = parseOk('---\ncharter_version: 1.0.0\nprotocol: parliamentary\n---\n');
+    const charter = parseOk('---\ncharter_version: 1.0.0\nprotocol: majority-vote\n---\n');
     assert.equal(charter.mechanics.resolution, 'majority');
     assert.equal(charter.mechanics.exit, 'vote');
     assert.equal(charter.mechanics.termination, 'objective');
@@ -154,14 +154,14 @@ describe('parse — defaults', () => {
 
   it('parses a Jury and a Battle Royale from their mechanics block', () => {
     const jury = parseOk(
-      '---\ncharter_version: 1.0.0\nprotocol: parliamentary\nmechanics:\n  resolution: unanimity\n  termination: verdict\n---\n',
+      '---\ncharter_version: 1.0.0\nprotocol: majority-vote\nmechanics:\n  resolution: unanimity\n  termination: verdict\n---\n',
     );
     assert.equal(jury.mechanics.resolution, 'unanimity');
     assert.equal(jury.mechanics.termination, 'verdict');
     assert.equal(jury.mechanics.exit, 'vote');
 
     const royale = parseOk(
-      '---\ncharter_version: 1.0.0\nprotocol: parliamentary\nmechanics:\n  exit: elimination\n  termination: last-standing\n---\n',
+      '---\ncharter_version: 1.0.0\nprotocol: majority-vote\nmechanics:\n  exit: elimination\n  termination: last-standing\n---\n',
     );
     assert.equal(royale.mechanics.exit, 'elimination');
     assert.equal(royale.mechanics.termination, 'last-standing');
@@ -306,7 +306,7 @@ describe('rule 5 — squash vs distributed record mode', () => {
   it('rejects squash under a distributed record mode', () => {
     const charter = mutated('merge_strategy: merge_commit', 'merge_strategy: squash');
     const result = validateCharter(charter, {
-      name: 'parliamentary',
+      name: 'majority-vote',
       record_mode: 'distributed',
     });
     assert.ok(!result.valid);
@@ -316,7 +316,7 @@ describe('rule 5 — squash vs distributed record mode', () => {
   it('permits squash under anchored — the mode 8 of 10 shipped protocols use', () => {
     const charter = mutated('merge_strategy: merge_commit', 'merge_strategy: squash');
     const result = validateCharter(charter, {
-      name: 'parliamentary',
+      name: 'majority-vote',
       record_mode: 'anchored',
     });
     assert.ok(result.valid);
@@ -361,9 +361,9 @@ describe('rule 7 — enact names a CANON role', () => {
 
 describe('sessionOpening', () => {
   it('parses and validates in one step', () => {
-    const result = sessionOpening(REFERENCE, { name: 'parliamentary' });
+    const result = sessionOpening(REFERENCE, { name: 'majority-vote' });
     assert.ok(result.valid);
-    assert.equal(result.charter?.protocol, 'parliamentary');
+    assert.equal(result.charter?.protocol, 'majority-vote');
   });
 
   it('reports structural faults without a charter', () => {

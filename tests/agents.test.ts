@@ -12,7 +12,7 @@ import { parseEnvelope, type Envelope } from '../src/envelope.ts';
 
 const ENVELOPE: Envelope = (() => {
   const result = parseEnvelope(
-    '# [session-1]\n## target-actor: OPERATOR\n## slots-remaining: 2\n## protocol: parliamentary\n## prompt: |\n  Review motion-003 and file your assessment.\n',
+    '# [session-1]\n## target-actor: OPERATOR\n## slots-remaining: 2\n## protocol: majority-vote\n## prompt: |\n  Review motion-003 and file your assessment.\n',
   );
   assert.ok(result.ok);
   return result.envelope;
@@ -114,14 +114,14 @@ describe('prompt injection format', () => {
     envelope: ENVELOPE,
     role: 'OPERATOR',
     verbs: ['READ', 'WRITE', 'VOTE'],
-    protocol: 'parliamentary',
+    protocol: 'majority-vote',
     standing_orders: 'Destructive migrations require a vote.',
     log_excerpt: '## 2026-04-08T14:00:00Z — SESSION_OPENED\n\n**Actor:** owner (AUTHORITY)',
   });
 
   it('names the role, protocol and session', () => {
     assert.match(prompt, /You are a \*\*OPERATOR\*\*/);
-    assert.match(prompt, /\*\*parliamentary\*\* protocol/);
+    assert.match(prompt, /\*\*majority-vote\*\* protocol/);
     assert.match(prompt, /session-1/);
   });
 
@@ -164,7 +164,7 @@ describe('prompt injection format', () => {
       envelope: ENVELOPE,
       role: 'MEMBER',
       verbs: ['READ'],
-      protocol: 'parliamentary',
+      protocol: 'majority-vote',
     });
     assert.ok(!fresh.includes('## Record so far'));
   });
@@ -174,7 +174,7 @@ describe('prompt injection format', () => {
       envelope: ENVELOPE,
       role: 'OPERATOR',
       verbs: ['READ'],
-      protocol: 'parliamentary',
+      protocol: 'majority-vote',
     } as const;
     assert.equal(composePrompt(context), composePrompt(context));
   });
@@ -184,7 +184,7 @@ describe('prompt injection format', () => {
       envelope: ENVELOPE,
       role: 'OBSERVER',
       verbs: [],
-      protocol: 'parliamentary',
+      protocol: 'majority-vote',
     });
     assert.match(observer, /Verbs granted to your role: none/);
   });

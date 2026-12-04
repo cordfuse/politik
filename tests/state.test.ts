@@ -14,7 +14,7 @@ import {
 
 const base = {
   session_guid: 'guid',
-  protocol: 'parliamentary',
+  protocol: 'majority-vote',
   quorum: { required: 2, present: 2 },
   updated_at: '2026-04-08T14:02:11Z',
 } as const;

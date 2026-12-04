@@ -20,7 +20,7 @@ import { parseEntries } from '../src/log.ts';
 
 const CONVENED = createState({
   session_guid: 'div-test',
-  protocol: 'parliamentary',
+  protocol: 'majority-vote',
   state: 'CONVENED',
   quorum: { required: 2, present: 2 },
   updated_at: '2026-04-08T14:00:00Z',

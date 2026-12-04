@@ -17,7 +17,7 @@ import { parseEnvelope, type Envelope } from '../src/envelope.ts';
 
 const ENVELOPE: Envelope = (() => {
   const result = parseEnvelope(
-    '# [session-1]\n## target-actor: OPERATOR\n## slots-remaining: 3\n## protocol: parliamentary\n## prompt: |\n  Do the work.\n',
+    '# [session-1]\n## target-actor: OPERATOR\n## slots-remaining: 3\n## protocol: majority-vote\n## prompt: |\n  Do the work.\n',
   );
   assert.ok(result.ok);
   return result.envelope;

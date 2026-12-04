@@ -15,7 +15,7 @@ import { lastEntry, parseEntries } from '../src/log.ts';
 
 const CONVENED = createState({
   session_guid: 'session-1',
-  protocol: 'parliamentary',
+  protocol: 'majority-vote',
   state: 'CONVENED',
   quorum: { required: 2, present: 2 },
   updated_at: '2026-04-08T14:00:00Z',
@@ -172,7 +172,7 @@ describe('constitutional constraints on ruling', () => {
   it('refuses to lift a suspension raised for a different cause', () => {
     const misconduct = createState({
       session_guid: 'session-1',
-      protocol: 'parliamentary',
+      protocol: 'majority-vote',
       state: 'SUSPENDED',
       quorum: { required: 2, present: 2 },
       updated_at: '2026-04-08T14:30:00Z',
@@ -194,7 +194,7 @@ describe('an escalation may only be raised from a live session', () => {
   const stateIn = (s: 'CLOSED' | 'SUSPENDED' | 'STALE' | 'INVALID') =>
     createState({
       session_guid: 'session-1',
-      protocol: 'parliamentary',
+      protocol: 'majority-vote',
       state: s,
       quorum: { required: 2, present: 2 },
       updated_at: '2026-04-08T14:00:00Z',

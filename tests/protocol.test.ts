@@ -21,13 +21,13 @@ import {
 import { parseCharter, validateCharter } from '../src/charter.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const PARLIAMENTARY = readFileSync(
-  join(here, '..', 'protocols', 'parliamentary.yml'),
+const DEFAULT_PROTOCOL = readFileSync(
+  join(here, '..', 'protocols', 'majority-vote.yml'),
   'utf8',
 );
-const parliamentaryProtocol: Protocol = (() => {
-  const parsed = parseProtocol(PARLIAMENTARY);
-  if (!parsed.ok) throw new Error('parliamentary.yml did not parse');
+const defaultProtocol: Protocol = (() => {
+  const parsed = parseProtocol(DEFAULT_PROTOCOL);
+  if (!parsed.ok) throw new Error('majority-vote.yml did not parse');
   return parsed.protocol;
 })();
 
@@ -38,16 +38,16 @@ const parseOk = (source: string): Protocol => {
 };
 
 describe('the shipped Parliamentary protocol', () => {
-  const protocol = parseOk(PARLIAMENTARY);
+  const protocol = parseOk(DEFAULT_PROTOCOL);
 
   it('parses with no warnings', () => {
-    const result = parseProtocol(PARLIAMENTARY);
+    const result = parseProtocol(DEFAULT_PROTOCOL);
     assert.ok(result.ok);
     assert.deepEqual(result.warnings, []);
   });
 
   it('is constitutional with a distributed record', () => {
-    assert.equal(protocol.name, 'parliamentary');
+    assert.equal(protocol.name, 'majority-vote');
     assert.equal(protocol.record_mode, 'distributed');
   });
 
@@ -97,7 +97,7 @@ describe('Parliamentary templates', () => {
     const parsed = parseCharter(charterTemplate());
     assert.ok(parsed.ok, 'template Charter failed to parse');
     const result = validateCharter(parsed.charter, {
-      name: 'parliamentary',
+      name: 'majority-vote',
       record_mode: 'distributed',
     });
     assert.deepEqual(result.issues, [], 'template Charter failed validation');
@@ -123,7 +123,7 @@ describe('Parliamentary templates', () => {
   });
 
   it('writes one role file per CANON role, named after the role', () => {
-    const files = roleTemplates(parliamentaryProtocol);
+    const files = roleTemplates(defaultProtocol);
     assert.equal(files.length, ROLES.length);
     for (const role of ROLES) {
       assert.ok(files.some((f) => f.path === `roles/${role.toLowerCase()}.md`), `no role file for ${role}`);
@@ -131,12 +131,12 @@ describe('Parliamentary templates', () => {
   });
 
   it('states that the owner must be human', () => {
-    const owner = roleTemplates(parliamentaryProtocol).find((f) => f.path === 'roles/authority.md');
+    const owner = roleTemplates(defaultProtocol).find((f) => f.path === 'roles/authority.md');
     assert.match(owner?.content ?? '', /always human/i);
   });
 
   it('bundles Charter, agenda and roles', () => {
-    const files = scaffoldTemplates(parliamentaryProtocol);
+    const files = scaffoldTemplates(defaultProtocol);
     const paths = files.map((f) => f.path);
     assert.ok(paths.includes('CHARTER.md'));
     assert.ok(paths.includes('AGENDA.md'));
@@ -145,16 +145,16 @@ describe('Parliamentary templates', () => {
 });
 
 describe('every protocol speaks CANON', () => {
-  const monarchy = parseOk(
-    readFileSync(join(here, '..', 'protocols', 'monarchy.yml'), 'utf8'),
+  const panel = parseOk(
+    readFileSync(join(here, '..', 'protocols', 'panel-review.yml'), 'utf8'),
   );
 
   it('writes the same role files under every protocol', () => {
-    assert.deepEqual(roleTemplates(monarchy), roleTemplates(parliamentaryProtocol));
+    assert.deepEqual(roleTemplates(panel), roleTemplates(defaultProtocol));
   });
 
   it('the agenda uses plain words, not protocol vocabulary', () => {
-    const paper = agendaTemplate(monarchy);
+    const paper = agendaTemplate(panel);
     assert.doesNotMatch(paper, /Royal Court|Petition/);
     assert.match(paper, /motion/);
   });

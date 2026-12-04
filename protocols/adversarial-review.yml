@@ -1,0 +1,17 @@
+# adversarial-review — two opposing sides.
+#
+# OPERATOR actors propose; DELEGATE actors oppose. The Charter is locked once the
+# session opens, so neither side can change the rules after seeing a result.
+#
+# Attribution: Steve Krisjanovs, Cordfuse
+protocol:
+  name: adversarial-review
+  version: 1.0.0
+  record_mode: distributed
+  domain_veto: []
+  no_escalation: false
+  immutable_charter: true
+  mechanics:
+    resolution: majority
+    exit: vote
+    termination: objective

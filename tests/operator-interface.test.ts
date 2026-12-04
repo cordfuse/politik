@@ -113,7 +113,7 @@ describe('politik protocol list', () => {
   it('lists every shipped protocol', async () => {
     const r = await runBin(['protocol', 'list']);
     assert.equal(r.code, 0, r.err);
-    for (const p of ['parliamentary', 'solo', 'republic']) assert.match(r.out, new RegExp(`\\b${p}\\b`));
+    for (const p of ['majority-vote', 'unanimous-vote', 'elimination-rounds', 'panel-review', 'adversarial-review']) assert.match(r.out, new RegExp(`\\b${p}\\b`));
   });
 });
 
@@ -423,7 +423,7 @@ describe('status --json and the pending line (ADR-0010)', () => {
       const r = await runBin(['status', '--dir', dir, '--json']);
       assert.equal(r.code, 0, r.err);
       const s = JSON.parse(r.out) as { protocol: string; pending: Array<{ act: string }>; record: { entries: number } };
-      assert.equal(s.protocol, 'parliamentary');
+      assert.equal(s.protocol, 'majority-vote');
       assert.equal(s.pending.length, 1);
       assert.equal(s.pending[0]?.act, 'enact');
       assert.ok(s.record.entries > 0);

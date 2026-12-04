@@ -9,7 +9,7 @@ import type { ExitType } from '../src/actors.ts';
 
 const CONVENED = createState({
   session_guid: 'integrity-test',
-  protocol: 'parliamentary',
+  protocol: 'majority-vote',
   state: 'CONVENED',
   quorum: { required: 1, present: 1 },
   updated_at: '2026-04-08T15:00:00Z',

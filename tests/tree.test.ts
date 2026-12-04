@@ -15,7 +15,7 @@ import { parseCharter, type Charter } from '../src/charter.ts';
 import { appendEntry } from '../src/log.ts';
 
 const charter = (frontmatter: string): Charter => {
-  const result = parseCharter(`---\ncharter_version: 1.0.0\nprotocol: parliamentary\n${frontmatter}---\n\n# Charter\n`);
+  const result = parseCharter(`---\ncharter_version: 1.0.0\nprotocol: majority-vote\n${frontmatter}---\n\n# Charter\n`);
   assert.ok(result.ok, `charter failed to parse: ${JSON.stringify(result)}`);
   return result.charter;
 };

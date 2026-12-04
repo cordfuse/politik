@@ -91,7 +91,7 @@ const USAGE = `politik — governed multi-agent sessions on git
 Usage
   politik version
   politik new <dir>                       # start here: folder + instructions for your AI harness
-  politik scaffold [--dir <dir>] [--protocol parliamentary] [--quorum <n>] [--parent <dir>]
+  politik scaffold [--dir <dir>] [--protocol majority-vote] [--quorum <n>] [--parent <dir>]
                    [--owner-confirmation required|off]
   politik doctor
   politik pending [--dir <dir>] [--json]  # permanent acts staged for the owner
@@ -258,7 +258,7 @@ const cmdScaffold = async (argv: readonly string[]): Promise<number> => {
   // and escalation flag are inherited into the Charter. Explicit flags below
   // still override. This is what makes `scaffold --protocol battle-royale`
   // produce a Charter that actually behaves like one.
-  const protocol = values.protocol ?? 'parliamentary';
+  const protocol = values.protocol ?? 'majority-vote';
   const manifestPath = join(
     dirname(fileURLToPath(import.meta.url)), '..', 'protocols', `${protocol}.yml`,
   );
@@ -973,7 +973,7 @@ const openingFingerprint = (log: string): string | null => {
  * edited since session opening.
  *
  * A protocol whose mechanics forbid mid-session amendment (ADR-0007
- * `immutable_charter` — adversarial-collaboration, elimination-tournament)
+ * `immutable_charter` — adversarial-review, elimination-rounds)
  * commits its Charter at session opening and records that text's fingerprint on the
  * SESSION_OPENED entry. If CHARTER.md no longer matches, the constitution was
  * amended after the session opened, which this class of protocol exists to
@@ -2556,7 +2556,7 @@ const cmdChallenge = async (argv: readonly string[]): Promise<number> => {
  *
  * A read over the record (like `integrity`): who won the most votes
  * (win-loss) or who lasted longest (survival). Neutral on protocol — a
- * parliamentary session simply shows how each actor's votes fared.
+ * majority-vote session simply shows how each actor's votes fared.
  */
 const cmdStandings = async (argv: readonly string[]): Promise<number> => {
   const { values } = parseArgs({
