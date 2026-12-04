@@ -98,6 +98,12 @@ export interface SessionBlock {
   readonly merge_strategy: MergeStrategy;
   readonly enact: Role;
   /**
+   * True when the Charter is locked once the session opens: any later edit to
+   * CHARTER.md refuses governance acts. Copied from the protocol at scaffold,
+   * and recorded on the SESSION_OPENED entry so editing this line cannot unlock it.
+   */
+  readonly immutable_charter: boolean;
+  /**
    * ADR-0010: whether enact, rule and close requested by an AI harness or a
    * script are staged for the owner's confirmation. Absent means 'off', so every
    * session convened before ADR-0010 behaves exactly as it did.
@@ -360,6 +366,7 @@ export const parseCharter = (source: string): ParseResult => {
       // session opening rule 7 can reject it — coercing it to AUTHORITY here masked the
       // rule and let a bad enact silently open a session (AUDIT #8).
       enact: session['enact'] === undefined ? 'AUTHORITY' : (session['enact'] as Role),
+      immutable_charter: session['immutable_charter'] === true,
       stale_action: session['stale_action'] === 'dissolve' ? 'dissolve' : 'suspend',
       owner_confirmation: session['owner_confirmation'] === 'required' ? 'required' : 'off',
       signed_confirmations: session['signed_confirmations'] === 'required' ? 'required' : 'off',

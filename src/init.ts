@@ -95,7 +95,7 @@ const LOG_PREAMBLE = [
   '',
 ].join('\n');
 
-const log = (input: OpenSessionInput, guid: string): string =>
+const log = (input: OpenSessionInput, charter: Charter, guid: string): string =>
   appendEntry(LOG_PREAMBLE, {
     type: RECORD_TYPES.SESSION_OPENED,
     at: input.now,
@@ -103,6 +103,7 @@ const log = (input: OpenSessionInput, guid: string): string =>
     role: 'AUTHORITY',
     fields: {
       'Charter SHA256': charterFingerprint(input.charter_source),
+      'Charter locked': charter.session.immutable_charter ? 'yes' : 'no',
       ...(input.instruction_files === undefined || input.instruction_files.length === 0
         ? {}
         : { 'Instructions SHA256': instructionsFingerprint(input.instruction_files) }),
@@ -390,7 +391,7 @@ export const openSession = (input: OpenSessionInput): OpenSessionResult => {
   const files: FileWrite[] = [
     { path: 'CHARTER.md', content: input.charter_source },
     { path: 'STATE.json', content: serializeState(state) },
-    { path: 'LOG.md', content: log(input, input.session_guid) },
+    { path: 'LOG.md', content: log(input, charter, input.session_guid) },
     { path: 'OPENING.md', content: openingDoc(input, charter, input.session_guid) },
     { path: 'roles/.gitkeep', content: keep('Role capability definitions.') },
     { path: 'actors/.gitkeep', content: keep('Actor profiles — who plays each role.') },

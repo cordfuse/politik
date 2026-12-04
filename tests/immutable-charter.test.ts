@@ -17,7 +17,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm, appendFile } from 'node:fs/promises';
+import { mkdtemp, rm, appendFile, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,6 +82,34 @@ describe('immutable Charter enforcement', () => {
         0,
         'majority-vote permits amendment — an edited Charter must not block acts',
       );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+  it('cannot be unlocked by editing the lock setting in CHARTER.md', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'politik-unlock-'));
+    try {
+      await convene(dir, 'elimination-rounds');
+      const charter = await readFile(join(dir, 'CHARTER.md'), 'utf8');
+      assert.match(charter, /immutable_charter: true/, 'scaffold must copy the lock from the protocol');
+      await writeFile(join(dir, 'CHARTER.md'), charter.replace('immutable_charter: true', 'immutable_charter: false'));
+
+      assert.equal(
+        await run(['vote', 'open', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY']),
+        1,
+        'the lock is read from the SESSION_OPENED entry — flipping it in CHARTER.md must not unlock the session',
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('scaffold copies the protocol domain veto into the Charter', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'politik-veto-'));
+    try {
+      await run(['scaffold', '--dir', dir, '--protocol', 'panel-review']);
+      const charter = await readFile(join(dir, 'CHARTER.md'), 'utf8');
+      assert.match(charter, /^domain_veto: \[OPERATOR\]$/m);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

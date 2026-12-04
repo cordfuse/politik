@@ -65,7 +65,7 @@ import {
   isExitPolicy, isResolution, recordOutcome, suspendForDeadlock, tallyBallot, type Vote,
 } from './ballot.ts';
 import {
-  allowsCharterAmendment, parseProtocol,
+  parseProtocol,
   type Protocol,
 } from './protocol.ts';
 import { reviewIntegrity } from './integrity.ts';
@@ -322,6 +322,8 @@ const cmdScaffold = async (argv: readonly string[]): Promise<number> => {
     exit: values.exit ?? m.exit,
     termination: values.termination ?? m.termination,
     escalation: values.escalation ?? (manifest.protocol.no_escalation ? 'disabled' : 'enabled'),
+    immutable_charter: manifest.protocol.immutable_charter,
+    domain_veto: manifest.protocol.domain_veto,
     owner_confirmation: ownerConfirmation,
   });
   // Scaffold writes over same-named files (ADR-0010: it replaces the bootstrap
@@ -968,26 +970,29 @@ const openingFingerprint = (log: string): string | null => {
   return null;
 };
 
+/** Whether the SESSION_OPENED entry locked the Charter. The log, not CHARTER.md, decides. */
+const openingLocked = (log: string): boolean => {
+  for (const entry of parseEntries(log)) {
+    if (entry.type === RECORD_TYPES.SESSION_OPENED) return entry.fields['Charter locked'] === 'yes';
+  }
+  return false;
+};
+
 /**
  * Refuse a governance act when an immutable-charter protocol's Charter has been
  * edited since session opening.
  *
- * A protocol whose mechanics forbid mid-session amendment (ADR-0007
- * `immutable_charter` — adversarial-review, elimination-rounds)
- * commits its Charter at session opening and records that text's fingerprint on the
- * SESSION_OPENED entry. If CHARTER.md no longer matches, the constitution was
- * amended after the session opened, which this class of protocol exists to
- * forbid. Returns an operator-facing refusal, or null when the act may proceed:
- * a mutable protocol, a legacy session with no recorded fingerprint (cannot be
- * enforced retroactively), or an intact Charter.
+ * A session whose Charter sets `session.immutable_charter: true` records, on its
+ * SESSION_OPENED entry, the Charter's fingerprint and that it is locked. If
+ * CHARTER.md no longer matches, the rules were changed after the session opened,
+ * which a locked Charter forbids. The lock is read from the log, never from
+ * CHARTER.md, so editing the Charter cannot unlock it. Returns an operator-facing
+ * refusal, or null when the act may proceed: an unlocked session or an intact
+ * Charter.
  */
-const immutableCharterViolation = async (
-  dir: string,
-  protocolName: string,
-): Promise<string | null> => {
-  const protocol = await sessionProtocol(protocolName);
-  if (protocol === null || allowsCharterAmendment(protocol)) return null;
+const immutableCharterViolation = async (dir: string): Promise<string | null> => {
   const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
+  if (!openingLocked(log)) return null;
   const recorded = openingFingerprint(log);
   if (recorded === null) return null;
   const current = await readIfPresent(join(dir, 'CHARTER.md'));
@@ -995,8 +1000,8 @@ const immutableCharterViolation = async (
   const now = charterFingerprint(current);
   if (now === recorded) return null;
   return [
-    `Refused: the ${protocol.name} protocol runs an immutable Charter — the`,
-    'Charter are fixed at session opening and cannot be amended mid-session,',
+    'Refused: this session locked its Charter when it opened — the rules',
+    'cannot be changed mid-session,',
     'yet CHARTER.md has changed since',
     `(${recorded.slice(0, 12)} → ${now.slice(0, 12)}).`,
     'Revert CHARTER.md to its session opening text, or close this session and',
@@ -1080,8 +1085,8 @@ const dirArg = (argv: readonly string[]): string => {
  * Guard a governance write: prints the refusal and returns false if an
  * immutable Charter has been tampered with, true when the act may proceed.
  */
-const charterIsIntact = async (dir: string, protocolName: string): Promise<boolean> => {
-  const violation = await immutableCharterViolation(dir, protocolName);
+const charterIsIntact = async (dir: string, _protocolName?: string): Promise<boolean> => {
+  const violation = await immutableCharterViolation(dir);
   if (violation === null) return true;
   err(violation);
   return false;

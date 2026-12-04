@@ -26,6 +26,10 @@ export interface CharterTemplateOptions {
   readonly exit?: string;
   readonly termination?: string;
   readonly escalation?: string;
+  /** Lock the Charter once the session opens. Copied from the protocol. */
+  readonly immutable_charter?: boolean;
+  /** Roles holding a domain veto. Copied from the protocol. */
+  readonly domain_veto?: readonly Role[];
   /** ADR-0010: stage permanent acts for the owner's confirmation. */
   readonly owner_confirmation?: 'required' | 'off';
   /** Protocol name for the frontmatter. */
@@ -47,6 +51,8 @@ export const charterTemplate = (options: CharterTemplateOptions = {}): string =>
   const termination = options.termination ?? 'objective';
   const escalation = options.escalation ?? 'enabled';
   const ownerConfirmation = options.owner_confirmation ?? 'required';
+  const immutable = options.immutable_charter ?? false;
+  const domainVeto = options.domain_veto ?? [];
   const protocol = options.protocol ?? 'majority-vote';
 
   return `---
@@ -61,6 +67,7 @@ session:
   deadline: null                 # ISO-8601 wall-clock ceiling, or null
   merge_strategy: merge_commit   # squash is invalid under record_mode: distributed
   enact: AUTHORITY               # only the owner enacts a carried motion
+  immutable_charter: ${immutable}       # true = CHARTER.md is locked once the session opens
   owner_confirmation: ${ownerConfirmation}   # 'required' = enact/rule/close requested by an AI
                                  # harness or script wait for the owner to run politik confirm (ADR-0010)
   signed_confirmations: off      # 'required' = a confirmed act's commit must be signed with the
@@ -79,7 +86,7 @@ minimum_cast:                    # enforced when the session opens; hard fail
   AUTHORITY: 1
   OPERATOR: 1
 
-domain_veto: []
+domain_veto: [${domainVeto.join(', ')}]
 
 mechanics:                       # protocol override points (ADR-0007)
   resolution: ${resolution}          # majority | supermajority | unanimity
