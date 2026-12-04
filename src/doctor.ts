@@ -35,8 +35,8 @@ export interface Diagnosis {
   readonly ready: boolean;
   readonly platform: string;
   readonly checks: readonly Check[];
-  /** Agents installed and therefore usable as constituencies here. */
-  readonly agents: readonly string[];
+  /** Harnesses installed here, which agents can run on. */
+  readonly harnesses: readonly string[];
 }
 
 /* -------------------------------------------------------------------------- */
@@ -127,12 +127,12 @@ export const diagnose = async (): Promise<Diagnosis> => {
   }
 
   checks.push({
-    name: 'agents',
+    name: 'harnesses',
     status: installed.length > 0 ? 'ok' : 'warn',
     detail:
       installed.length > 0
         ? `${installed.length} installed: ${installed.join(', ')}`
-        : 'none installed — a session needs at least one agent to seat a constituency',
+        : 'none installed — an agent needs a harness (claude-code, codex-cli, ...) to take turns',
   });
 
   if (container && installed.length > 0) {
@@ -163,6 +163,6 @@ export const diagnose = async (): Promise<Diagnosis> => {
     ready: !checks.some((c) => c.status === 'fail'),
     platform: detectPlatform(),
     checks,
-    agents: installed,
+    harnesses: installed,
   };
 };

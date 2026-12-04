@@ -123,20 +123,23 @@ export interface LedgerBlock {
   readonly path: string;
 }
 
+/** One harness, optionally with the one model it must run, allowed in a seat. */
+export interface SeatAllowance {
+  readonly harness: string;
+  readonly model: string | null;
+}
+
 export interface Constituency {
   readonly role: Role;
   /**
-   * Registry ids of the agents allowed in this seat. Empty means any agent, or a
-   * human. Declaring agents on AUTHORITY makes the Charter invalid: the owner is
-   * always human.
+   * The harness and model pairs this seat may be filled with. Empty allows any.
+   * A pair without a model allows that harness with any model, or its default.
+   * Each actor's own harness and model are chosen when it is hired and recorded
+   * in the log (ADR-0014); the Charter, sealed when the session opens, only says
+   * which may be chosen. A human seat ignores the list. AUTHORITY may not have one:
+   * the owner is always human.
    */
-  readonly agents: readonly string[];
-  /**
-   * Model ids allowed in this seat. Empty means any. Each actor's own model is
-   * chosen when it is hired and recorded in the log (ADR-0014); the Charter,
-   * sealed when the session opens, only says which models may be chosen.
-   */
-  readonly models: readonly string[];
+  readonly allow: readonly SeatAllowance[];
   readonly slots: number;
   readonly auto_demotion: boolean;
 }
@@ -313,8 +316,11 @@ export const parseCharter = (source: string): ParseResult => {
       if (!isObject(entry)) continue;
       constituencies.push({
         role: (isRole(entry['role']) ? entry['role'] : 'MEMBER') as Role,
-        agents: asStringArray(entry['agents']),
-        models: asStringArray(entry['models']),
+        allow: Array.isArray(entry['allow'])
+          ? entry['allow']
+            .filter((a): a is Record<string, unknown> => isObject(a) && typeof a['harness'] === 'string')
+            .map((a) => ({ harness: a['harness'] as string, model: asStringOrNull(a['model']) }))
+          : [],
         slots: typeof entry['slots'] === 'number' ? entry['slots'] : 1,
         auto_demotion: entry['auto_demotion'] === true,
       });
@@ -485,10 +491,10 @@ export const validateCharter = (
   // session cannot be held responsible for it, and every other safeguard in the
   // framework assumes someone can be.
   for (const [i, c] of charter.constituencies.entries()) {
-    if (c.role === 'AUTHORITY' && c.agents.length > 0) {
+    if (c.role === 'AUTHORITY' && c.allow.length > 0) {
       issues.push({
-        field: `constituencies[${i}].agents`,
-        message: `AUTHORITY is always human — this Charter seats the agent "${c.agents.join(', ')}" as owner`,
+        field: `constituencies[${i}].allow`,
+        message: `AUTHORITY is always human — this Charter allows the harness "${c.allow.map((a) => a.harness).join(', ')}" as owner`,
       });
     }
   }

@@ -38,9 +38,9 @@ describe('diagnosis', () => {
     assert.equal(node?.status, 'ok');
   });
 
-  it('reports installed agents rather than assuming any', async () => {
+  it('reports installed harnesses rather than assuming any', async () => {
     const diagnosis = await diagnose();
-    const agents = diagnosis.checks.find((c) => c.name === 'agents');
+    const agents = diagnosis.checks.find((c) => c.name === 'harnesses');
     assert.ok(agents);
     // Zero agents is a warning, never a failure — the framework installs fine
     // on a host that seats no constituency.

@@ -62,9 +62,9 @@ export interface HarnessSpec {
    */
   readonly session_args?: (ctx: SessionContext) => readonly string[];
   /**
-   * The flag that selects this agent's model for one run, e.g. `--model`. Absent
-   * when unverified: an actor hired with a model on such an agent is refused
-   * rather than pinned in name only (ADR-0014).
+   * The flag that selects this harness's model for one run, e.g. `--model`.
+   * Absent when unverified: an actor hired with a model on such a harness is
+   * refused rather than pinned in name only (ADR-0014).
    */
   readonly model_flag?: string;
   readonly notes: string;

@@ -68,14 +68,14 @@ export interface Seat {
   readonly actor: string;
   readonly role: Role;
   readonly seated_at: string;
-  /** Registry id of the agent that plays this actor; null for a human. */
-  readonly agent: string | null;
-  /** Model the agent runs, as hired; null for the agent's own default. */
+  /** Registry id of the harness that runs this actor; null for a human. */
+  readonly harness: string | null;
+  /** Model the harness runs, as hired; null for the harness's own default. */
   readonly model: string | null;
 }
 
 /** The value a hire entry records when no model was pinned. */
-export const AGENT_DEFAULT_MODEL = '(agent default)';
+export const HARNESS_DEFAULT_MODEL = '(harness default)';
 
 /**
  * Who currently holds a seat, read back from the record.
@@ -100,8 +100,8 @@ export const seats = (log: string): readonly Seat[] => {
             actor: subject,
             role: role as Role,
             seated_at: entry.at,
-            agent: entry.fields['Agent'] ?? null,
-            model: model === undefined || model === AGENT_DEFAULT_MODEL ? null : model,
+            harness: entry.fields['Harness'] ?? null,
+            model: model === undefined || model === HARNESS_DEFAULT_MODEL ? null : model,
           });
         }
         break;
@@ -174,12 +174,12 @@ export interface HireInput extends ActInput {
   readonly subject: string;
   readonly seat: Role;
   readonly reason: string;
-  /** Registry id of the agent that will play this actor. Absent for a human. */
-  readonly agent?: string;
-  /** Model to pin. Needs an agent. Absent means the agent's own default. */
+  /** Registry id of the harness that will run this actor. Absent for a human. */
+  readonly harness?: string;
+  /** Model to pin. Needs a harness. Absent means the harness's own default. */
   readonly model?: string;
-  /** What the Charter allows in this seat (empty lists allow anything). */
-  readonly allowed?: { readonly agents: readonly string[]; readonly models: readonly string[] };
+  /** The harness/model pairs the Charter allows in this seat (empty allows any). */
+  readonly allow?: readonly { readonly harness: string; readonly model: string | null }[];
 }
 
 /** Bring a new actor into a convened proceeding. */
@@ -201,21 +201,17 @@ export const hire = (input: HireInput, log: string): {
   if (seatOf(log, input.subject) !== null) {
     throw new ActorError(`${input.subject} already holds a seat`);
   }
-  // The agent and model are fixed here, in the log, for as long as the actor
-  // holds the seat (ADR-0014). The Charter says which may be chosen.
-  if (input.model !== undefined && input.agent === undefined) {
-    throw new ActorError('a model needs an agent: hire with --agent <id> --model <id>');
+  // The harness and model are fixed here, in the log, for as long as the actor
+  // holds the seat (ADR-0014). The Charter says which pairs may be chosen.
+  if (input.model !== undefined && input.harness === undefined) {
+    throw new ActorError('a model needs a harness: hire with --harness <id> --model <id>');
   }
-  const allowed = input.allowed ?? { agents: [], models: [] };
-  if (input.agent !== undefined && allowed.agents.length > 0 && !allowed.agents.includes(input.agent)) {
-    throw new ActorError(`the Charter does not allow agent ${input.agent} in the ${input.seat} seat (allowed: ${allowed.agents.join(', ')})`);
-  }
-  if (input.agent !== undefined && allowed.models.length > 0) {
-    if (input.model === undefined) {
-      throw new ActorError(`the ${input.seat} seat requires a pinned model (allowed: ${allowed.models.join(', ')}) — add --model`);
-    }
-    if (!allowed.models.includes(input.model)) {
-      throw new ActorError(`the Charter does not allow model ${input.model} in the ${input.seat} seat (allowed: ${allowed.models.join(', ')})`);
+  const allow = input.allow ?? [];
+  if (input.harness !== undefined && allow.length > 0) {
+    const fits = allow.some((a) => a.harness === input.harness && (a.model === null || a.model === input.model));
+    if (!fits) {
+      const pairs = allow.map((a) => (a.model === null ? a.harness : `${a.harness} + ${a.model}`)).join(', ');
+      throw new ActorError(`the Charter does not allow ${input.harness} + ${input.model ?? 'its default model'} in the ${input.seat} seat (allowed: ${pairs})`);
     }
   }
 
@@ -227,9 +223,9 @@ export const hire = (input: HireInput, log: string): {
     fields: {
       'Actor affected': input.subject,
       Role: input.seat,
-      ...(input.agent === undefined
+      ...(input.harness === undefined
         ? {}
-        : { Agent: input.agent, Model: input.model ?? AGENT_DEFAULT_MODEL }),
+        : { Harness: input.harness, Model: input.model ?? HARNESS_DEFAULT_MODEL }),
       Reason: input.reason,
     },
   };
@@ -692,14 +688,14 @@ export const resolveDispute = (
     .filter((e) => e.type === 'ACTOR_EXITED' && e.fields['Actor affected'] === subject)
     .at(-1);
   const seat = (removal?.fields['Seat held'] ?? 'MEMBER') as Role;
-  // A reinstated actor returns as it was hired: same agent, same model.
+  // A reinstated actor returns as it was hired: same harness, same model.
   const hired = entries
     .filter((e) => e.type === 'ACTOR_HIRED' && e.fields['Actor affected'] === subject)
     .at(-1);
-  const hiredAgent = hired?.fields['Agent'];
-  const agentFields: Record<string, string> = hiredAgent === undefined
+  const hiredHarness = hired?.fields['Harness'];
+  const harnessFields: Record<string, string> = hiredHarness === undefined
     ? {}
-    : { Agent: hiredAgent, Model: hired?.fields['Model'] ?? AGENT_DEFAULT_MODEL };
+    : { Harness: hiredHarness, Model: hired?.fields['Model'] ?? HARNESS_DEFAULT_MODEL };
   const upheld = ruling === 'UPHELD';
 
   const rulingEntry: RecordEntry = {
@@ -731,7 +727,7 @@ export const resolveDispute = (
       fields: {
         'Actor affected': subject,
         Role: seat,
-        ...agentFields,
+        ...harnessFields,
         Reason: 'reinstated after a disputed exit was upheld',
       },
     });

@@ -34,7 +34,7 @@ import {
   appendLedgerRow, parseResultText, parseUsage, type Usage,
 } from './ledger.ts';
 import { createState, parseState, serializeState, type SessionStateFile } from './state.ts';
-import { AGENT_DEFAULT_MODEL, seatOf } from './actors.ts';
+import { HARNESS_DEFAULT_MODEL, seatOf } from './actors.ts';
 import { breachEntry, checkContainment } from './containment.ts';
 import {
   DEFAULT_FAULT_HANDLING, autoResolvedRecord, classify, faultRecord, shouldRetry,
@@ -49,11 +49,11 @@ export interface RunOptions {
   /** Session repo working directory. Agents run here and may not go above it. */
   readonly dir: string;
   /**
-   * Registry id of the agent, e.g. `claude-code`. Optional: the agent is the one
-   * the actor was hired with (ADR-0014). When given, it must match.
+   * Registry id of the harness, e.g. `claude-code`. Optional: the harness is the
+   * one the actor was hired with (ADR-0014). When given, it must match.
    */
-  readonly agent_id?: string;
-  /** Handle of a seated actor; its agent and model come from its hire entry. */
+  readonly harness?: string;
+  /** Handle of a seated actor; its harness and model come from its hire entry. */
   readonly actor: string;
   /** The actor's seat. Optional; when given, it must be the seat it holds. */
   readonly role?: Role;
@@ -107,6 +107,30 @@ export type RunOutcome =
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                     */
 /* -------------------------------------------------------------------------- */
+
+/**
+ * The harness's own version line (`<command> --version`), or null if it gives
+ * none within ten seconds. Never fatal: an unknown version is recorded as such.
+ */
+const harnessVersion = (command: string, spawnFn: typeof spawn): Promise<string | null> =>
+  new Promise((resolve) => {
+    let out = '';
+    let done = false;
+    const finish = (v: string | null): void => { if (!done) { done = true; resolve(v); } };
+    try {
+      const child = spawnFn(command, ['--version'], { shell: false, stdio: ['ignore', 'pipe', 'ignore'] });
+      const timer = setTimeout(() => { child.kill(); finish(null); }, 10_000);
+      child.stdout?.on('data', (c: Buffer) => { out += c.toString(); });
+      child.on('close', (code: number | null) => {
+        clearTimeout(timer);
+        const line = out.trim().split('\n')[0]?.trim() ?? '';
+        finish(code === 0 && line !== '' ? line.slice(0, 80) : null);
+      });
+      child.on('error', () => { clearTimeout(timer); finish(null); });
+    } catch {
+      finish(null);
+    }
+  });
 
 const readIf = async (path: string): Promise<string | null> => {
   try {
@@ -222,26 +246,26 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
   if (!parsed.ok) return { ok: false, reason: 'CHARTER.md does not parse' };
   const charter: Charter = parsed.charter;
 
-  // The actor must be seated, and plays the agent and model it was hired with.
+  // The actor must be seated, and runs on the harness and model it was hired with.
   // Both live in the log, so nothing outside the record can swap the model.
   const log = (await readIf(join(options.dir, 'LOG.md'))) ?? '';
   const seat = seatOf(log, options.actor);
   if (seat === null) {
-    return { ok: false, reason: `${options.actor} holds no seat — hire it first: politik actor hire --subject ${options.actor} --seat <ROLE> --agent <id> [--model <id>]` };
+    return { ok: false, reason: `${options.actor} holds no seat — hire it first: politik actor hire --subject ${options.actor} --seat <ROLE> --harness <id> [--model <id>]` };
   }
-  if (seat.agent === null) {
-    return { ok: false, reason: `${options.actor} was hired without an agent (a human seat) — hire an actor with --agent to give it turns` };
+  if (seat.harness === null) {
+    return { ok: false, reason: `${options.actor} was hired without a harness (a human seat) — hire an actor with --harness to give it turns` };
   }
-  if (options.agent_id !== undefined && options.agent_id !== seat.agent) {
-    return { ok: false, reason: `${options.actor} was hired as ${seat.agent}, not ${options.agent_id}` };
+  if (options.harness !== undefined && options.harness !== seat.harness) {
+    return { ok: false, reason: `${options.actor} was hired on ${seat.harness}, not ${options.harness}` };
   }
   if (options.role !== undefined && options.role !== seat.role) {
     return { ok: false, reason: `${options.actor} holds the ${seat.role} seat, not ${options.role}` };
   }
   const role: Role = seat.role;
-  const agent: HarnessSpec | null = findHarness(seat.agent);
+  const agent: HarnessSpec | null = findHarness(seat.harness);
   if (agent === null) {
-    return { ok: false, reason: `unknown agent: ${seat.agent}` };
+    return { ok: false, reason: `unknown harness: ${seat.harness}` };
   }
   if (seat.model !== null && agent.model_flag === undefined) {
     return { ok: false, reason: `${agent.id} has no known model flag, so model ${seat.model} cannot be pinned` };
@@ -272,14 +296,9 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
   // The engine "refuses to spawn a mismatched model regardless of operator
   // assignment": the hire was checked against the Charter, and it is checked
   // again here, before anything is spawned.
-  const seatRules = charter.constituencies.filter((c) => c.role === role);
-  const allowedAgents = seatRules.flatMap((c) => c.agents);
-  const allowedModels = seatRules.flatMap((c) => c.models);
-  if (allowedAgents.length > 0 && !allowedAgents.includes(agent.id)) {
-    return { ok: false, reason: `the Charter does not allow agent ${agent.id} in the ${role} seat` };
-  }
-  if (allowedModels.length > 0 && (seat.model === null || !allowedModels.includes(seat.model))) {
-    return { ok: false, reason: `the Charter does not allow model ${seat.model ?? AGENT_DEFAULT_MODEL} in the ${role} seat` };
+  const allow = charter.constituencies.filter((c) => c.role === role).flatMap((c) => c.allow);
+  if (allow.length > 0 && !allow.some((a) => a.harness === agent.id && (a.model === null || a.model === seat.model))) {
+    return { ok: false, reason: `the Charter does not allow ${agent.id} + ${seat.model ?? HARNESS_DEFAULT_MODEL} in the ${role} seat` };
   }
 
   let envelope: Envelope;
@@ -347,6 +366,9 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       escalation_enabled: charter.session.escalation !== 'disabled',
     });
 
+    // What actually ran is part of the record: the harness version, as the
+    // harness itself reports it, beside the model (ADR-0014).
+    const version = await harnessVersion(agent.command, spawnFn);
     const beforeHead = await head(options.dir, spawnFn);
     const beforeDirty = await dirtyFiles(options.dir, spawnFn);
 
@@ -510,11 +532,11 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
             : 'mismatch';
     const modelField =
       modelCheck === 'default'
-        ? `${AGENT_DEFAULT_MODEL}${reported.length > 0 ? ` — ran ${reported.join(', ')}` : ''}`
+        ? `${HARNESS_DEFAULT_MODEL}${reported.length > 0 ? ` — ran ${reported.join(', ')}` : ''}`
         : modelCheck === 'verified'
           ? `${seat.model ?? ''} (verified)`
           : modelCheck === 'unverified'
-            ? `${seat.model ?? ''} (unverified — ${agent.id} did not report its model)`
+            ? `${seat.model ?? ''} (unverified — ${agent.id} does not report its model)`
             : `${seat.model ?? ''} pinned, but ${reported.join(', ')} ran`;
 
     const entry: RecordEntry = {
@@ -526,7 +548,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       actor: options.actor,
       role: role,
       fields: {
-        Agent: agent.id,
+        Harness: `${agent.id} ${version ?? '(version unknown)'}`,
         Model: modelField,
         Outcome: result.timed_out
           ? 'TIMED OUT'
@@ -575,7 +597,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
         role: 'MEMBER',
         fields: {
           'Actor affected': options.actor,
-          Agent: agent.id,
+          Harness: agent.id,
           Pinned: seat.model ?? '',
           Ran: reported.join(', '),
           Consequence: 'the turn counts as failed; acts recorded during it stand, flagged by this entry',

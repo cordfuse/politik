@@ -23,6 +23,7 @@ const BIN = fileURLToPath(new URL('../bin/politik.js', import.meta.url));
 // The shim commits its work, so a well-behaved turn leaves a clean tree — the
 // same contract the Charter put on a real agent.
 const SHIM = `#!/usr/bin/env bash
+if [ "$1" = "--version" ]; then echo "9.9.9 (shim)"; exit 0; fi
 printf '%s\\n' "$@" > "\${SHIM_ARGS:-/dev/null}"
 mkdir -p motions
 printf '# Motion: adopt the coding standard\\n' > motions/adopt-standard.md
@@ -60,7 +61,7 @@ describe('the agent turn, end to end', { skip: platform() === 'win32' ? 'POSIX s
       await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
       await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
       await runBin(['actor', 'hire', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
-        '--subject', 'bot', '--seat', 'OPERATOR', '--agent', 'claude-code']);
+        '--subject', 'bot', '--seat', 'OPERATOR', '--harness', 'claude-code']);
 
       // Install the shim as `claude` and put it first on PATH for the run.
       await mkdir(binDir, { recursive: true });
@@ -69,7 +70,7 @@ describe('the agent turn, end to end', { skip: platform() === 'win32' ? 'POSIX s
       const env = { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}` };
 
       const out = await runBin(
-        ['run', '--dir', dir, '--agent', 'claude-code', '--actor', 'bot', '--role', 'OPERATOR',
+        ['run', '--dir', dir, '--actor', 'bot', '--role', 'OPERATOR',
           '--task', 'Adopt the coding standard.'],
         env,
       );
@@ -100,7 +101,7 @@ describe('the agent turn, end to end', { skip: platform() === 'win32' ? 'POSIX s
       await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
       await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
       await runBin(['actor', 'hire', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
-        '--subject', 'bot', '--seat', 'OPERATOR', '--agent', 'claude-code']);
+        '--subject', 'bot', '--seat', 'OPERATOR', '--harness', 'claude-code']);
       // A shim that saves the prompt it was given (the argument after -p).
       await mkdir(binDir, { recursive: true });
       await writeFile(join(binDir, 'claude'), `#!/usr/bin/env bash
@@ -109,7 +110,7 @@ echo '{"type":"result","result":"ok","usage":{"input_tokens":1,"output_tokens":1
 `);
       await chmod(join(binDir, 'claude'), 0o755);
       const env = { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}` };
-      await runBin(['run', '--dir', dir, '--agent', 'claude-code', '--actor', 'bot', '--role', 'OPERATOR',
+      await runBin(['run', '--dir', dir, '--actor', 'bot', '--role', 'OPERATOR',
         '--task', 'Review.'], env);
       const prompt = await readFile(promptFile, 'utf8');
       assert.match(prompt, /Verbs granted to your role: READ, WRITE, VOTE, ESCALATE, SPAWN\./);
@@ -127,7 +128,7 @@ echo '{"type":"result","result":"ok","usage":{"input_tokens":1,"output_tokens":1
       await runBin(['scaffold', '--dir', dir, '--quorum', '1', '--protocol', 'panel-review']);
       await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
       await runBin(['actor', 'hire', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
-        '--subject', 'bot', '--seat', 'OPERATOR', '--agent', 'claude-code']);
+        '--subject', 'bot', '--seat', 'OPERATOR', '--harness', 'claude-code']);
       // A shim that saves the prompt it was given (the argument after -p).
       await mkdir(binDir, { recursive: true });
       await writeFile(join(binDir, 'claude'), `#!/usr/bin/env bash
@@ -136,7 +137,7 @@ echo '{"type":"result","result":"ok","usage":{"input_tokens":1,"output_tokens":1
 `);
       await chmod(join(binDir, 'claude'), 0o755);
       const env = { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}` };
-      await runBin(['run', '--dir', dir, '--agent', 'claude-code', '--actor', 'bot', '--role', 'OPERATOR',
+      await runBin(['run', '--dir', dir, '--actor', 'bot', '--role', 'OPERATOR',
         '--task', 'Review.'], env);
       const prompt = await readFile(promptFile, 'utf8');
       assert.match(prompt, /Verbs granted to your role: READ, WRITE, VOTE, ESCALATE, SPAWN, VETO\./);
@@ -154,7 +155,7 @@ echo '{"type":"result","result":"ok","usage":{"input_tokens":1,"output_tokens":1
       await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
       await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
       await runBin(['actor', 'hire', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
-        '--subject', 'op-1', '--seat', 'OPERATOR', '--agent', 'claude-code', '--model', model]);
+        '--subject', 'op-1', '--seat', 'OPERATOR', '--harness', 'claude-code', '--model', model]);
       await mkdir(binDir, { recursive: true });
       await writeFile(join(binDir, 'claude'), SHIM);
       await chmod(join(binDir, 'claude'), 0o755);
@@ -172,6 +173,7 @@ echo '{"type":"result","result":"ok","usage":{"input_tokens":1,"output_tokens":1
     assert.match(out, /TURN COMPLETE/, out);
     assert.match(args, /^--model\nclaude-opus-4-8$/m, `the model flag was not passed:\n${args}`);
     assert.match(log, /\*\*Model:\*\* claude-opus-4-8 \(verified\)/);
+    assert.match(log, /\*\*Harness:\*\* claude-code 9\.9\.9 \(shim\)/, 'the harness version was not recorded');
     assert.doesNotMatch(log, /MODEL_MISMATCH/);
   });
 

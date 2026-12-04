@@ -121,9 +121,10 @@ constituencies:
   - role: OPERATOR               # does the work: tables motions, votes
     slots: 2
     auto_demotion: false
-    agents: []                   # allowed agents, e.g. [claude-code, codex-cli]; [] = any
-    models: []                   # allowed models; [] = any. Each actor's model is set
-                                 # when it is hired: politik actor hire --agent --model
+    allow: []                    # harness + model pairs this seat may be hired with;
+                                 # [] = any. e.g.
+                                 #   - { harness: claude-code, model: claude-opus-5-5 }
+                                 #   - { harness: codex-cli }   # any model
 
 ${twoSides ? `  - role: DELEGATE               # the opposing side: must accept a result too
     slots: 2
@@ -302,11 +303,12 @@ politik vote tally --motion <id>                                  # decide it
 politik enact      --motion <id> --actor <you> --role AUTHORITY   # enact a carried motion
 \`\`\`
 
-Seat a working agent instead of a human vote. The agent and model are fixed when
-the actor is hired and recorded in the log; \`run\` uses them:
+Seat a working agent instead of a human vote. Its harness (the CLI it runs on)
+and model are fixed when the actor is hired and recorded in the log; \`run\`
+uses them:
 
 \`\`\`sh
-politik actor hire --subject op-1 --seat OPERATOR --agent claude-code --model <model> \\
+politik actor hire --subject op-1 --seat OPERATOR --harness claude-code --model <model> \\
   --actor <you> --role AUTHORITY
 politik run --actor op-1 --task "..."
 \`\`\`

@@ -106,7 +106,7 @@ Usage
   politik protocol new <name> [--out <dir>]
   politik validate <charter.md> [--protocol <name>]
   politik init --charter <path> --owner <handle> [--dir <dir>] [--guid <id>] [--standalone] [--remote <url>]
-  politik run --actor <h> [--agent <id>] [--role <ROLE>] (--task <text> | --claim)   # agent and model come from the hire
+  politik run --actor <h> [--harness <id>] [--role <ROLE>] (--task <text> | --claim)   # harness and model come from the hire
   politik vote open --motion <id> --actor <h> --role <ROLE> [--reviewers a,b] [--removes <handle>]
   politik vote cast --motion <id> --actor <h> --role <ROLE> --vote YES|NO|ABSTAIN
   politik vote tally --motion <id>
@@ -118,7 +118,7 @@ Usage
   politik escalate --actor <h> --role <ROLE> --title <t> --body <text> [--seq <n>]
   politik rule --seq <n> --actor <h> --outcome UPHELD|REVERSED|NOTED --body <text>
   politik challenge --actor <delegate> --against <action> --grounds <text> [--window <min>]
-  politik actor hire --subject <h> --seat <ROLE> [--agent <id> [--model <id>]] --actor <owner> --role AUTHORITY
+  politik actor hire --subject <h> --seat <ROLE> [--harness <id> [--model <id>]] --actor <owner> --role AUTHORITY
   politik actor promote|demote|exit|veto|spawn ... (see below)
   politik actor dispute --actor <removed> --grounds <text>          # challenge one's own removal
   politik actor reinstate --subject <h> --actor <owner> --ruling UPHELD|REVERSED
@@ -145,7 +145,7 @@ Usage
 Commands
   version     Print the version.
   scaffold    Write a protocol's Charter, roles and agenda for editing.
-  doctor      Probe this host: can it run a session, and with which agents?
+  doctor      Probe this host: can it run a session, and with which harnesses?
   protocol    Lint a protocol manifest, or generate a new one.
   validate    Parse a CHARTER.md and run the session opening rules. Writes nothing.
   init        Open a session — seal the Charter and make the first commit.
@@ -1784,7 +1784,7 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
       reason: { type: 'string' }, type: { type: 'string' }, motion: { type: 'string' },
       child: { type: 'string' }, mandate: { type: 'string' },
       grounds: { type: 'string' }, ruling: { type: 'string' },
-      agent: { type: 'string' }, model: { type: 'string' },
+      harness: { type: 'string' }, model: { type: 'string' },
     },
   });
 
@@ -1857,32 +1857,28 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
 
     if (verb === 'hire') {
       if (values.subject === undefined || values.seat === undefined) {
-        err('actor hire: --subject and --seat are required (machine actors also take --agent <id> [--model <id>])'); return EXIT.USAGE;
+        err('actor hire: --subject and --seat are required (machine actors also take --harness <id> [--model <id>])'); return EXIT.USAGE;
       }
-      // The agent and model are fixed at hire and recorded in the log (ADR-0014).
-      if (values.agent !== undefined) {
-        const spec = findHarness(values.agent);
-        if (spec === null) { err(`actor hire: unknown agent "${values.agent}" — see politik doctor`); return EXIT.USAGE; }
+      // The harness and model are fixed at hire and recorded in the log (ADR-0014).
+      if (values.harness !== undefined) {
+        const spec = findHarness(values.harness);
+        if (spec === null) { err(`actor hire: unknown harness "${values.harness}" — see politik doctor`); return EXIT.USAGE; }
         if (values.model !== undefined && spec.model_flag === undefined) {
           err(`actor hire: ${spec.id} has no known model flag, so a model cannot be pinned — hire without --model`);
           return EXIT.USAGE;
         }
       }
-      const seatRules = charter.constituencies.filter((c) => c.role === values.seat);
       result = hire({
         ...by,
         subject: values.subject,
         seat: values.seat as never,
         reason: values.reason ?? 'seated',
-        ...(values.agent === undefined ? {} : { agent: values.agent }),
+        ...(values.harness === undefined ? {} : { harness: values.harness }),
         ...(values.model === undefined ? {} : { model: values.model }),
-        allowed: {
-          agents: seatRules.flatMap((c) => c.agents),
-          models: seatRules.flatMap((c) => c.models),
-        },
+        allow: charter.constituencies.filter((c) => c.role === values.seat).flatMap((c) => c.allow),
       }, log);
       message = `HIRED ${values.subject} as ${values.seat}${
-        values.agent === undefined ? '' : ` — ${values.agent}, ${values.model ?? 'agent default model'}`}`;
+        values.harness === undefined ? '' : ` — ${values.harness}, ${values.model ?? 'harness default model'}`}`;
     } else if (verb === 'promote' || verb === 'demote') {
       if (values.subject === undefined || values.to === undefined) {
         err(`actor ${verb}: --subject and --to are required`); return EXIT.USAGE;
@@ -2300,7 +2296,7 @@ const cmdRun = async (argv: readonly string[]): Promise<number> => {
     args: [...argv],
     options: {
       dir: { type: 'string' },
-      agent: { type: 'string' },
+      harness: { type: 'string' },
       actor: { type: 'string' },
       role: { type: 'string' },
       task: { type: 'string' },
@@ -2312,8 +2308,8 @@ const cmdRun = async (argv: readonly string[]): Promise<number> => {
   const dir = values.dir ?? '.';
   if (badRole(values.role)) { err(`run: "${values.role}" is not a CANON role`); return EXIT.USAGE; }
   if (values.actor === undefined) { err('run: --actor is required'); return EXIT.USAGE; }
-  // The actor's seat, agent and model come from its hire entry (ADR-0014).
-  // --role and --agent are optional, and checked against the hire when given.
+  // The actor's seat, harness and model come from its hire entry (ADR-0014).
+  // --role and --harness are optional, and checked against the hire when given.
   const seated = seatOf((await readFile(join(dir, 'LOG.md'), 'utf8').catch(() => '')), values.actor);
   const role = (values.role ?? seated?.role ?? 'OPERATOR') as never;
 
@@ -2345,7 +2341,7 @@ const cmdRun = async (argv: readonly string[]): Promise<number> => {
 
   const outcome = await runTurn({
     dir,
-    ...(values.agent === undefined ? {} : { agent_id: values.agent }),
+    ...(values.harness === undefined ? {} : { harness: values.harness }),
     actor: values.actor,
     ...(values.role === undefined ? {} : { role: values.role as never }),
     task: received?.prompt ?? values.task ?? '',

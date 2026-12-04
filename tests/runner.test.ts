@@ -33,7 +33,7 @@ const session = async (): Promise<string> => {
     ['operator-alpha', 'claude-code'], ['dev-agy', 'antigravity'], ['ghost', 'not-an-agent'], ['del', 'claude-code', 'DELEGATE']] as const) {
     log = appendEntry(log, {
       type: 'ACTOR_HIRED', at: '2026-04-08T14:30:00Z', actor: 'owner', role: 'AUTHORITY',
-      fields: { 'Actor affected': actor, Role: seat, Agent: agent, Model: '(agent default)', Reason: 'seated' },
+      fields: { 'Actor affected': actor, Role: seat, Harness: agent, Model: '(harness default)', Reason: 'seated' },
     });
   }
   writeFileSync(join(dir, 'LOG.md'), log, 'utf8');
@@ -41,6 +41,23 @@ const session = async (): Promise<string> => {
 };
 
 const NOW = '2026-04-08T15:00:00Z';
+
+/** A harness answering `--version`: the runner records it, and it must not do a turn's work. */
+const versionChild = (): never => {
+  const out: ((c: Buffer) => void)[] = [];
+  const on: Record<string, ((...a: unknown[]) => void)[]> = {};
+  const child = {
+    stdout: { on: (_e: string, fn: (c: Buffer) => void) => out.push(fn) },
+    stderr: { on: () => undefined },
+    kill: () => undefined,
+    on: (event: string, fn: (...a: unknown[]) => void) => { (on[event] ??= []).push(fn); return child; },
+  };
+  queueMicrotask(() => {
+    for (const fn of out) fn(Buffer.from('1.0.0 (fake)\n'));
+    for (const fn of on['close'] ?? []) fn(0);
+  });
+  return child as never;
+};
 
 describe('refusals', () => {
   it('refuses an unknown agent', async () => {
@@ -54,7 +71,7 @@ describe('refusals', () => {
         now: NOW,
       });
       assert.ok(!outcome.ok);
-      assert.match(outcome.reason, /unknown agent/);
+      assert.match(outcome.reason, /unknown harness/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -65,7 +82,7 @@ describe('refusals', () => {
     try {
       const outcome = await runTurn({
         dir,
-        agent_id: 'claude-code',
+        harness: 'claude-code',
         actor: 'a',
         role: 'OPERATOR',
         task: 'x',
@@ -93,7 +110,7 @@ describe('refusals', () => {
 
       const outcome = await runTurn({
         dir,
-        agent_id: 'claude-code',
+        harness: 'claude-code',
         actor: 'a',
         role: 'OPERATOR',
         task: 'x',
@@ -112,7 +129,7 @@ describe('refusals', () => {
     try {
       const outcome = await runTurn({
         dir,
-        agent_id: 'claude-code',
+        harness: 'claude-code',
         actor: 'del',
         role: 'DELEGATE',
         task: 'x',
@@ -128,6 +145,7 @@ describe('refusals', () => {
 
 /** A spawn double: git answers plausibly, the agent "runs". */
 const fakeSpawnShared = ((command: string, args: readonly string[]) => {
+    if (args[0] === '--version') return versionChild();
   const listeners: Record<string, ((...a: unknown[]) => void)[]> = {};
   const stdoutListeners: ((c: Buffer) => void)[] = [];
   const child = {
@@ -161,7 +179,7 @@ describe('received broadcasts', () => {
     const dir = await session();
     try {
       const outcome = await runTurn({
-        dir, agent_id: 'claude-code', actor: 'a', role: 'OPERATOR',
+        dir, harness: 'claude-code', actor: 'a', role: 'OPERATOR',
         task: 'x', now: NOW, envelope: envelope('MEMBER'),
       });
       assert.ok(!outcome.ok);
@@ -175,7 +193,7 @@ describe('received broadcasts', () => {
     const dir = await session();
     try {
       const outcome = await runTurn({
-        dir, agent_id: 'claude-code', actor: 'a', role: 'OPERATOR',
+        dir, harness: 'claude-code', actor: 'a', role: 'OPERATOR',
         task: 'ignored', now: NOW, envelope: envelope('OPERATOR'),
         spawnFn: fakeSpawnShared,
       });
@@ -189,6 +207,7 @@ describe('received broadcasts', () => {
 describe('turn recording', () => {
   /** A spawn double: git commands answer plausibly, the agent "runs". */
   const fakeSpawn = ((command: string, args: readonly string[]) => {
+    if (args[0] === '--version') return versionChild();
     const listeners: Record<string, ((...a: unknown[]) => void)[]> = {};
     const stdoutListeners: ((c: Buffer) => void)[] = [];
 
@@ -221,7 +240,7 @@ describe('turn recording', () => {
     try {
       const outcome = await runTurn({
         dir,
-        agent_id: 'claude-code',
+        harness: 'claude-code',
         actor: 'operator-alpha',
         role: 'OPERATOR',
         task: 'Table a motion.',
@@ -237,7 +256,7 @@ describe('turn recording', () => {
       const entries = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8'));
       assert.equal(entries.at(-1)?.type, 'AGENT_TURN');
       assert.equal(entries.at(-1)?.actor, 'operator-alpha');
-      assert.equal(entries.at(-1)?.fields['Agent'], 'claude-code');
+      assert.equal(entries.at(-1)?.fields['Harness'], 'claude-code 1.0.0 (fake)');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -248,7 +267,7 @@ describe('turn recording', () => {
     try {
       await runTurn({
         dir,
-        agent_id: 'claude-code',
+        harness: 'claude-code',
         actor: 'a',
         role: 'OPERATOR',
         task: 'x',
@@ -267,13 +286,13 @@ describe('turn recording', () => {
     const dir = await session();
     try {
       const first = await runTurn({
-        dir, agent_id: 'claude-code', actor: 'a', role: 'OPERATOR',
+        dir, harness: 'claude-code', actor: 'a', role: 'OPERATOR',
         task: 'x', now: NOW, spawnFn: fakeSpawn,
       });
       assert.ok(first.ok);
 
       const second = await runTurn({
-        dir, agent_id: 'claude-code', actor: 'b', role: 'OPERATOR',
+        dir, harness: 'claude-code', actor: 'b', role: 'OPERATOR',
         task: 'y', now: NOW, spawnFn: fakeSpawn,
       });
       assert.ok(second.ok, 'lock was not released after the first turn');
@@ -294,6 +313,7 @@ describe('an agent-filed escalation suspends the session', () => {
   const makeEscalatingSpawn = () => {
     let agentRan = false;
     return ((command: string, args: readonly string[]) => {
+    if (args[0] === '--version') return versionChild();
       const listeners: Record<string, ((...a: unknown[]) => void)[]> = {};
       const stdoutListeners: ((c: Buffer) => void)[] = [];
       const child = {
@@ -327,7 +347,7 @@ describe('an agent-filed escalation suspends the session', () => {
     try {
       const outcome = await runTurn({
         dir,
-        agent_id: 'claude-code',
+        harness: 'claude-code',
         actor: 'operator-alpha',
         role: 'OPERATOR',
         task: 'Do something requiring authority you do not hold.',
@@ -354,7 +374,7 @@ describe('an agent-filed escalation suspends the session', () => {
     const dir = await session();
     try {
       const outcome = await runTurn({
-        dir, agent_id: 'claude-code', actor: 'a', role: 'OPERATOR',
+        dir, harness: 'claude-code', actor: 'a', role: 'OPERATOR',
         task: 'Just answer.', now: NOW, spawnFn: fakeSpawnShared,
       });
       assert.ok(outcome.ok);
@@ -378,7 +398,7 @@ describe('an agent-filed escalation suspends the session', () => {
 
       const outcome = await runTurn({
         dir,
-        agent_id: 'claude-code',
+        harness: 'claude-code',
         actor: 'operator-alpha',
         role: 'OPERATOR',
         task: 'Do something requiring authority you do not hold.',
@@ -409,6 +429,7 @@ describe('acts recorded during a turn survive it', () => {
   const makeActingSpawn = (dir: string, act: () => void, committed: boolean, files: string[]) => {
     let agentRan = false;
     return ((command: string, args: readonly string[]) => {
+    if (args[0] === '--version') return versionChild();
       const listeners: Record<string, ((...a: unknown[]) => void)[]> = {};
       const stdoutListeners: ((c: Buffer) => void)[] = [];
       const child = {
@@ -453,7 +474,7 @@ describe('acts recorded during a turn survive it', () => {
         ['LOG.md', 'STATE.json'],
       );
       const outcome = await runTurn({
-        dir, agent_id: 'claude-code', actor: 'dev-a', role: 'OPERATOR',
+        dir, harness: 'claude-code', actor: 'dev-a', role: 'OPERATOR',
         task: 'Review and vote.', now: NOW, spawnFn,
       });
       assert.ok(outcome.ok, JSON.stringify(outcome));
@@ -489,7 +510,7 @@ describe('acts recorded during a turn survive it', () => {
         ['STATE.json'],
       );
       const outcome = await runTurn({
-        dir, agent_id: 'claude-code', actor: 'dev-a', role: 'OPERATOR',
+        dir, harness: 'claude-code', actor: 'dev-a', role: 'OPERATOR',
         task: 'Tally.', now: NOW, spawnFn,
       });
       assert.ok(outcome.ok, JSON.stringify(outcome));
@@ -513,7 +534,7 @@ describe('acts recorded during a turn survive it', () => {
         ['LOG.md'],
       );
       const outcome = await runTurn({
-        dir, agent_id: 'claude-code', actor: 'dev-a', role: 'OPERATOR',
+        dir, harness: 'claude-code', actor: 'dev-a', role: 'OPERATOR',
         task: 'x', now: NOW, spawnFn,
       });
       assert.ok(outcome.ok, JSON.stringify(outcome));
@@ -533,6 +554,7 @@ describe('a sandboxed harness is granted the session for the turn', () => {
     const dir = await session();
     let agentArgs: readonly string[] = [];
     const spawnFn = ((command: string, args: readonly string[]) => {
+    if (args[0] === '--version') return versionChild();
       const listeners: Record<string, ((...a: unknown[]) => void)[]> = {};
       const stdoutListeners: ((c: Buffer) => void)[] = [];
       const child = {
@@ -557,7 +579,7 @@ describe('a sandboxed harness is granted the session for the turn', () => {
     }) as never;
     try {
       const outcome = await runTurn({
-        dir, agent_id: 'antigravity', actor: 'dev-agy', role: 'OPERATOR',
+        dir, harness: 'antigravity', actor: 'dev-agy', role: 'OPERATOR',
         task: 'Vote.', now: NOW, spawnFn,
       });
       assert.ok(outcome.ok, JSON.stringify(outcome));
