@@ -45,14 +45,8 @@ constituencies:
   - role: OPERATOR
     slots: 3
     auto_demotion: false
-    hard_skills:
-      required: [BC_AL_development]
-      excluded: [raw_SQL]
-    model:
-      required: claude-sonnet-5
-      preferred: claude-opus-4-8
-      knowledge_cutoff_minimum: 2025-01
-    mandate_alignment: null
+    agents: [claude-code, codex-cli]
+    models: [claude-opus-5-5, gpt-5.5]
 ---
 
 # Charter
@@ -109,13 +103,13 @@ describe('parse — reference charter', () => {
     assert.equal(charter.session.endurance.max_cost_usd, null);
   });
 
-  it('reads constituencies including nested skills and model', () => {
+  it('reads constituencies with their allowed agents and models', () => {
     assert.equal(charter.constituencies.length, 2);
     const operator = charter.constituencies[1];
     assert.equal(operator?.role, 'OPERATOR');
     assert.equal(operator?.slots, 3);
-    assert.deepEqual([...(operator?.hard_skills.required ?? [])], ['BC_AL_development']);
-    assert.equal(operator?.model.preferred, 'claude-opus-4-8');
+    assert.deepEqual([...(operator?.agents ?? [])], ['claude-code', 'codex-cli']);
+    assert.deepEqual([...(operator?.models ?? [])], ['claude-opus-5-5', 'gpt-5.5']);
   });
 
   it('carries the prose body unparsed', () => {
@@ -270,7 +264,7 @@ describe('the one hard constitutional rule — AUTHORITY is human', () => {
   it('refuses a Charter seating an agent as Owner', () => {
     const charter = mutated(
       '  - role: AUTHORITY\n    slots: 1',
-      '  - role: AUTHORITY\n    slots: 1\n    agent: claude-code',
+      '  - role: AUTHORITY\n    slots: 1\n    agents: [claude-code]',
     );
     const result = validateCharter(charter);
     assert.ok(!result.valid);
@@ -281,10 +275,9 @@ describe('the one hard constitutional rule — AUTHORITY is human', () => {
   });
 
   it('permits an agent in any other seat', () => {
-    const charter = mutated(
-      '  - role: OPERATOR\n    slots: 3',
-      '  - role: OPERATOR\n    slots: 3\n    agent: claude-code',
-    );
+    // The reference Charter already allows agents in its OPERATOR seat.
+    const charter = parseOk(REFERENCE);
+    assert.ok((charter.constituencies.find((c) => c.role === 'OPERATOR')?.agents.length ?? 0) > 0);
     assert.ok(validateCharter(charter).valid);
   });
 

@@ -9,7 +9,7 @@ import { runTurn } from '../src/runner.ts';
 import { parseEnvelope, type Envelope } from '../src/envelope.ts';
 import { openSession } from '../src/init.ts';
 import { charterTemplate } from '../src/templates/session.ts';
-import { parseEntries } from '../src/log.ts';
+import { appendEntry, parseEntries } from '../src/log.ts';
 import { parseState } from '../src/state.ts';
 
 /** Build a session repo on disk, without git or an agent. */
@@ -27,6 +27,16 @@ const session = async (): Promise<string> => {
     await mkdir(join(target, '..'), { recursive: true });
     await writeFile(target, file.content, 'utf8');
   }
+  // A turn needs a hired actor: its agent and model come from the hire (ADR-0014).
+  let log = readFileSync(join(dir, 'LOG.md'), 'utf8');
+  for (const [actor, agent, seat = 'OPERATOR'] of [['a', 'claude-code'], ['b', 'claude-code'], ['dev-a', 'claude-code'],
+    ['operator-alpha', 'claude-code'], ['dev-agy', 'antigravity'], ['ghost', 'not-an-agent'], ['del', 'claude-code', 'DELEGATE']] as const) {
+    log = appendEntry(log, {
+      type: 'ACTOR_HIRED', at: '2026-04-08T14:30:00Z', actor: 'owner', role: 'AUTHORITY',
+      fields: { 'Actor affected': actor, Role: seat, Agent: agent, Model: '(agent default)', Reason: 'seated' },
+    });
+  }
+  writeFileSync(join(dir, 'LOG.md'), log, 'utf8');
   return dir;
 };
 
@@ -38,8 +48,7 @@ describe('refusals', () => {
     try {
       const outcome = await runTurn({
         dir,
-        agent_id: 'not-an-agent',
-        actor: 'a',
+        actor: 'ghost',
         role: 'OPERATOR',
         task: 'x',
         now: NOW,
@@ -104,7 +113,7 @@ describe('refusals', () => {
       const outcome = await runTurn({
         dir,
         agent_id: 'claude-code',
-        actor: 'a',
+        actor: 'del',
         role: 'DELEGATE',
         task: 'x',
         now: NOW,
@@ -246,7 +255,8 @@ describe('turn recording', () => {
         now: NOW,
         spawnFn: fakeSpawn,
       });
-      const types = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8')).map((e) => e.type);
+      const types = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8')).map((e) => e.type)
+        .filter((t) => t !== 'ACTOR_HIRED');
       assert.deepEqual(types, ['SESSION_OPENED', 'AGENT_TURN']);
     } finally {
       await rm(dir, { recursive: true, force: true });

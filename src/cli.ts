@@ -50,10 +50,11 @@ import {
   projectionEntry, resolveProvider,
 } from './projection.ts';
 import { appendLedgerRow, checkCostCeiling, totals } from './ledger.ts';
+import { findAgent } from './agents.ts';
 import { checkHeartbeat, lastSnapshot, markStale, resume, snapshot } from './heartbeat.ts';
 import { commitRuling, fileEscalation, type RulingOutcome } from './escalation.ts';
 import {
-  challengeAction, demote, disputeExit, exitActor, hire, promote, resolveDispute, seats,
+  challengeAction, demote, disputeExit, exitActor, hire, promote, resolveDispute, seatOf, seats,
   spawnChild, veto, vetoOutstanding, type ExitType,
 } from './actors.ts';
 import {
@@ -1782,6 +1783,7 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
       reason: { type: 'string' }, type: { type: 'string' }, motion: { type: 'string' },
       child: { type: 'string' }, mandate: { type: 'string' },
       grounds: { type: 'string' }, ruling: { type: 'string' },
+      agent: { type: 'string' }, model: { type: 'string' },
     },
   });
 
@@ -1856,8 +1858,30 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
       if (values.subject === undefined || values.seat === undefined) {
         err('actor hire: --subject and --seat are required'); return EXIT.USAGE;
       }
-      result = hire({ ...by, subject: values.subject, seat: values.seat as never, reason: values.reason ?? 'seated' }, log);
-      message = `HIRED ${values.subject} as ${values.seat}`;
+      // The agent and model are fixed at hire and recorded in the log (ADR-0014).
+      if (values.agent !== undefined) {
+        const spec = findAgent(values.agent);
+        if (spec === null) { err(`actor hire: unknown agent "${values.agent}" — see politik doctor`); return EXIT.USAGE; }
+        if (values.model !== undefined && spec.model_flag === undefined) {
+          err(`actor hire: ${spec.id} has no known model flag, so a model cannot be pinned — hire without --model`);
+          return EXIT.USAGE;
+        }
+      }
+      const seatRules = charter.constituencies.filter((c) => c.role === values.seat);
+      result = hire({
+        ...by,
+        subject: values.subject,
+        seat: values.seat as never,
+        reason: values.reason ?? 'seated',
+        ...(values.agent === undefined ? {} : { agent: values.agent }),
+        ...(values.model === undefined ? {} : { model: values.model }),
+        allowed: {
+          agents: seatRules.flatMap((c) => c.agents),
+          models: seatRules.flatMap((c) => c.models),
+        },
+      }, log);
+      message = `HIRED ${values.subject} as ${values.seat}${
+        values.agent === undefined ? '' : ` — ${values.agent}, ${values.model ?? 'agent default model'}`}`;
     } else if (verb === 'promote' || verb === 'demote') {
       if (values.subject === undefined || values.to === undefined) {
         err(`actor ${verb}: --subject and --to are required`); return EXIT.USAGE;
@@ -2286,7 +2310,11 @@ const cmdRun = async (argv: readonly string[]): Promise<number> => {
 
   const dir = values.dir ?? '.';
   if (badRole(values.role)) { err(`run: "${values.role}" is not a CANON role`); return EXIT.USAGE; }
-  const role = (values.role ?? 'OPERATOR') as never;
+  if (values.actor === undefined) { err('run: --actor is required'); return EXIT.USAGE; }
+  // The actor's seat, agent and model come from its hire entry (ADR-0014).
+  // --role and --agent are optional, and checked against the hire when given.
+  const seated = seatOf((await readFile(join(dir, 'LOG.md'), 'utf8').catch(() => '')), values.actor);
+  const role = (values.role ?? seated?.role ?? 'OPERATOR') as never;
 
   // Claim mode: take business off the bus rather than inventing it. This is the
   // path the Self-Organization Protocol describes — a peer acts because it
@@ -2309,10 +2337,6 @@ const cmdRun = async (argv: readonly string[]): Promise<number> => {
     out(`CLAIMED a broadcast — ${received.target_actor}, ${received.slots_remaining} slot(s)`);
   }
 
-  if (values.agent === undefined || values.actor === undefined) {
-    err('run: --agent and --actor are required');
-    return EXIT.USAGE;
-  }
   if (received === undefined && values.task === undefined) {
     err('run: --task is required (or use --claim to take one off the bus)');
     return EXIT.USAGE;
@@ -2320,9 +2344,9 @@ const cmdRun = async (argv: readonly string[]): Promise<number> => {
 
   const outcome = await runTurn({
     dir,
-    agent_id: values.agent,
+    ...(values.agent === undefined ? {} : { agent_id: values.agent }),
     actor: values.actor,
-    role,
+    ...(values.role === undefined ? {} : { role: values.role as never }),
     task: received?.prompt ?? values.task ?? '',
     ...(received === undefined ? {} : { envelope: received }),
     now: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
@@ -2337,7 +2361,7 @@ const cmdRun = async (argv: readonly string[]): Promise<number> => {
 
   const rec = await commitAct(
     dir,
-    `${outcome.entry.type} — ${values.actor} (${values.role ?? 'OPERATOR'})`,
+    `${outcome.entry.type} — ${values.actor} (${outcome.entry.role})`,
   );
   out('TURN COMPLETE');
   out(`  agent    ${outcome.result.agent}`);
@@ -2360,6 +2384,7 @@ const translateEntryType = (type: string): string => {
     SESSION_OPENED: 'Session opened',
     MOTION_TABLED: 'Motion tabled',
     AGENT_TURN: 'Agent turn',
+    MODEL_MISMATCH: 'Model mismatch',
     MOTION_CARRIED: 'Motion carried',
     MOTION_REJECTED: 'Motion rejected',
     VOTE_CAST: 'Vote cast',

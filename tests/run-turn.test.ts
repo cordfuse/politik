@@ -23,6 +23,7 @@ const BIN = fileURLToPath(new URL('../bin/politik.js', import.meta.url));
 // The shim commits its work, so a well-behaved turn leaves a clean tree — the
 // same contract the Charter put on a real agent.
 const SHIM = `#!/usr/bin/env bash
+printf '%s\\n' "$@" > "\${SHIM_ARGS:-/dev/null}"
 mkdir -p motions
 printf '# Motion: adopt the coding standard\\n' > motions/adopt-standard.md
 git add motions/adopt-standard.md >/dev/null 2>&1
@@ -58,6 +59,8 @@ describe('the agent turn, end to end', { skip: platform() === 'win32' ? 'POSIX s
       const dir = join(root, 'sess');
       await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
       await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
+      await runBin(['actor', 'hire', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
+        '--subject', 'bot', '--seat', 'OPERATOR', '--agent', 'claude-code']);
 
       // Install the shim as `claude` and put it first on PATH for the run.
       await mkdir(binDir, { recursive: true });
@@ -96,6 +99,8 @@ describe('the agent turn, end to end', { skip: platform() === 'win32' ? 'POSIX s
       const promptFile = join(root, 'prompt.txt');
       await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
       await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
+      await runBin(['actor', 'hire', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
+        '--subject', 'bot', '--seat', 'OPERATOR', '--agent', 'claude-code']);
       // A shim that saves the prompt it was given (the argument after -p).
       await mkdir(binDir, { recursive: true });
       await writeFile(join(binDir, 'claude'), `#!/usr/bin/env bash
@@ -121,6 +126,8 @@ echo '{"type":"result","result":"ok","usage":{"input_tokens":1,"output_tokens":1
       const promptFile = join(root, 'prompt.txt');
       await runBin(['scaffold', '--dir', dir, '--quorum', '1', '--protocol', 'panel-review']);
       await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
+      await runBin(['actor', 'hire', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
+        '--subject', 'bot', '--seat', 'OPERATOR', '--agent', 'claude-code']);
       // A shim that saves the prompt it was given (the argument after -p).
       await mkdir(binDir, { recursive: true });
       await writeFile(join(binDir, 'claude'), `#!/usr/bin/env bash
@@ -136,5 +143,43 @@ echo '{"type":"result","result":"ok","usage":{"input_tokens":1,"output_tokens":1
     } finally {
       await rm(root, { recursive: true, force: true });
     }
+  });
+  // ADR-0014: the model is pinned at hire, passed through the agent's own flag,
+  // and checked against what the agent reports it ran.
+  const pinned = async (model: string): Promise<{ out: string; log: string; args: string }> => {
+    const root = await mkdtemp(join(tmpdir(), 'politik-model-'));
+    try {
+      const binDir = join(root, 'bin');
+      const dir = join(root, 'sess');
+      await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
+      await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
+      await runBin(['actor', 'hire', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
+        '--subject', 'op-1', '--seat', 'OPERATOR', '--agent', 'claude-code', '--model', model]);
+      await mkdir(binDir, { recursive: true });
+      await writeFile(join(binDir, 'claude'), SHIM);
+      await chmod(join(binDir, 'claude'), 0o755);
+      const argsFile = join(root, 'args.txt');
+      const env = { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}`, SHIM_ARGS: argsFile };
+      const out = await runBin(['run', '--dir', dir, '--actor', 'op-1', '--task', 'Adopt the standard.'], env);
+      return { out, log: await readFile(join(dir, 'LOG.md'), 'utf8'), args: await readFile(argsFile, 'utf8').catch(() => '') };
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  };
+
+  it('passes the hired model to the agent and records it as verified', async () => {
+    const { out, log, args } = await pinned('claude-opus-4-8');
+    assert.match(out, /TURN COMPLETE/, out);
+    assert.match(args, /^--model\nclaude-opus-4-8$/m, `the model flag was not passed:\n${args}`);
+    assert.match(log, /\*\*Model:\*\* claude-opus-4-8 \(verified\)/);
+    assert.doesNotMatch(log, /MODEL_MISMATCH/);
+  });
+
+  it('records MODEL_MISMATCH and fails the turn when another model ran', async () => {
+    const { out, log } = await pinned('claude-sonnet-5');
+    assert.doesNotMatch(out, /TURN COMPLETE/);
+    assert.match(log, /MODEL_MISMATCH/);
+    assert.match(log, /\*\*Pinned:\*\* claude-sonnet-5/);
+    assert.match(log, /\*\*Ran:\*\* claude-opus-4-8/);
   });
 });

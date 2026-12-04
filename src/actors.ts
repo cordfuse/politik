@@ -68,7 +68,14 @@ export interface Seat {
   readonly actor: string;
   readonly role: Role;
   readonly seated_at: string;
+  /** Registry id of the agent that plays this actor; null for a human. */
+  readonly agent: string | null;
+  /** Model the agent runs, as hired; null for the agent's own default. */
+  readonly model: string | null;
 }
+
+/** The value a hire entry records when no model was pinned. */
+export const AGENT_DEFAULT_MODEL = '(agent default)';
 
 /**
  * Who currently holds a seat, read back from the record.
@@ -88,7 +95,14 @@ export const seats = (log: string): readonly Seat[] => {
       case 'ACTOR_HIRED': {
         const role = entry.fields['Role'];
         if (role !== undefined) {
-          held.set(subject, { actor: subject, role: role as Role, seated_at: entry.at });
+          const model = entry.fields['Model'];
+          held.set(subject, {
+            actor: subject,
+            role: role as Role,
+            seated_at: entry.at,
+            agent: entry.fields['Agent'] ?? null,
+            model: model === undefined || model === AGENT_DEFAULT_MODEL ? null : model,
+          });
         }
         break;
       }
@@ -160,6 +174,12 @@ export interface HireInput extends ActInput {
   readonly subject: string;
   readonly seat: Role;
   readonly reason: string;
+  /** Registry id of the agent that will play this actor. Absent for a human. */
+  readonly agent?: string;
+  /** Model to pin. Needs an agent. Absent means the agent's own default. */
+  readonly model?: string;
+  /** What the Charter allows in this seat (empty lists allow anything). */
+  readonly allowed?: { readonly agents: readonly string[]; readonly models: readonly string[] };
 }
 
 /** Bring a new actor into a convened proceeding. */
@@ -181,6 +201,23 @@ export const hire = (input: HireInput, log: string): {
   if (seatOf(log, input.subject) !== null) {
     throw new ActorError(`${input.subject} already holds a seat`);
   }
+  // The agent and model are fixed here, in the log, for as long as the actor
+  // holds the seat (ADR-0014). The Charter says which may be chosen.
+  if (input.model !== undefined && input.agent === undefined) {
+    throw new ActorError('a model needs an agent: hire with --agent <id> --model <id>');
+  }
+  const allowed = input.allowed ?? { agents: [], models: [] };
+  if (input.agent !== undefined && allowed.agents.length > 0 && !allowed.agents.includes(input.agent)) {
+    throw new ActorError(`the Charter does not allow agent ${input.agent} in the ${input.seat} seat (allowed: ${allowed.agents.join(', ')})`);
+  }
+  if (input.agent !== undefined && allowed.models.length > 0) {
+    if (input.model === undefined) {
+      throw new ActorError(`the ${input.seat} seat requires a pinned model (allowed: ${allowed.models.join(', ')}) — add --model`);
+    }
+    if (!allowed.models.includes(input.model)) {
+      throw new ActorError(`the Charter does not allow model ${input.model} in the ${input.seat} seat (allowed: ${allowed.models.join(', ')})`);
+    }
+  }
 
   const entry: RecordEntry = {
     type: 'ACTOR_HIRED',
@@ -190,6 +227,9 @@ export const hire = (input: HireInput, log: string): {
     fields: {
       'Actor affected': input.subject,
       Role: input.seat,
+      ...(input.agent === undefined
+        ? {}
+        : { Agent: input.agent, Model: input.model ?? AGENT_DEFAULT_MODEL }),
       Reason: input.reason,
     },
   };
@@ -652,6 +692,14 @@ export const resolveDispute = (
     .filter((e) => e.type === 'ACTOR_EXITED' && e.fields['Actor affected'] === subject)
     .at(-1);
   const seat = (removal?.fields['Seat held'] ?? 'MEMBER') as Role;
+  // A reinstated actor returns as it was hired: same agent, same model.
+  const hired = entries
+    .filter((e) => e.type === 'ACTOR_HIRED' && e.fields['Actor affected'] === subject)
+    .at(-1);
+  const hiredAgent = hired?.fields['Agent'];
+  const agentFields: Record<string, string> = hiredAgent === undefined
+    ? {}
+    : { Agent: hiredAgent, Model: hired?.fields['Model'] ?? AGENT_DEFAULT_MODEL };
   const upheld = ruling === 'UPHELD';
 
   const rulingEntry: RecordEntry = {
@@ -683,6 +731,7 @@ export const resolveDispute = (
       fields: {
         'Actor affected': subject,
         Role: seat,
+        ...agentFields,
         Reason: 'reinstated after a disputed exit was upheld',
       },
     });

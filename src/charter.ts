@@ -123,33 +123,22 @@ export interface LedgerBlock {
   readonly path: string;
 }
 
-export interface ModelRequirement {
-  readonly required: string | null;
-  readonly preferred: string | null;
-  readonly knowledge_cutoff_minimum: string | null;
-}
-
-export interface HardSkills {
-  readonly required: readonly string[];
-  readonly excluded: readonly string[];
-}
-
 export interface Constituency {
   readonly role: Role;
   /**
-   * Registry id of the agent seated here, when the seat is machine-filled.
-   *
-   * Absent means the seat is human-filled. This is the field that makes the
-   * AUTHORITY-is-human rule checkable at all: without somewhere for a Charter
-   * to declare a machine, the rule could not be enforced and was — for the
-   * whole of Phases 2-7 — a comment asserting a check that did not exist.
+   * Registry ids of the agents allowed in this seat. Empty means any agent, or a
+   * human. Declaring agents on AUTHORITY makes the Charter invalid: the owner is
+   * always human.
    */
-  readonly agent: string | null;
+  readonly agents: readonly string[];
+  /**
+   * Model ids allowed in this seat. Empty means any. Each actor's own model is
+   * chosen when it is hired and recorded in the log (ADR-0014); the Charter,
+   * sealed when the session opens, only says which models may be chosen.
+   */
+  readonly models: readonly string[];
   readonly slots: number;
   readonly auto_demotion: boolean;
-  readonly hard_skills: HardSkills;
-  readonly model: ModelRequirement;
-  readonly mandate_alignment: string | null;
 }
 
 /**
@@ -322,23 +311,12 @@ export const parseCharter = (source: string): ParseResult => {
   if (Array.isArray(raw['constituencies'])) {
     for (const entry of raw['constituencies']) {
       if (!isObject(entry)) continue;
-      const hard = isObject(entry['hard_skills']) ? entry['hard_skills'] : {};
-      const model = isObject(entry['model']) ? entry['model'] : {};
       constituencies.push({
         role: (isRole(entry['role']) ? entry['role'] : 'MEMBER') as Role,
-        agent: asStringOrNull(entry['agent']),
+        agents: asStringArray(entry['agents']),
+        models: asStringArray(entry['models']),
         slots: typeof entry['slots'] === 'number' ? entry['slots'] : 1,
         auto_demotion: entry['auto_demotion'] === true,
-        hard_skills: {
-          required: asStringArray(hard['required']),
-          excluded: asStringArray(hard['excluded']),
-        },
-        model: {
-          required: asStringOrNull(model['required']),
-          preferred: asStringOrNull(model['preferred']),
-          knowledge_cutoff_minimum: asStringOrNull(model['knowledge_cutoff_minimum']),
-        },
-        mandate_alignment: asStringOrNull(entry['mandate_alignment']),
       });
     }
   }
@@ -507,10 +485,10 @@ export const validateCharter = (
   // session cannot be held responsible for it, and every other safeguard in the
   // framework assumes someone can be.
   for (const [i, c] of charter.constituencies.entries()) {
-    if (c.role === 'AUTHORITY' && c.agent !== null) {
+    if (c.role === 'AUTHORITY' && c.agents.length > 0) {
       issues.push({
-        field: `constituencies[${i}].agent`,
-        message: `AUTHORITY is always human — this Charter seats the agent "${c.agent}" as Owner`,
+        field: `constituencies[${i}].agents`,
+        message: `AUTHORITY is always human — this Charter seats the agent "${c.agents.join(', ')}" as owner`,
       });
     }
   }

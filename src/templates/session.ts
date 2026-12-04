@@ -121,14 +121,9 @@ constituencies:
   - role: OPERATOR               # does the work: tables motions, votes
     slots: 2
     auto_demotion: false
-    hard_skills:
-      required: []
-      excluded: []
-    model:
-      required: null
-      preferred: null
-      knowledge_cutoff_minimum: null
-    mandate_alignment: null
+    agents: []                   # allowed agents, e.g. [claude-code, codex-cli]; [] = any
+    models: []                   # allowed models; [] = any. Each actor's model is set
+                                 # when it is hired: politik actor hire --agent --model
 
 ${twoSides ? `  - role: DELEGATE               # the opposing side: must accept a result too
     slots: 2

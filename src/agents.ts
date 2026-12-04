@@ -61,6 +61,12 @@ export interface AgentSpec {
    * settings.
    */
   readonly session_args?: (ctx: SessionContext) => readonly string[];
+  /**
+   * The flag that selects this agent's model for one run, e.g. `--model`. Absent
+   * when unverified: an actor hired with a model on such an agent is refused
+   * rather than pinned in name only (ADR-0014).
+   */
+  readonly model_flag?: string;
   readonly notes: string;
 }
 
@@ -87,6 +93,7 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     id: 'claude-code',
     label: 'Claude Code',
     command: 'claude',
+    model_flag: '--model',
     prompt: { kind: 'flag', flag: '-p' },
     auth_local: 'oauth',
     auth_headless: 'oauth',
@@ -98,6 +105,7 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     id: 'gemini-cli',
     label: 'Gemini CLI',
     command: 'gemini',
+    model_flag: '-m',
     prompt: { kind: 'flag', flag: '-p' },
     headless_args: ['--skip-trust'],
     json_args: ['-o', 'json'],
@@ -110,6 +118,7 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     id: 'opencode',
     label: 'OpenCode',
     command: 'opencode',
+    model_flag: '-m',
     prompt: { kind: 'subcommand', subcommand: 'run' },
     json_args: ['--format', 'json'],
     auth_local: 'oauth',
@@ -121,6 +130,7 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     id: 'qwen-code',
     label: 'Qwen Code',
     command: 'qwen',
+    model_flag: '-m',
     prompt: { kind: 'flag', flag: '-p' },
     json_args: ['-o', 'json'],
     auth_local: 'oauth',
@@ -132,6 +142,7 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     id: 'codex-cli',
     label: 'Codex CLI',
     command: 'codex',
+    model_flag: '-m',
     prompt: { kind: 'subcommand', subcommand: 'exec' },
     json_args: ['--json'],
     auth_local: 'oauth',
@@ -150,6 +161,7 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     id: 'antigravity',
     label: 'Antigravity',
     command: 'agy',
+    model_flag: '--model',
     prompt: { kind: 'flag', flag: '-p' },
     auth_local: 'oauth',
     auth_headless: 'oauth',
@@ -197,6 +209,7 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     id: 'copilot',
     label: 'GitHub Copilot CLI',
     command: 'copilot',
+    model_flag: '--model',
     prompt: { kind: 'flag', flag: '-p' },
     headless_args: ['--allow-all-tools'],
     auth_local: 'oauth',

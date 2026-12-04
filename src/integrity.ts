@@ -1,9 +1,8 @@
 /**
  * Integrity — the bad-faith detector.
  *
- * Skills are capability, declared before seating (`capability.ts`). Bad faith is
- * not capability: it appears only in behaviour, over time. So this module does
- * not read a profile — it reads the immutable record for the bad-faith
+ * Bad faith appears only in behaviour, over time, so this module reads the
+ * immutable record for the bad-faith
  * signatures RUNTIME.md § The Voluntold Problem spells out, and surfaces them to
  * the owner. It **detects and reports; it never punishes** — "the audit trail
  * is the deterrent". The one case it cannot catch is a bad-faith Owner, and

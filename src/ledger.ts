@@ -32,6 +32,11 @@ export interface Usage {
   readonly cost_usd: number | null;
   /** Model that did the work, when reported. */
   readonly model: string | null;
+  /**
+   * Every model the agent reported for the turn, when it reports more than one.
+   * Used to verify a pinned model (ADR-0014). Absent means just `model`.
+   */
+  readonly models?: readonly string[];
 }
 
 export const ZERO_USAGE: Usage = Object.freeze({
@@ -102,6 +107,7 @@ export const parseUsage = (agentId: string, stdout: string): Usage | null => {
       cache_creation_tokens: num(usage['cache_creation_input_tokens']),
       cost_usd: typeof doc['total_cost_usd'] === 'number' ? doc['total_cost_usd'] : null,
       model: models[0] ?? null,
+      models,
     };
   }
 
