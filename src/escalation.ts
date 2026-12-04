@@ -90,8 +90,8 @@ export const fileEscalation = (
   input: EscalationInput,
   log: string,
 ): EscalationResult & { readonly log: string } => {
-  // A protocol that declares no escalation has no mechanism to resolve a Point
-  // of Order (ADR-0006). Refusing to raise one is what makes a Darwinist chamber
+  // A protocol that declares no escalation has no mechanism to resolve an
+  // escalation (ADR-0006). Refusing to raise one is what makes a no-appeals session
   // behave like one: the decision stands, and a dissenting actor exits.
   if (input.escalation_disabled === true) {
     throw new EscalationError('this protocol declares no escalation — an escalation cannot be raised');

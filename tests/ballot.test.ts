@@ -41,7 +41,7 @@ const SUSPENDED = createState({
 const AT = '2026-04-08T15:00:00Z';
 const BASE = '# LOG\n\n---\n';
 
-/** A record with a vote already called on the motion — the precondition
+/** A record with a vote already opened on the motion — the precondition
  * for any vote. Votes cannot be cast into a vote that was never called. */
 const withCall = (log: string, motion = 'motion-001'): string =>
   openBallot(
@@ -565,7 +565,7 @@ describe('a decided vote is closed — one vote per Motion', () => {
           { motion: 'motion-001', at: AT, actor: 'owner', role: 'AUTHORITY', reviewers: [], state: CONVENED },
           decided,
         ),
-      (error: unknown) => error instanceof BallotError && /already been called/.test(error.message),
+      (error: unknown) => error instanceof BallotError && /already been opened/.test(error.message),
     );
   });
 });

@@ -74,14 +74,14 @@ export const openBallot = (input: OpenBallotInput, log: string): {
   }
   if (input.state.state !== 'CONVENED') {
     throw new BallotError(
-      `cannot call a vote while the session is ${input.state.state}`,
+      `cannot open a vote while the session is ${input.state.state}`,
     );
   }
   // One vote per Motion. Re-calling would open a second vote on a Motion
   // that may already be decided, letting a settled outcome be overturned. A
   // genuinely new question is a new Motion.
   if (ballotOpened(log, input.motion)) {
-    throw new BallotError(`a vote has already been called on ${input.motion}`);
+    throw new BallotError(`a vote has already been opened on ${input.motion}`);
   }
   if (input.resolution === 'owner') {
     throw new BallotError(
@@ -616,7 +616,7 @@ export const alreadyEnacted = (log: string, motion: string): boolean =>
  *
  * Suspends rather than rejects, because a tie is not a decision against the
  * Motion — it is the absence of one, and only AUTHORITY can supply what the
- * House could not.
+ * vote could not.
  */
 export const suspendForDeadlock = (
   outcome: BallotOutcome,

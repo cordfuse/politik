@@ -421,7 +421,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     // a record an actor can write is not a record.
     //
     // An agent may also act *through the CLI* during its turn — cast a vote,
-    // call a vote — and those acts write and commit these same files. The
+    // open a vote — and those acts write and commit these same files. The
     // record must keep them. So the files are read again after the turn, and a
     // change to them is lawful only when it reached the record the way the CLI
     // writes it: committed (nothing left dirty) and, for the record, purely
