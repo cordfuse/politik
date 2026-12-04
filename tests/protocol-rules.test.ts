@@ -238,3 +238,17 @@ describe('panel-review — a panel veto rejects the motion', () => {
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
 });
+
+describe('a suspended session decides nothing', () => {
+  it('refuses to tally a vote while suspended', async () => {
+    const dir = await open('majority-vote', { ada: 'OPERATOR' });
+    try {
+      await run(['vote', 'open', '--dir', dir, '--motion', 'm1', ...asOwner]);
+      await run(['escalate', '--dir', dir, '--actor', 'ada', '--role', 'OPERATOR', '--title', 't', '--body', 'b']);
+      assert.match((await run(['status', '--dir', dir])).out, /SUSPENDED/);
+      const tally = await run(['vote', 'tally', '--dir', dir, '--motion', 'm1']);
+      assert.notEqual(tally.code, 0);
+      assert.match(tally.out, /cannot tally while the session is SUSPENDED/);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+});

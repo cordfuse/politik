@@ -1373,6 +1373,13 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
     };
 
     if (verb === 'tally') {
+      // A vote is decided only while the session runs. Tallying during a suspension
+      // closed a ballot before the owner's ruling, so votes cast after it were
+      // refused (found dogfooding: a Codex panelist caught it and escalated).
+      if (state.state !== 'CONVENED') {
+        err(`vote refused: cannot tally while the session is ${state.state}`);
+        return EXIT.REFUSED;
+      }
       if (!ballotOpened(log, values.motion)) {
         err(`vote refused: no vote has been opened on ${values.motion}`);
         return EXIT.REFUSED;
