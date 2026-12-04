@@ -2318,7 +2318,7 @@ const translateEntryType = (type: string): string => {
     ACTOR_PROMOTED: 'Promoted',
     ACTOR_DEMOTED: 'Demoted',
     STATE_SNAPSHOT: 'Checkpoint',
-    SESSION_TIMEOUT: 'Timed out',
+    SESSION_CLOSED: 'Session closed',
   };
   return map[type] ?? type.toLowerCase().replace(/_/g, ' ');
 };

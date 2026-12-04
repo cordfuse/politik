@@ -13,7 +13,7 @@
  *              OR (total_cost >= max_cost_usd)  -> TRIGGER_COST
  *              OR (AUTHORITY issues DISSOLVE)   -> TRIGGER_OWNER
  *
- * The SESSION_TIMEOUT record "always names which condition triggered and the
+ * The SESSION_CLOSED record "always names which condition triggered and the
  * state of all other conditions at that moment", so this module evaluates every
  * condition even once one has fired.
  *
@@ -94,7 +94,7 @@ export interface ConditionState {
   /** False when the ceiling is not configured. */
   readonly configured: boolean;
   readonly fired: boolean;
-  /** Human-readable current-vs-ceiling, for the SESSION_TIMEOUT record. */
+  /** Human-readable current-vs-ceiling, for the SESSION_CLOSED record. */
   readonly detail: string;
 }
 
@@ -295,7 +295,7 @@ export const closeSession = (
     state,
     files,
     log: appendEntry(log, {
-      type: 'SESSION_TIMEOUT',
+      type: 'SESSION_CLOSED',
       at: input.at,
       actor: input.actor,
       role: input.role,

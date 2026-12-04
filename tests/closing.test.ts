@@ -143,9 +143,9 @@ describe('closing', () => {
     assert.equal(result.state.suspension, null);
   });
 
-  it('records every condition in the SESSION_TIMEOUT entry', () => {
+  it('records every condition in the SESSION_CLOSED entry', () => {
     const entry = lastEntry(result.log);
-    assert.equal(entry?.type, 'SESSION_TIMEOUT');
+    assert.equal(entry?.type, 'SESSION_CLOSED');
     assert.equal(entry?.fields['Trigger'], 'TRIGGER_TURNS');
     assert.match(entry?.fields['TRIGGER_TURNS'] ?? '', /^FIRED/);
     assert.match(entry?.fields['TRIGGER_COST'] ?? '', /^not met/);
