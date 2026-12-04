@@ -271,6 +271,8 @@ session:
 
 **MANDATE_ALIGNMENT — Motivation and Incentive**
 
+*(Amended by ADR-0014: the `mandate_alignment` field below, on actors and on seats, is removed. The risk it describes stands, but a self-declared interest is a claim nothing can verify, and recording it as if checked was misleading. A conflict of interest is raised the way any other concern is: as an escalation, on the record.)*
+
 Humans perform differently based on what they are getting out of it. A salaried employee, an equity holder, and someone who hates their job produce different quality outputs under identical protocols. Misaligned mandates are a Constitutional Capture risk — an actor whose personal incentive conflicts with the session goal will subtly optimise for their interest, not the session's.
 
 ```yaml
