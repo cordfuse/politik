@@ -120,7 +120,7 @@ describe('prompt injection format', () => {
   });
 
   it('names the role, protocol and session', () => {
-    assert.match(prompt, /You are a \*\*OPERATOR\*\*/);
+    assert.match(prompt, /You are an \*\*OPERATOR\*\*/);
     assert.match(prompt, /\*\*majority-vote\*\* protocol/);
     assert.match(prompt, /session-1/);
   });
@@ -157,6 +157,13 @@ describe('prompt injection format', () => {
     assert.match(prompt, /Do not write to LOG\.md, STATE\.json or LEDGER\.md at all/);
     assert.match(prompt, /not even\s+to append/);
     assert.match(prompt, /RECORD agent owns them exclusively/);
+  });
+
+  it('says that acting through the politik CLI is how an agent acts', () => {
+    // A live agent read "do not write to LOG.md" as forbidding `politik actor
+    // veto`, because the command writes the log, and declined a veto it held.
+    assert.match(prompt, /Act through the `politik` CLI/);
+    assert.match(prompt, /it is not writing the record yourself/);
   });
 
   it('omits the record section when there is no record yet', () => {

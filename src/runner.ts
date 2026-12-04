@@ -565,10 +565,10 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     // `present` counts actors eligible to vote — it was previously being
     // overwritten with the leftover broadcast slot count, which is a different
     // quantity entirely and made the figure meaningless.
-    // The session suspends on a containment breach or an agent-filed Point of
-    // Order — both pause pending an owner ruling, and both carry the same
-    // ESCALATION cause. A breach names no escalation file; an agent's Point
-    // of Order does, so its path is recorded as the escalation reference.
+    // The session suspends on a containment breach or an agent-filed
+    // escalation — both pause pending an owner ruling, and both carry the same
+    // ESCALATION cause. A breach names no escalation file; an agent's
+    // escalation does, so its path is recorded as the escalation reference.
     const suspend = !containment.contained || agentEscalated;
     // Built on the post-turn state, so a suspension or quorum change an act
     // made during the turn survives; the turn only adds its own suspension.
