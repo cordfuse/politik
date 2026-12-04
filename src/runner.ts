@@ -663,7 +663,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     if (modelCheck === 'mismatch') {
       return {
         ok: false,
-        reason: `model mismatch — ${options.actor} was hired with ${seat.model ?? ''}, but ${reported.join(', ')} ran`,
+        reason: `model mismatch — ${options.actor} was hired with ${seat.model ?? ''}, but ${reported.join(', ')} ran. Pin the full model id the agent reports, not an alias (matching is exact).`,
         entry,
       };
     }

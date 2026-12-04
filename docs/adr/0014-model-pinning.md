@@ -62,7 +62,9 @@ and checks what actually ran.**
   `<model> (verified)`; `<model> (unverified — <agent> did not report its model)`;
   or a mismatch, which appends `MODEL_MISMATCH` (pinned, ran) and fails the turn.
   Acts recorded during the turn stand, flagged by that entry. Matching is exact; a
-  per-agent normaliser is added only if a vendor is shown to add a suffix.
+  per-agent normaliser is added only if a vendor is shown to add a suffix. Aliases
+  such as Claude Code's `haiku` fail the check: the agent reports the full id
+  (`claude-haiku-5-5`), so pin the full id.
 - **Removed:** `actors/<handle>.md`, `src/capability.ts` and the capability check;
   the seat fields `hard_skills`, `mandate_alignment`, `model.required`,
   `model.preferred` and `knowledge_cutoff_minimum`; the seat's single `agent`
