@@ -1,7 +1,7 @@
 /**
- * Hansard commit writer.
+ * The session log writer.
  *
- * HANSARD.md is the append-only attributed record of a proceeding
+ * LOG.md is the append-only attributed record of a proceeding
  * (POLITIK-ARCHITECTURE.md § File Sovereignty Rules: "Append only, never edited").
  * The RECORD agent writes it; no actor edits an entry once committed.
  *
@@ -27,7 +27,7 @@ import type { Role } from './canon.ts';
 
 /**
  * Record types named in the source documents. Not exhaustive and not a closed
- * enum — `HansardEntry.type` accepts any string so a protocol may record events
+ * enum — `RecordEntry.type` accepts any string so a protocol may record events
  * these documents never anticipated.
  */
 export const RECORD_TYPES = {
@@ -46,12 +46,12 @@ export type RecordType = string;
 /* Entry                                                                       */
 /* -------------------------------------------------------------------------- */
 
-export interface HansardEntry {
+export interface RecordEntry {
   /** Record type, e.g. WRIT_DROP. Rendered as the entry heading. */
   readonly type: RecordType;
   /** ISO-8601 UTC. Supplied by the caller — this module reads no clock. */
   readonly at: string;
-  /** Acting actor's handle. Attribution is not optional in a Hansard. */
+  /** Acting actor's handle. Attribution is not optional in a record. */
   readonly actor: string;
   /** The actor's CANON role at the time of the act. */
   readonly role: Role;
@@ -61,11 +61,11 @@ export interface HansardEntry {
   readonly body?: string;
 }
 
-/** Thrown when an entry cannot be attributed. An unattributed record is not a Hansard record. */
-export class HansardError extends Error {
+/** Thrown when an entry cannot be attributed. An unattributed entry does not belong in the log. */
+export class RecordError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'HansardError';
+    this.name = 'RecordError';
   }
 }
 
@@ -80,18 +80,18 @@ const escapeField = (value: string): string => value.replace(/\r?\n/g, ' ').trim
  *
  * Multi-line field values are collapsed to a single line: a field that spans
  * lines would be indistinguishable from the prose body when the file is read
- * back, and the Hansard's value depends on being unambiguously parseable.
+ * back, and the record's value depends on being unambiguously parseable.
  * Long-form content belongs in `body`.
  */
-export const renderEntry = (entry: HansardEntry): string => {
+export const renderEntry = (entry: RecordEntry): string => {
   if (entry.actor.trim() === '') {
-    throw new HansardError('Hansard entry requires an actor — records are attributed');
+    throw new RecordError('Log entry requires an actor — records are attributed');
   }
   if (entry.type.trim() === '') {
-    throw new HansardError('Hansard entry requires a record type');
+    throw new RecordError('Log entry requires a record type');
   }
   if (entry.at.trim() === '') {
-    throw new HansardError('Hansard entry requires a timestamp');
+    throw new RecordError('Log entry requires a timestamp');
   }
 
   const lines = [
@@ -117,14 +117,14 @@ export const renderEntry = (entry: HansardEntry): string => {
 /* -------------------------------------------------------------------------- */
 
 /**
- * Append an entry to a Hansard document.
+ * Append an entry to a record document.
  *
  * Pure: takes the current document, returns the new one. The caller commits it
  * through an ScmProvider. Existing content is never rewritten — the returned
  * document always starts with the input verbatim, which is the append-only
  * guarantee made mechanical.
  */
-export const appendEntry = (document: string, entry: HansardEntry): string => {
+export const appendEntry = (document: string, entry: RecordEntry): string => {
   const base = document.endsWith('\n') || document === '' ? document : `${document}\n`;
   return `${base}\n${renderEntry(entry)}`;
 };
@@ -132,7 +132,7 @@ export const appendEntry = (document: string, entry: HansardEntry): string => {
 /** Append several entries in order. */
 export const appendEntries = (
   document: string,
-  entries: readonly HansardEntry[],
+  entries: readonly RecordEntry[],
 ): string => entries.reduce(appendEntry, document);
 
 /* -------------------------------------------------------------------------- */
@@ -152,7 +152,7 @@ const FIELD_LINE = /^\*\*(.+?):\*\*\s*(.*)$/;
 const ACTOR_VALUE = /^(.*?)\s*\(([A-Z]+)\)\s*$/;
 
 /**
- * Read entries back out of a Hansard document.
+ * Read entries back out of a record document.
  *
  * Provided so the record can be audited and so tests can assert what was
  * written. Best-effort: a document that predates this writer, or that a future
@@ -196,6 +196,6 @@ export const parseEntries = (document: string): readonly ParsedEntry[] => {
   return entries;
 };
 
-/** The most recent entry, or null for an empty Hansard. */
+/** The most recent entry, or null for an empty record. */
 export const lastEntry = (document: string): ParsedEntry | null =>
   parseEntries(document).at(-1) ?? null;

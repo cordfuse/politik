@@ -451,7 +451,7 @@ export const parseCharter = (source: string): ParseResult => {
  * Apply the Writ Drop validation rules (ADR-0002 § Validation rules).
  *
  * A failing result means SESSION_INVALID: the session never opens and the
- * issues are committed to the Hansard naming what failed.
+ * issues are committed to the record naming what failed.
  *
  * `protocol` is optional. Rule 2 (protocol resolution) and rule 5 (squash vs
  * distributed record mode) are only enforced when the resolved protocol is

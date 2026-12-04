@@ -17,7 +17,7 @@
  * block scalar. This module implements that shape and nothing more.
  *
  * The envelope is an *ephemeral nudge*. Transport may drop it with no loss:
- * the Hansard in the session repo is the durable, ordered truth, and peers
+ * the record in the session repo is the durable, ordered truth, and peers
  * fall back to reading the repo. Nothing here is authoritative.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
@@ -210,7 +210,7 @@ export const serializeEnvelope = (envelope: Envelope): string => {
  * target constituency, and are slots available?
  *
  * A true result only makes the agent *eligible*. The slot is not held until it
- * is claimed atomically via a Hansard commit (step 5) — this function performs
+ * is claimed atomically via a record commit (step 5) — this function performs
  * no claim and grants no exclusivity.
  */
 export const isEligible = (envelope: Envelope, actorRole: Role): boolean =>

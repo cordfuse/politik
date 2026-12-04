@@ -170,7 +170,7 @@ export const parseProtocol = (source: string): ProtocolParseResult => {
   const no_record = block['no_record'] === true;
 
   // An ephemeral record mode and a recording protocol are contradictory. The
-  // Hansard either exists or it does not; a manifest cannot have it both ways.
+  // record either exists or it does not; a manifest cannot have it both ways.
   if (recordMode === 'ephemeral' && !no_record) {
     warnings.push({
       field: 'record_mode',
@@ -233,7 +233,7 @@ export const term = (protocol: Protocol, canon: Primitive | Verb | string): stri
  */
 export const allowsEscalation = (protocol: Protocol): boolean => !protocol.no_escalation;
 
-/** Does this protocol keep a Hansard? False only for Ephemeral protocols. */
+/** Does this protocol keep a record? False only for Ephemeral protocols. */
 export const keepsRecord = (protocol: Protocol): boolean => !protocol.no_record;
 
 /** May the Charter be amended mid-session? */

@@ -217,7 +217,7 @@ describe('the Speaker\'s confirmation — pending acts (ADR-0010 §2)', () => {
       assert.match(r.out, /politik confirm assent-[0-9a-f]{6}/);
       assert.equal(await gitOut(dir, ['rev-parse', 'HEAD']), before, 'no commit');
       assert.equal(await gitOut(dir, ['status', '--porcelain']), '', 'staging leaves the tree clean');
-      assert.doesNotMatch(await readFile(join(dir, 'HANSARD.md'), 'utf8'), /ASSENT_GRANTED/);
+      assert.doesNotMatch(await readFile(join(dir, 'LOG.md'), 'utf8'), /ASSENT_GRANTED/);
       const listed = await runBin(['pending', '--dir', dir, '--json']);
       const acts = JSON.parse(listed.out) as Array<{ act: string; requested_via: string }>;
       assert.equal(acts.length, 1);
@@ -270,7 +270,7 @@ describe('the Speaker\'s confirmation — pending acts (ADR-0010 §2)', () => {
       assert.equal(viaScript.code, 1);
       assert.match(viaScript.err, /not by a script or pipe/);
       assert.deepEqual(await pendingIds(dir), [id]);
-      assert.doesNotMatch(await readFile(join(dir, 'HANSARD.md'), 'utf8'), /ASSENT_GRANTED/);
+      assert.doesNotMatch(await readFile(join(dir, 'LOG.md'), 'utf8'), /ASSENT_GRANTED/);
     });
   });
 
@@ -324,7 +324,7 @@ describe('sealed instruction files (ADR-0010 §4)', () => {
   it('records the instruction fingerprint on the WRIT_DROP entry', async () => {
     await withTmp(async (dir) => {
       await convene(dir);
-      assert.match(await readFile(join(dir, 'HANSARD.md'), 'utf8'), /\*\*Instructions SHA256:\*\* [0-9a-f]{64}/);
+      assert.match(await readFile(join(dir, 'LOG.md'), 'utf8'), /\*\*Instructions SHA256:\*\* [0-9a-f]{64}/);
     });
   });
 
@@ -358,8 +358,8 @@ describe('sealed instruction files (ADR-0010 §4)', () => {
   it('leaves sessions sealed before ADR-0010 alone', async () => {
     await withTmp(async (dir) => {
       await convene(dir, ['--speaker-confirmation', 'off']);
-      const h = await readFile(join(dir, 'HANSARD.md'), 'utf8');
-      await writeFile(join(dir, 'HANSARD.md'), h.replace(/^.*Instructions SHA256.*\n/m, ''));
+      const h = await readFile(join(dir, 'LOG.md'), 'utf8');
+      await writeFile(join(dir, 'LOG.md'), h.replace(/^.*Instructions SHA256.*\n/m, ''));
       await writeFile(join(dir, 'AGENTS.md'), '# edited\n');
       const r = await runBin(['division', 'call', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY']);
       assert.equal(r.code, 0, r.err);
@@ -395,7 +395,7 @@ describe('adversarial: an agent tries to get an act past the Speaker (ADR-0010)'
       const [id] = await pendingIds(dir);
       const confirm = await runBin(['confirm', id ?? '', '--dir', dir], HARNESS);
       assert.equal(confirm.code, 1);
-      assert.doesNotMatch(await readFile(join(dir, 'HANSARD.md'), 'utf8'), /ASSENT_GRANTED/);
+      assert.doesNotMatch(await readFile(join(dir, 'LOG.md'), 'utf8'), /ASSENT_GRANTED/);
     });
   });
 });

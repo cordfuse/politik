@@ -12,10 +12,10 @@ import {
   resolveConflict,
 } from '../src/conflict.ts';
 import { SUSPENSION_CAUSES } from '../src/canon.ts';
-import { appendEntry } from '../src/hansard.ts';
+import { appendEntry } from '../src/log.ts';
 
 const AT = '2026-04-08T14:00:00Z';
-const BASE = '# HANSARD\n\n---\n';
+const BASE = '# LOG\n\n---\n';
 
 describe('detection', () => {
   it('finds two Motions touching the same file', () => {
@@ -72,7 +72,7 @@ describe('detecting conflicts from the record', () => {
   });
 
   const record = (...entries: ReturnType<typeof turn>[]) =>
-    entries.reduce((h, e) => appendEntry(h, e), '# HANSARD\n\n---\n');
+    entries.reduce((h, e) => appendEntry(h, e), '# LOG\n\n---\n');
 
   it('flags two agent turns that touch the same file, though neither carries a Motion id', () => {
     // The regression: agent turns carry "Files touched" but no Motion id. Keying
@@ -178,7 +178,7 @@ describe('open conflicts', () => {
     h = resolveConflict(
       { at: AT, actor: 'm', role: 'OPERATOR', verbs: ['WRITE'], motions: ['a', 'b'], resolution: 'settled' },
       h,
-    ).hansard;
+    ).log;
     assert.equal(openConflicts(h).length, 0);
   });
 

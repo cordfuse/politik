@@ -6,7 +6,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { appendEntry } from '../src/hansard.ts';
+import { appendEntry } from '../src/log.ts';
 import { standings, type Standing } from '../src/standings.ts';
 
 const T = '2026-01-01T00:00:00Z';
@@ -27,7 +27,7 @@ const find = (rows: readonly Standing[], a: string): Standing | undefined => row
 
 describe('standings — win-loss', () => {
   it('a vote on the carrying side is a win; the other side a loss; abstain neither', () => {
-    let h = '# HANSARD\n';
+    let h = '# LOG\n';
     h = hired(h, 'a'); h = hired(h, 'b'); h = hired(h, 'c');
     h = vote(h, 'a', 'm1', 'AYE'); h = vote(h, 'b', 'm1', 'NO'); h = vote(h, 'c', 'm1', 'ABSTAIN');
     h = outcome(h, 'm1', true); // carried: a wins, b loses, c neither
@@ -41,7 +41,7 @@ describe('standings — win-loss', () => {
   });
 
   it('a rejected Motion flips the sides — a NO vote wins', () => {
-    let h = '# HANSARD\n';
+    let h = '# LOG\n';
     h = hired(h, 'a'); h = hired(h, 'b');
     h = vote(h, 'a', 'm1', 'AYE'); h = vote(h, 'b', 'm1', 'NO');
     h = outcome(h, 'm1', false); // rejected: b (NO) wins, a (AYE) loses
@@ -51,7 +51,7 @@ describe('standings — win-loss', () => {
   });
 
   it('does not score a Division with no recorded outcome', () => {
-    let h = '# HANSARD\n';
+    let h = '# LOG\n';
     h = hired(h, 'a');
     h = vote(h, 'a', 'open', 'AYE'); // never tallied
     assert.deepEqual([find(standings(h), 'a')?.wins, find(standings(h), 'a')?.losses], [0, 0]);
@@ -62,7 +62,7 @@ describe('standings — Buchholz tie-break', () => {
   it('sums opponents\' wins as strength of schedule, and it breaks equal records', () => {
     // a beats d; b beats c; then c beats d. a and b both finish 1-0, but b beat
     // c (1 win) while a beat d (0 wins), so b has the tougher schedule.
-    let h = '# HANSARD\n';
+    let h = '# LOG\n';
     h = decided(h, 'a', 'd');
     h = decided(h, 'b', 'c');
     h = decided(h, 'c', 'd');
@@ -80,7 +80,7 @@ describe('standings — Buchholz tie-break', () => {
   });
 
   it('a bye contributes no opponent to Buchholz', () => {
-    let h = '# HANSARD\n';
+    let h = '# LOG\n';
     h = appendEntry(h, { type: 'MATCH_DECIDED', at: T, actor: 'ref', role: 'AUTHORITY', fields: { Match: 'm1', Round: '1', Winner: 'a', Loser: 'bye' } });
     assert.equal(find(standings(h), 'a')?.buchholz, 0);
   });
@@ -88,7 +88,7 @@ describe('standings — Buchholz tie-break', () => {
 
 describe('standings — survival', () => {
   it('still-standing rank above the eliminated; the last one out ranks higher', () => {
-    let h = '# HANSARD\n';
+    let h = '# LOG\n';
     h = hired(h, 'a'); h = hired(h, 'b'); h = hired(h, 'c'); h = hired(h, 'd');
     // d eliminated first, c later; a and b still seated
     h = exited(h, 'd', at(1));
@@ -104,7 +104,7 @@ describe('standings — survival', () => {
   });
 
   it('a reinstated actor is not counted as eliminated', () => {
-    let h = '# HANSARD\n';
+    let h = '# LOG\n';
     h = hired(h, 'a');
     h = exited(h, 'a', at(1));
     h = hired(h, 'a'); // reinstated — seats() shows a again

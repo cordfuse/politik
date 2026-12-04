@@ -15,7 +15,7 @@
  * Attribution: Steve Krisjanovs, Cordfuse
  */
 
-import { appendEntry, parseEntries, type HansardEntry } from './hansard.ts';
+import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import { standings, type Standing } from './standings.ts';
 
 export type PairingFormat = 'swiss' | 'round-robin' | 'single-elim';
@@ -55,12 +55,12 @@ const matchId = (round: number, a: string, b: string | null): string => `r${roun
 /* -------------------------------------------------------------------------- */
 
 /** Every MATCH on the record, with its result if one has been reported. */
-export const matches = (hansard: string): readonly Match[] => {
+export const matches = (log: string): readonly Match[] => {
   const created = new Map<string, { round: number; a: string; b: string | null; bestOf: number }>();
   const winners = new Map<string, string>();
   const gameWinners = new Map<string, string[]>();
 
-  for (const entry of parseEntries(hansard)) {
+  for (const entry of parseEntries(log)) {
     const id = entry.fields['Match'];
     if (id === undefined) continue;
     if (entry.type === 'MATCH_CREATED') {
@@ -182,7 +182,7 @@ export const matchCreatedEntry = (
   round: number,
   at: string,
   bestOf = 1,
-): HansardEntry => ({
+): RecordEntry => ({
   type: 'MATCH_CREATED',
   at,
   actor: 'RECORD',
@@ -203,7 +203,7 @@ export const matchGameEntry = (
   winner: string,
   at: string,
   by: string,
-): HansardEntry => ({
+): RecordEntry => ({
   type: 'MATCH_GAME',
   at,
   actor: by,
@@ -223,7 +223,7 @@ export const matchDecidedEntry = (
   loser: string | null,
   at: string,
   by: string,
-): HansardEntry => ({
+): RecordEntry => ({
   type: 'MATCH_DECIDED',
   at,
   actor: by,
@@ -239,10 +239,10 @@ export const matchDecidedEntry = (
 export interface MatchReport {
   /** The terminal entry appended — MATCH_DECIDED when the match is settled, the
    *  MATCH_GAME otherwise. Kept for callers that only need the last act. */
-  readonly entry: HansardEntry;
+  readonly entry: RecordEntry;
   /** Every entry appended, in order (a game, optionally its deciding entry). */
-  readonly entries: readonly HansardEntry[];
-  readonly hansard: string;
+  readonly entries: readonly RecordEntry[];
+  readonly log: string;
   /** True when this report settled the match. */
   readonly decided: boolean;
   readonly winner: string;
@@ -264,9 +264,9 @@ export const reportMatch = (
   winner: string,
   at: string,
   referee: string,
-  hansard: string,
+  log: string,
 ): MatchReport => {
-  const match = matches(hansard).find((m) => m.id === matchRef);
+  const match = matches(log).find((m) => m.id === matchRef);
   if (match === undefined) throw new TournamentError(`no match ${matchRef} on the record`);
   if (match.winner !== null) throw new TournamentError(`match ${matchRef} is already decided — ${match.winner} won`);
   if (winner !== match.a && winner !== match.b) {
@@ -278,7 +278,7 @@ export const reportMatch = (
   if (match.best_of <= 1) {
     const decided = matchDecidedEntry(match.id, match.round, winner, loser, at, referee);
     return {
-      entry: decided, entries: [decided], hansard: appendEntry(hansard, decided),
+      entry: decided, entries: [decided], log: appendEntry(log, decided),
       decided: true, winner, games: { a: 0, b: 0 },
     };
   }
@@ -288,8 +288,8 @@ export const reportMatch = (
     ? { a: match.games.a + 1, b: match.games.b }
     : { a: match.games.a, b: match.games.b + 1 };
   const game = matchGameEntry(match.id, match.round, winner, at, referee);
-  const entries: HansardEntry[] = [game];
-  let doc = appendEntry(hansard, game);
+  const entries: RecordEntry[] = [game];
+  let doc = appendEntry(log, game);
 
   const wonEnough = (winner === match.a ? games.a : games.b) >= gamesToWin(match.best_of);
   if (wonEnough) {
@@ -299,14 +299,14 @@ export const reportMatch = (
   }
 
   return {
-    entry: entries[entries.length - 1] as HansardEntry,
-    entries, hansard: doc, decided: wonEnough, winner, games,
+    entry: entries[entries.length - 1] as RecordEntry,
+    entries, log: doc, decided: wonEnough, winner, games,
   };
 };
 
 /** The undefeated contestants — for single-elim, the ones still in the bracket. */
-export const undefeated = (contestants: readonly string[], hansard: string): readonly string[] => {
-  const table = standings(hansard);
+export const undefeated = (contestants: readonly string[], log: string): readonly string[] => {
+  const table = standings(log);
   const losses = new Map(table.map((s) => [s.actor, s.losses]));
   return contestants.filter((a) => (losses.get(a) ?? 0) === 0);
 };

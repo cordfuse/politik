@@ -6,14 +6,14 @@
  * can carry and still not take effect, because carrying is an outcome and
  * enacting is an act.
  *
- * Pure, like the rest of the governance layer: these functions produce Hansard
+ * Pure, like the rest of the governance layer: these functions produce record
  * entries and next-states. The caller commits them.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
  */
 
 import { isRole, type Role } from './canon.ts';
-import { appendEntry, parseEntries, type HansardEntry } from './hansard.ts';
+import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import { checkQuorum, type QuorumOverride } from './quorum.ts';
 import { createState, type SessionStateFile } from './state.ts';
 import { darwinistExit, seatOf } from './actors.ts';
@@ -56,9 +56,9 @@ export interface CallDivisionInput {
 }
 
 /** Open a Division on a tabled Motion. */
-export const callDivision = (input: CallDivisionInput, hansard: string): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+export const callDivision = (input: CallDivisionInput, log: string): {
+  readonly entry: RecordEntry;
+  readonly log: string;
 } => {
   if (!isRole(input.role)) {
     throw new DivisionError(`not a CANON role: ${String(input.role)}`);
@@ -71,11 +71,11 @@ export const callDivision = (input: CallDivisionInput, hansard: string): {
   // One Division per Motion. Re-calling would open a second vote on a Motion
   // that may already be decided, letting a settled outcome be overturned. A
   // genuinely new question is a new Motion.
-  if (divisionCalled(hansard, input.motion)) {
+  if (divisionCalled(log, input.motion)) {
     throw new DivisionError(`a Division has already been called on ${input.motion}`);
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'DIVISION_CALLED',
     at: input.at,
     actor: input.actor,
@@ -87,7 +87,7 @@ export const callDivision = (input: CallDivisionInput, hansard: string): {
     body: `A Division is called on ${input.motion}.`,
   };
 
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
 /* -------------------------------------------------------------------------- */
@@ -111,9 +111,9 @@ export interface CastVoteInput {
  * DOMAIN_VETO instead — that is exactly the power inversion CANON models, and
  * it is declared in the Charter rather than smuggled in through a vote.
  */
-export const castVote = (input: CastVoteInput, hansard: string): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+export const castVote = (input: CastVoteInput, log: string): {
+  readonly entry: RecordEntry;
+  readonly log: string;
 } => {
   if (!isRole(input.role)) {
     throw new DivisionError(`not a CANON role: ${String(input.role)}`);
@@ -131,26 +131,26 @@ export const castVote = (input: CastVoteInput, hansard: string): {
   // A vote only exists inside a Division. Without this a vote could be cast on a
   // Motion no Division was ever called on, and enough such phantom votes would
   // let a tally "carry" a Motion that never reached the floor.
-  if (!divisionCalled(hansard, input.motion)) {
+  if (!divisionCalled(log, input.motion)) {
     throw new DivisionError(`no Division has been called on ${input.motion}`);
   }
   // A decided Division is closed. Without this a late vote could be cast after
   // the outcome was recorded and a re-tally would overturn a settled decision —
   // the record is append-only, but the decision it carries must be final.
-  if (divisionDecided(hansard, input.motion)) {
+  if (divisionDecided(log, input.motion)) {
     throw new DivisionError(`the Division on ${input.motion} has closed — its outcome is on the record`);
   }
 
   // One vote per actor per Motion. A second vote is not an amendment — it is an
   // attempt to rewrite a record that is append-only by construction.
-  const already = votesFor(hansard, input.motion).find((v) => v.actor === input.actor);
+  const already = votesFor(log, input.motion).find((v) => v.actor === input.actor);
   if (already !== undefined) {
     throw new DivisionError(
       `${input.actor} has already voted ${already.vote} on ${input.motion}`,
     );
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'VOTE_CAST',
     at: input.at,
     actor: input.actor,
@@ -158,19 +158,19 @@ export const castVote = (input: CastVoteInput, hansard: string): {
     fields: { Motion: input.motion, Vote: input.vote },
   };
 
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
 /** Whether a Division was ever called on this Motion. */
-export const divisionCalled = (hansard: string, motion: string): boolean =>
-  parseEntries(hansard).some(
+export const divisionCalled = (log: string, motion: string): boolean =>
+  parseEntries(log).some(
     (e) => e.type === 'DIVISION_CALLED' && e.fields['Motion'] === motion,
   );
 
 /** Whether a Division on this Motion has been decided — its outcome recorded.
  * A DEADLOCK records MOTION_REJECTED, so it too closes the Division. */
-export const divisionDecided = (hansard: string, motion: string): boolean =>
-  parseEntries(hansard).some(
+export const divisionDecided = (log: string, motion: string): boolean =>
+  parseEntries(log).some(
     (e) =>
       (e.type === 'MOTION_CARRIED' || e.type === 'MOTION_REJECTED') &&
       e.fields['Motion'] === motion,
@@ -201,27 +201,27 @@ export const isExitPolicy = (v: unknown): v is ExitPolicy =>
  * Returns the exit entries to append; empty under any other policy.
  */
 export const cull = (
-  hansard: string,
+  log: string,
   motion: string,
   policy: ExitPolicy,
   at: string,
-): readonly HansardEntry[] => {
+): readonly RecordEntry[] => {
   if (policy !== 'elimination') return [];
-  const votes = votesFor(hansard, motion);
+  const votes = votesFor(log, motion);
   const ayes = votes.filter((v) => v.vote === 'AYE');
   const noes = votes.filter((v) => v.vote === 'NO');
   const losers = ayes.length > noes.length ? noes : noes.length > ayes.length ? ayes : [];
-  const entries: HansardEntry[] = [];
+  const entries: RecordEntry[] = [];
   for (const loser of losers) {
-    const seat = seatOf(hansard, loser.actor);
+    const seat = seatOf(log, loser.actor);
     if (seat !== null) entries.push(darwinistExit(loser.actor, seat.role, at));
   }
   return entries;
 };
 
-/** Every vote recorded against a Motion, read back from the Hansard. */
-export const votesFor = (hansard: string, motion: string): readonly CastVote[] =>
-  parseEntries(hansard)
+/** Every vote recorded against a Motion, read back from the record. */
+export const votesFor = (log: string, motion: string): readonly CastVote[] =>
+  parseEntries(log)
     .filter((e) => e.type === 'VOTE_CAST' && e.fields['Motion'] === motion)
     .map((e) => ({
       actor: e.actor,
@@ -287,7 +287,7 @@ export const isResolution = (v: unknown): v is Resolution =>
 /**
  * Each strategy is a pure function of the ballot and nothing else, so the same
  * votes and the same rule always yield the same verdict — the property the
- * Hansard's auditability depends on (ADR-0007).
+ * record's auditability depends on (ADR-0007).
  */
 const RESOLUTION_RULES: Readonly<
   Record<Resolution, (ayes: number, noes: number, abstentions: number) => { carried: boolean; reason: string }>
@@ -321,13 +321,13 @@ const RESOLUTION_RULES: Readonly<
 });
 
 export const tallyDivision = (
-  hansard: string,
+  log: string,
   motion: string,
   quorumRequired: number,
   override?: QuorumOverride | null,
   resolution: Resolution = 'majority',
 ): DivisionOutcome => {
-  const votes = votesFor(hansard, motion);
+  const votes = votesFor(log, motion);
   const ayes = votes.filter((v) => v.vote === 'AYE').length;
   const noes = votes.filter((v) => v.vote === 'NO').length;
   const abstentions = votes.filter((v) => v.vote === 'ABSTAIN').length;
@@ -368,9 +368,9 @@ export const recordOutcome = (
   at: string,
   actor: string,
   role: Role,
-  hansard: string,
-): { readonly entry: HansardEntry; readonly hansard: string } => {
-  const entry: HansardEntry = {
+  log: string,
+): { readonly entry: RecordEntry; readonly log: string } => {
+  const entry: RecordEntry = {
     type: outcome.carried ? 'MOTION_CARRIED' : 'MOTION_REJECTED',
     at,
     actor,
@@ -384,7 +384,7 @@ export const recordOutcome = (
       Outcome: outcome.reason,
     },
   };
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
 /* -------------------------------------------------------------------------- */
@@ -415,9 +415,9 @@ export interface AssentInput {
  * because Assent is the moment a decision becomes an effect and it is the last
  * point at which the constitution can refuse.
  */
-export const grantAssent = (input: AssentInput, hansard: string): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+export const grantAssent = (input: AssentInput, log: string): {
+  readonly entry: RecordEntry;
+  readonly log: string;
   readonly state: SessionStateFile;
 } => {
   if (input.role !== input.assent_role) {
@@ -433,7 +433,7 @@ export const grantAssent = (input: AssentInput, hansard: string): {
       `${input.motion} did not carry (${input.outcome.reason}) — there is nothing to enact`,
     );
   }
-  if (alreadyEnacted(hansard, input.motion)) {
+  if (alreadyEnacted(log, input.motion)) {
     throw new DivisionError(`${input.motion} has already received Assent`);
   }
   if (input.veto_outstanding === true) {
@@ -442,7 +442,7 @@ export const grantAssent = (input: AssentInput, hansard: string): {
     );
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'ASSENT_GRANTED',
     at: input.at,
     actor: input.actor,
@@ -457,21 +457,21 @@ export const grantAssent = (input: AssentInput, hansard: string): {
 
   return {
     entry,
-    hansard: appendEntry(hansard, entry),
+    log: appendEntry(log, entry),
     state: createState({
       session_guid: input.state.session_guid,
       protocol: input.state.protocol,
       state: 'CONVENED',
       quorum: input.state.quorum,
-      hansard_head: input.state.hansard_head,
+      log_head: input.state.log_head,
       updated_at: input.at,
     }),
   };
 };
 
 /** Has this Motion already been enacted? */
-export const alreadyEnacted = (hansard: string, motion: string): boolean =>
-  parseEntries(hansard).some(
+export const alreadyEnacted = (log: string, motion: string): boolean =>
+  parseEntries(log).some(
     (e) => e.type === 'ASSENT_GRANTED' && e.fields['Motion'] === motion,
   );
 
@@ -495,10 +495,10 @@ export const suspendForDeadlock = (
   outcome: DivisionOutcome,
   at: string,
   state: SessionStateFile,
-  hansard: string,
+  log: string,
 ): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+  readonly entry: RecordEntry;
+  readonly log: string;
   readonly state: SessionStateFile;
 } => {
   if (outcome.carried || outcome.ayes !== outcome.noes || !outcome.quorum_met) {
@@ -510,7 +510,7 @@ export const suspendForDeadlock = (
     throw new DivisionError(`cannot declare a deadlock while the session is ${state.state}`);
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'DEADLOCK',
     at,
     actor: 'RECORD',
@@ -525,18 +525,18 @@ export const suspendForDeadlock = (
 
   return {
     entry,
-    hansard: appendEntry(hansard, entry),
+    log: appendEntry(log, entry),
     state: createState({
       session_guid: state.session_guid,
       protocol: state.protocol,
       state: 'SUSPENDED',
       quorum: state.quorum,
-      hansard_head: state.hansard_head,
+      log_head: state.log_head,
       updated_at: at,
       suspension: {
         cause: 'DEADLOCK',
         since: at,
-        record_ref: 'HANSARD.md',
+        record_ref: 'LOG.md',
         escalation_ref: null,
       },
     }),
@@ -559,13 +559,13 @@ export const breakDeadlock = (
   at: string,
   authority: string,
   state: SessionStateFile,
-  hansard: string,
+  log: string,
   quorumRequired: number,
   resolution: Resolution = 'majority',
 ): {
   /** The casting vote, then the outcome it produces. */
-  readonly entries: readonly HansardEntry[];
-  readonly hansard: string;
+  readonly entries: readonly RecordEntry[];
+  readonly log: string;
   readonly outcome: DivisionOutcome;
   readonly state: SessionStateFile;
 } => {
@@ -576,7 +576,7 @@ export const breakDeadlock = (
   // The casting vote is a real vote: AYE to carry, NO to reject. It flows through
   // the ordinary tally, so every downstream reader (Assent included) sees a
   // decided Division, not a special case only this command understands.
-  const casting: HansardEntry = {
+  const casting: RecordEntry = {
     type: 'VOTE_CAST',
     at,
     actor: authority,
@@ -587,20 +587,20 @@ export const breakDeadlock = (
       Note: 'AUTHORITY casting vote to break a DEADLOCK',
     },
   };
-  const withVote = appendEntry(hansard, casting);
+  const withVote = appendEntry(log, casting);
   const outcome = tallyDivision(withVote, motion, quorumRequired, null, resolution);
   const recorded = recordOutcome(outcome, at, authority, 'AUTHORITY', withVote);
 
   return {
     entries: [casting, recorded.entry],
-    hansard: recorded.hansard,
+    log: recorded.log,
     outcome,
     state: createState({
       session_guid: state.session_guid,
       protocol: state.protocol,
       state: 'CONVENED',
       quorum: state.quorum,
-      hansard_head: state.hansard_head,
+      log_head: state.log_head,
       updated_at: at,
       updated_by: authority,
       suspension: null,

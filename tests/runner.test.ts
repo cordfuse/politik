@@ -9,7 +9,7 @@ import { runTurn } from '../src/runner.ts';
 import { parseEnvelope, type Envelope } from '../src/envelope.ts';
 import { dropWrit } from '../src/init.ts';
 import { charterTemplate } from '../src/templates/parliamentary.ts';
-import { parseEntries } from '../src/hansard.ts';
+import { parseEntries } from '../src/log.ts';
 import { parseState } from '../src/state.ts';
 
 /** Build a session repo on disk, without git or an agent. */
@@ -207,7 +207,7 @@ describe('turn recording', () => {
     return child as never;
   }) as never;
 
-  it('records a completed turn in the Hansard, attributed', async () => {
+  it('records a completed turn in the record, attributed', async () => {
     const dir = await session();
     try {
       const outcome = await runTurn({
@@ -225,7 +225,7 @@ describe('turn recording', () => {
       assert.equal(outcome.entry.actor, 'minister-alpha');
       assert.equal(outcome.entry.role, 'OPERATOR');
 
-      const entries = parseEntries(readFileSync(join(dir, 'HANSARD.md'), 'utf8'));
+      const entries = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8'));
       assert.equal(entries.at(-1)?.type, 'MOTION_TABLED');
       assert.equal(entries.at(-1)?.actor, 'minister-alpha');
       assert.equal(entries.at(-1)?.fields['Agent'], 'claude-code');
@@ -246,7 +246,7 @@ describe('turn recording', () => {
         now: NOW,
         spawnFn: fakeSpawn,
       });
-      const types = parseEntries(readFileSync(join(dir, 'HANSARD.md'), 'utf8')).map((e) => e.type);
+      const types = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8')).map((e) => e.type);
       assert.deepEqual(types, ['WRIT_DROP', 'MOTION_TABLED']);
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -333,7 +333,7 @@ describe('an agent-filed Point of Order suspends the sitting', () => {
       assert.equal(state?.suspension?.cause, 'POINT_OF_ORDER');
       assert.equal(state?.suspension?.escalation_ref, 'escalations/POINT-OF-ORDER-001.md');
 
-      const last = parseEntries(readFileSync(join(dir, 'HANSARD.md'), 'utf8')).at(-1);
+      const last = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8')).at(-1);
       assert.match(last?.fields['Point of Order'] ?? '', /POINT-OF-ORDER-001\.md/);
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -379,7 +379,7 @@ describe('an agent-filed Point of Order suspends the sitting', () => {
       assert.ok(outcome.ok, JSON.stringify(outcome));
       assert.notEqual(outcome.suspended, true, 'a no-escalation protocol must not suspend');
       assert.equal(parseState(readFileSync(join(dir, 'STATE.json'), 'utf8'))?.state, 'CONVENED');
-      const last = parseEntries(readFileSync(join(dir, 'HANSARD.md'), 'utf8')).at(-1);
+      const last = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8')).at(-1);
       assert.match(last?.fields['Point of Order'] ?? '', /ignored: this protocol declares no escalation/);
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -394,7 +394,7 @@ describe('acts recorded during a turn survive it', () => {
    * reports them clean (the CLI committed them) or dirty (a hand edit left in
    * the tree). Regression for the Scrum UAT, where a Developer's two votes, cast
    * through the CLI inside its own turn, were overwritten when the turn wrote
-   * back the Hansard it had read before the agent ran.
+   * back the record it had read before the agent ran.
    */
   const makeActingSpawn = (dir: string, act: () => void, committed: boolean, files: string[]) => {
     let agentRan = false;
@@ -435,12 +435,12 @@ describe('acts recorded during a turn survive it', () => {
   it('keeps a vote the agent cast through the CLI, and does not call it a violation', async () => {
     const dir = await session();
     try {
-      const hansardPath = join(dir, 'HANSARD.md');
+      const logPath = join(dir, 'LOG.md');
       const spawnFn = makeActingSpawn(
         dir,
-        () => writeFileSync(hansardPath, readFileSync(hansardPath, 'utf8') + vote('2026-04-08T15:00:01Z', 'dev-a', 'motion-001')),
+        () => writeFileSync(logPath, readFileSync(logPath, 'utf8') + vote('2026-04-08T15:00:01Z', 'dev-a', 'motion-001')),
         true,
-        ['HANSARD.md', 'STATE.json'],
+        ['LOG.md', 'STATE.json'],
       );
       const outcome = await runTurn({
         dir, agent_id: 'claude-code', actor: 'dev-a', role: 'OPERATOR',
@@ -448,7 +448,7 @@ describe('acts recorded during a turn survive it', () => {
       });
       assert.ok(outcome.ok, JSON.stringify(outcome));
 
-      const entries = parseEntries(readFileSync(hansardPath, 'utf8'));
+      const entries = parseEntries(readFileSync(logPath, 'utf8'));
       assert.ok(entries.some((e) => e.type === 'VOTE_CAST'), 'the vote cast during the turn must survive');
       const last = entries.at(-1);
       assert.equal(last?.type, 'MOTION_TABLED');
@@ -471,7 +471,7 @@ describe('acts recorded during a turn survive it', () => {
           writeFileSync(statePath, JSON.stringify({
             ...s,
             state: 'SUSPENDED',
-            suspension: { cause: 'DEADLOCK', since: '2026-04-08T15:00:01Z', record_ref: 'HANSARD.md', escalation_ref: null },
+            suspension: { cause: 'DEADLOCK', since: '2026-04-08T15:00:01Z', record_ref: 'LOG.md', escalation_ref: null },
           }, null, 2));
         },
         true,
@@ -490,27 +490,27 @@ describe('acts recorded during a turn survive it', () => {
     }
   });
 
-  it('flags a hand edit of the Hansard and restores the record', async () => {
+  it('flags a hand edit of the record and restores the record', async () => {
     const dir = await session();
     try {
-      const hansardPath = join(dir, 'HANSARD.md');
-      const before = readFileSync(hansardPath, 'utf8');
+      const logPath = join(dir, 'LOG.md');
+      const before = readFileSync(logPath, 'utf8');
       const spawnFn = makeActingSpawn(
         dir,
-        () => writeFileSync(hansardPath, '# HANSARD\n\nnothing happened here\n'),
+        () => writeFileSync(logPath, '# LOG\n\nnothing happened here\n'),
         false,
-        ['HANSARD.md'],
+        ['LOG.md'],
       );
       const outcome = await runTurn({
         dir, agent_id: 'claude-code', actor: 'dev-a', role: 'OPERATOR',
         task: 'x', now: NOW, spawnFn,
       });
       assert.ok(outcome.ok, JSON.stringify(outcome));
-      const after = readFileSync(hansardPath, 'utf8');
+      const after = readFileSync(logPath, 'utf8');
       assert.ok(after.startsWith(before), 'the pre-turn record must be restored, not the edit');
       assert.ok(!after.includes('nothing happened here'));
       const last = parseEntries(after).at(-1);
-      assert.match(last?.fields['Standing Orders violation'] ?? '', /HANSARD\.md/);
+      assert.match(last?.fields['Standing Orders violation'] ?? '', /LOG\.md/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

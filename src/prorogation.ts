@@ -1,7 +1,7 @@
 /**
  * Prorogation — permanent close of a proceeding.
  *
- * Prorogued means the Hansard is sealed and the repo archived
+ * Prorogued means the record is sealed and the repo archived
  * (POLITIK-ARCHITECTURE.md § Session States). It is terminal: unlike a
  * SUSPENDED session, a prorogued one does not resume.
  *
@@ -21,7 +21,7 @@
  */
 
 import type { Role } from './canon.ts';
-import { appendEntry } from './hansard.ts';
+import { appendEntry } from './log.ts';
 import type { FileWrite } from './scm.ts';
 import { createState, type SessionStateFile } from './state.ts';
 import { seats } from './actors.ts';
@@ -66,8 +66,8 @@ export const isTerminationPolicy = (v: unknown): v is TerminationPolicy =>
  * only consult this after an elimination actually occurred, so an as-yet-unseated
  * fresh session is not mistaken for a finished one.
  */
-export const lastStanding = (hansard: string): { readonly terminate: boolean; readonly survivor: string | null } => {
-  const remaining = seats(hansard);
+export const lastStanding = (log: string): { readonly terminate: boolean; readonly survivor: string | null } => {
+  const remaining = seats(log);
   return remaining.length <= 1
     ? { terminate: true, survivor: remaining[0]?.actor ?? null }
     : { terminate: false, survivor: null };
@@ -215,7 +215,7 @@ export interface ProrogationInput {
 export interface ProrogationResult {
   readonly state: SessionStateFile;
   readonly files: readonly FileWrite[];
-  readonly hansard: string;
+  readonly log: string;
   /** Milestone the caller must close via ScmProvider. Null if none. */
   readonly milestone_to_close: string | null;
 }
@@ -227,7 +227,7 @@ export interface ProrogationResult {
  *  - A TRIGGER_SPEAKER prorogation requires AUTHORITY. DISSOLVE is an
  *    AUTHORITY verb; the automatic triggers are the engine's and need no actor
  *    authority.
- *  - An already-prorogued session cannot be prorogued twice — the Hansard is
+ *  - An already-prorogued session cannot be prorogued twice — the record is
  *    sealed, and a second seal would be a post-seal write.
  *  - A session in CONSTITUTIONAL_CRISIS cannot be prorogued. RUNTIME.md is
  *    explicit that a crisis suspends rather than prorogues, precisely so a
@@ -236,10 +236,10 @@ export interface ProrogationResult {
  */
 export const prorogue = (
   input: ProrogationInput,
-  hansard: string,
+  log: string,
 ): ProrogationResult => {
   if (input.state.state === 'PROROGUED') {
-    throw new ProrogationError('session is already prorogued — the Hansard is sealed');
+    throw new ProrogationError('session is already prorogued — the record is sealed');
   }
   if (input.trigger === 'TRIGGER_SPEAKER' && input.role !== 'AUTHORITY') {
     throw new ProrogationError(
@@ -257,14 +257,14 @@ export const prorogue = (
     protocol: input.state.protocol,
     state: 'PROROGUED',
     quorum: input.state.quorum,
-    hansard_head: input.state.hansard_head,
+    log_head: input.state.log_head,
     updated_at: input.at,
     suspension: null,
   });
 
   const fields: Record<string, string> = {
     Trigger: input.trigger,
-    'Session status': 'PROROGUED — Hansard sealed',
+    'Session status': 'PROROGUED — record sealed',
   };
 
   // The record names every condition, not just the one that fired.
@@ -294,7 +294,7 @@ export const prorogue = (
   return {
     state,
     files,
-    hansard: appendEntry(hansard, {
+    log: appendEntry(log, {
       type: 'SESSION_TIMEOUT',
       at: input.at,
       actor: input.actor,

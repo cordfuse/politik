@@ -23,7 +23,7 @@ import {
   type CharterIssue,
   type ProtocolContext,
 } from './charter.ts';
-import { RECORD_TYPES, appendEntry } from './hansard.ts';
+import { RECORD_TYPES, appendEntry } from './log.ts';
 import { LEDGER_HEADER } from './ledger.ts';
 import type { FileWrite } from './scm.ts';
 import { createState, serializeState, type SessionStateFile } from './state.ts';
@@ -85,8 +85,8 @@ const writ = (input: WritDropInput, charter: Charter | null, guid: string): stri
   return `${lines.join('\n')}\n`;
 };
 
-const HANSARD_PREAMBLE = [
-  '# HANSARD',
+const LOG_PREAMBLE = [
+  '# LOG',
   '',
   'Append-only attributed record of this proceeding. The RECORD agent writes;',
   'no actor edits an entry once committed.',
@@ -95,8 +95,8 @@ const HANSARD_PREAMBLE = [
   '',
 ].join('\n');
 
-const hansard = (input: WritDropInput, guid: string): string =>
-  appendEntry(HANSARD_PREAMBLE, {
+const log = (input: WritDropInput, guid: string): string =>
+  appendEntry(LOG_PREAMBLE, {
     type: RECORD_TYPES.WRIT_DROP,
     at: input.now,
     actor: input.speaker,
@@ -110,12 +110,12 @@ const hansard = (input: WritDropInput, guid: string): string =>
     body: `Writ dropped. Session ${guid} convened under the attached Charter.`,
   });
 
-const invalidHansard = (
+const invalidLog = (
   input: WritDropInput,
   guid: string,
   issues: readonly CharterIssue[],
 ): string =>
-  appendEntry(HANSARD_PREAMBLE, {
+  appendEntry(LOG_PREAMBLE, {
     type: RECORD_TYPES.SESSION_INVALID,
     at: input.now,
     actor: input.speaker,
@@ -215,7 +215,7 @@ jobs:
 /**
  * Heartbeat workflow — scheduled staleness detection.
  *
- * RUNTIME.md § Session Heartbeat: an hourly job checks the last Hansard commit
+ * RUNTIME.md § Session Heartbeat: an hourly job checks the last record commit
  * and suspends the proceeding if nothing has happened within
  * `heartbeat_timeout_hours`.
  *
@@ -252,7 +252,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0     # the heartbeat is the last Hansard commit
+          fetch-depth: 0     # the heartbeat is the last record commit
 
       - uses: actions/setup-node@v4
         with:
@@ -264,10 +264,10 @@ jobs:
 
       - name: Commit a suspension, if one was recorded
         run: |
-          if [ -n "$(git status --porcelain HANSARD.md STATE.json)" ]; then
+          if [ -n "$(git status --porcelain LOG.md STATE.json)" ]; then
             git config user.name  'Politik Clerk'
             git config user.email 'clerk@politik.local'
-            git add HANSARD.md STATE.json
+            git add LOG.md STATE.json
             git commit -m 'SESSION_STALE — heartbeat window elapsed'
             git push
           else
@@ -330,7 +330,7 @@ jobs:
 
             git config user.name  'Politik Clerk'
             git config user.email 'clerk@politik.local'
-            git add HANSARD.md STATE.json escalations/
+            git add LOG.md STATE.json escalations/
             git commit -m 'RULING — sitting resumes' || true
             git push
           else
@@ -346,7 +346,7 @@ jobs:
  * Execute the Writ Drop.
  *
  * On pass: the full session file set with `STATE.json.state = CONVENED`
- * (ADR-0002 rule 8). On failure: an INVALID state file plus a Hansard entry
+ * (ADR-0002 rule 8). On failure: an INVALID state file plus a record entry
  * naming every violated rule, so the refusal is itself on the record.
  */
 export const dropWrit = (input: WritDropInput): WritDropResult => {
@@ -367,7 +367,7 @@ export const dropWrit = (input: WritDropInput): WritDropResult => {
       files: [
         { path: 'CHARTER.md', content: input.charter_source },
         { path: 'STATE.json', content: serializeState(state) },
-        { path: 'HANSARD.md', content: invalidHansard(input, input.session_guid, issues) },
+        { path: 'LOG.md', content: invalidLog(input, input.session_guid, issues) },
         { path: 'WRIT.md', content: writ(input, charter, input.session_guid) },
       ],
     };
@@ -390,7 +390,7 @@ export const dropWrit = (input: WritDropInput): WritDropResult => {
   const files: FileWrite[] = [
     { path: 'CHARTER.md', content: input.charter_source },
     { path: 'STATE.json', content: serializeState(state) },
-    { path: 'HANSARD.md', content: hansard(input, input.session_guid) },
+    { path: 'LOG.md', content: log(input, input.session_guid) },
     { path: 'WRIT.md', content: writ(input, charter, input.session_guid) },
     { path: 'roles/.gitkeep', content: keep('Role capability definitions.') },
     { path: 'actors/.gitkeep', content: keep('Actor profiles — who plays each role.') },

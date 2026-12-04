@@ -10,7 +10,7 @@
  *
  * The engine stayed storage-agnostic; nothing here changes how a session runs.
  * Discovery walks directories; everything downstream (buildTree, rollUp,
- * detectCascades) is pure and reuses tree.ts, ledger.ts and hansard.ts, so a
+ * detectCascades) is pure and reuses tree.ts, ledger.ts and log.ts, so a
  * node in a federated tree obeys exactly the governance a standalone one does.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
@@ -23,7 +23,7 @@ import { join, resolve, relative } from 'node:path';
 import { parseCharter } from './charter.ts';
 import { parseState } from './state.ts';
 import { totals } from './ledger.ts';
-import { parseEntries } from './hansard.ts';
+import { parseEntries } from './log.ts';
 import {
   checkCascade, DEFAULT_CASCADE, type CascadeAlert, type CascadeConfig, type SiblingFault,
 } from './tree.ts';
@@ -51,7 +51,7 @@ export interface FederationNode {
   readonly children: readonly string[];
   readonly depth: number;
   /** Raw record, kept for fault and open-Motion scanning. */
-  readonly hansard: string;
+  readonly log: string;
 }
 
 interface RawNode {
@@ -64,7 +64,7 @@ interface RawNode {
   readonly cost_usd: number;
   readonly tokens: number;
   readonly parentDir: string | null;
-  readonly hansard: string;
+  readonly log: string;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -113,7 +113,7 @@ export const readNode = async (dir: string): Promise<RawNode | null> => {
   const charter = parsed.charter;
 
   const ledgerDoc = await readFile(join(dir, charter.ledger.path), 'utf8').catch(() => '');
-  const hansard = await readFile(join(dir, 'HANSARD.md'), 'utf8').catch(() => '');
+  const log = await readFile(join(dir, 'LOG.md'), 'utf8').catch(() => '');
   const cost = totals(ledgerDoc);
 
   // inherits_from is relative to the child; resolve it to the parent's directory.
@@ -129,7 +129,7 @@ export const readNode = async (dir: string): Promise<RawNode | null> => {
     cost_usd: cost.cost_usd,
     tokens: cost.tokens,
     parentDir,
-    hansard,
+    log,
   };
 };
 
@@ -188,7 +188,7 @@ export const buildTree = (raws: readonly RawNode[], root: string): readonly Fede
       parent: inTree(r.parentDir) ? r.parentDir : null,
       children: (children.get(r.dir) ?? []).slice().sort(),
       depth: depthOf(r.dir),
-      hansard: r.hansard,
+      log: r.log,
     }]),
   );
 
@@ -226,9 +226,9 @@ export interface RollUp {
 }
 
 /** Motions on the floor: a Division was called and no outcome has been recorded. */
-export const openDivisions = (hansard: string): number => {
+export const openDivisions = (log: string): number => {
   const open = new Set<string>();
-  for (const entry of parseEntries(hansard)) {
+  for (const entry of parseEntries(log)) {
     const motion = entry.fields['Motion'];
     if (motion === undefined) continue;
     if (entry.type === 'DIVISION_CALLED') open.add(motion);
@@ -246,7 +246,7 @@ export const rollUp = (nodes: readonly FederationNode[]): RollUp => {
     by_state[node.state] = (by_state[node.state] ?? 0) + 1;
     cost += node.cost_usd;
     tokens += node.tokens;
-    open += openDivisions(node.hansard);
+    open += openDivisions(node.log);
   }
   return {
     nodes: nodes.length,

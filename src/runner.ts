@@ -28,7 +28,7 @@ import { parseCharter, type Charter } from './charter.ts';
 import { parseEnvelope, claimSlot, type Envelope } from './envelope.ts';
 import { standForElection, bowOut, type ElectionOptions } from './election.ts';
 import { nodeLockFs } from './lockfs.ts';
-import { appendEntry, parseEntries, type HansardEntry } from './hansard.ts';
+import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import { spawnAgent, type SpawnResult } from './spawn.ts';
 import {
   appendLedgerRow, parseResultText, parseUsage, type Usage,
@@ -50,7 +50,7 @@ export interface RunOptions {
   readonly dir: string;
   /** Registry id of the agent to seat, e.g. `claude-code`. */
   readonly agent_id: string;
-  /** Handle recorded in the Hansard for this agent. */
+  /** Handle recorded in the log for this agent. */
   readonly actor: string;
   /** Constituency to seat the agent in. */
   readonly role: Role;
@@ -94,12 +94,12 @@ export type RunOutcome =
   | {
       readonly ok: true;
       readonly result: SpawnResult;
-      readonly entry: HansardEntry;
+      readonly entry: RecordEntry;
       readonly files_touched: readonly string[];
       /** The turn completed but the agent filed a Point of Order, so the sitting is now suspended. */
       readonly suspended?: boolean;
     }
-  | { readonly ok: false; readonly reason: string; readonly entry?: HansardEntry };
+  | { readonly ok: false; readonly reason: string; readonly entry?: RecordEntry };
 
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                     */
@@ -175,9 +175,9 @@ const filesTouched = async (
   return [...new Set([...committed, ...newlyDirty])];
 };
 
-/** Last N entries of the Hansard, as context for a stateless agent. */
-const recentRecord = (hansard: string, entries = 3): string => {
-  const parts = hansard.split(/^## /m).slice(1);
+/** Last N entries of the record, as context for a stateless agent. */
+const recentRecord = (log: string, entries = 3): string => {
+  const parts = log.split(/^## /m).slice(1);
   return parts
     .slice(-entries)
     .map((p) => `## ${p.trim()}`)
@@ -282,7 +282,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     envelope = envelopeResult.envelope;
   }
 
-  // Elect into the constituency. Local scope only — the Hansard commit is the
+  // Elect into the constituency. Local scope only — the record commit is the
   // global arbiter, and this lock merely grants the right to attempt it.
   const election: ElectionOptions = {
     fs: nodeLockFs,
@@ -309,7 +309,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
   }
 
   try {
-    const hansard = (await readIf(join(options.dir, 'HANSARD.md'))) ?? '';
+    const log = (await readIf(join(options.dir, 'LOG.md'))) ?? '';
 
     const prompt = composePrompt({
       envelope,
@@ -317,7 +317,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       verbs: options.verbs ?? ['READ', 'WRITE', 'ESCALATE'],
       protocol: charter.protocol,
       standing_orders: charter.body,
-      hansard_excerpt: recentRecord(hansard),
+      log_excerpt: recentRecord(log),
       escalation_enabled: charter.session.escalation !== 'disabled',
     });
 
@@ -365,7 +365,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
 
     let attempts = 1;
     let classification: Classification | null = null;
-    const faultEntries: HansardEntry[] = [];
+    const faultEntries: RecordEntry[] = [];
 
     while (!result.ok) {
       classification = classify(result);
@@ -401,7 +401,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     }
 
     // Structured output carries the answer inside a JSON envelope; unwrap it so
-    // the Hansard records what the agent said, not how it was transported.
+    // the record shows what the agent said, not how it was transported.
     const usage: Usage | null = measure ? parseUsage(agent.id, result.stdout) : null;
     const answer = (measure ? parseResultText(agent.id, result.stdout) : null) ?? result.stdout;
 
@@ -416,24 +416,24 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     // call a Division — and those acts write and commit these same files. The
     // record must keep them. So the files are read again after the turn, and a
     // change to them is lawful only when it reached the record the way the CLI
-    // writes it: committed (nothing left dirty) and, for the Hansard, purely
+    // writes it: committed (nothing left dirty) and, for the record, purely
     // appended. Anything else is a hand edit: a violation, and the record is
     // restored from the pre-turn copy rather than carrying the edit forward.
-    const OWNED_BY_RECORD = ['HANSARD.md', 'STATE.json', 'LEDGER.md'];
+    const OWNED_BY_RECORD = ['LOG.md', 'STATE.json', 'LEDGER.md'];
     const dirtyAfter = await dirtyFiles(options.dir, spawnFn);
-    const hansardAfter = (await readIf(join(options.dir, 'HANSARD.md'))) ?? '';
-    const hansardAppended =
-      hansardAfter.startsWith(hansard) && !dirtyAfter.includes('HANSARD.md');
+    const logAfter = (await readIf(join(options.dir, 'LOG.md'))) ?? '';
+    const logAppended =
+      logAfter.startsWith(log) && !dirtyAfter.includes('LOG.md');
     const violations = touched.filter(
       (f) =>
         OWNED_BY_RECORD.includes(f) &&
-        (dirtyAfter.includes(f) || (f === 'HANSARD.md' && !hansardAppended)),
+        (dirtyAfter.includes(f) || (f === 'LOG.md' && !logAppended)),
     );
     // Entries the CLI appended during the turn — votes, Divisions — kept as
     // the base the turn's own entry is appended to.
-    const recordBase = hansardAppended ? hansardAfter : hansard;
-    const actsDuringTurn = hansardAppended
-      ? parseEntries(hansardAfter).length - parseEntries(hansard).length
+    const recordBase = logAppended ? logAfter : log;
+    const actsDuringTurn = logAppended
+      ? parseEntries(logAfter).length - parseEntries(log).length
       : 0;
     // The same rule for STATE.json: a committed CLI act may have moved it (a
     // tally that deadlocks suspends the sitting), and the turn must not undo it.
@@ -462,11 +462,11 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
 
     // Hard Containment Rule. Checked after the turn because it is detection,
     // not prevention — a spawned process runs with the OS's permissions and
-    // nothing here can stop it. The Hansard records what happened, which is the
+    // nothing here can stop it. The record shows what happened, which is the
     // framework's answer to most of what it cannot prevent.
     const containment = checkContainment(options.dir, touched, `${result.stdout}\n${answer}`);
 
-    const entry: HansardEntry = {
+    const entry: RecordEntry = {
       type: result.ok ? 'MOTION_TABLED' : 'SESSION_FAULT',
       at: options.now,
       actor: options.actor,
@@ -521,7 +521,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       );
     }
 
-    await writeFile(join(options.dir, 'HANSARD.md'), record, 'utf8');
+    await writeFile(join(options.dir, 'LOG.md'), record, 'utf8');
 
     // The Clerk appends after every act. A turn that produced no ledger row
     // would be work the session cannot account for.
@@ -542,7 +542,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       );
     }
 
-    // The slot is consumed by the Hansard commit, not by winning the lock.
+    // The slot is consumed by the record commit, not by winning the lock.
     claimSlot(envelope);
 
     // Quorum is carried forward untouched. A turn is not a Division, and
@@ -565,7 +565,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
             suspension: {
               cause: 'POINT_OF_ORDER' as const,
               since: options.now,
-              record_ref: 'HANSARD.md',
+              record_ref: 'LOG.md',
               escalation_ref: agentEscalated ? (escalationFiles[0] ?? null) : null,
             },
           }
@@ -573,7 +573,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
           ? { suspension: stateBase.suspension }
           : {}),
       quorum: stateBase.quorum,
-      hansard_head: stateBase.hansard_head,
+      log_head: stateBase.log_head,
       updated_at: options.now,
     });
     await writeFile(join(options.dir, 'STATE.json'), serializeState(nextState), 'utf8');

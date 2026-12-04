@@ -9,7 +9,7 @@
  * Design rules applied here:
  *  - Every call is async. Every provider is a network boundary.
  *  - Nothing returns a bare string. Each mutation returns a typed handle so the
- *    Hansard writer has something attributable to record.
+ *    record writer has something attributable to record.
  *  - Provider-native identifiers stay opaque (`id`), with `url` carried
  *    alongside for the human-readable record.
  *
@@ -26,7 +26,7 @@ import type { MergeStrategy, Role } from './canon.ts';
 export interface Ref {
   /** Opaque provider identifier. Never parsed by the engine. */
   readonly id: string;
-  /** Human-readable location, recorded in the Hansard. */
+  /** Human-readable location, recorded in the log. */
   readonly url: string;
 }
 
@@ -89,7 +89,7 @@ export interface CollaboratorGrant {
  * below implements all eleven as listed in the architecture document.
  */
 export interface ScmProvider {
-  /** Provider identifier, e.g. `github`. Recorded in the Hansard header. */
+  /** Provider identifier, e.g. `github`. Recorded in the record header. */
   readonly name: string;
 
   /** Write files to the session repo. The underlying act of every MOTION. */

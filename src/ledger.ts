@@ -1,7 +1,7 @@
 /**
  * LEDGER — the secretarial cost record.
  *
- * The Hansard says what was decided. The LEDGER says what it cost. Together
+ * The record says what was decided. The LEDGER says what it cost. Together
  * they are the claim that Politik replaces a ticket system: exact measured
  * elapsed time, tokens and dollars per governance act, as a side effect of
  * running the session rather than as something anyone maintains.
@@ -11,7 +11,7 @@
  * does not — never an estimate dressed as a measurement. A ledger with invented
  * numbers is worse than no ledger, because it is trusted.
  *
- * Append-only, like the Hansard: `LEDGER.md → Clerk appends after every motion,
+ * Append-only, like the record: `LEDGER.md → Clerk appends after every motion,
  * never edited` (POLITIK-ARCHITECTURE.md § File Sovereignty Rules).
  *
  * Attribution: Steve Krisjanovs, Cordfuse
@@ -258,7 +258,7 @@ export const LEDGER_HEADER = [
  * Append a row to the LEDGER.
  *
  * Returns the previous document verbatim as a prefix, same guarantee as the
- * Hansard. If the document has no table yet, the header is inserted once.
+ * record. If the document has no table yet, the header is inserted once.
  */
 export const appendLedgerRow = (document: string, entry: LedgerEntry): string => {
   const base = document.endsWith('\n') || document === '' ? document : `${document}\n`;

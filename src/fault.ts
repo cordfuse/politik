@@ -2,7 +2,7 @@
  * Fault classification and auto-recovery.
  *
  * RUNTIME.md § Infrastructure Fault Classification states the problem exactly:
- * a failed action looks identical in the Hansard whether the agent made a bad
+ * a failed action looks identical in the record whether the agent made a bad
  * decision or a secret expired. Without attribution an innocent actor is
  * penalised — demotion triggers, performance record damaged — for something
  * entirely outside their control.
@@ -27,7 +27,7 @@
  */
 
 import type { Role } from './canon.ts';
-import { RECORD_TYPES, type HansardEntry } from './hansard.ts';
+import { RECORD_TYPES, type RecordEntry } from './log.ts';
 import type { SpawnResult } from './spawn.ts';
 
 /* -------------------------------------------------------------------------- */
@@ -200,7 +200,7 @@ export interface FaultRecordInput {
 }
 
 /** Record a fault, with its attribution and resolution path. */
-export const faultRecord = (input: FaultRecordInput): HansardEntry => ({
+export const faultRecord = (input: FaultRecordInput): RecordEntry => ({
   type:
     input.classification.path === 'PATH_C'
       ? RECORD_TYPES.SESSION_FAULT_CRITICAL
@@ -228,7 +228,7 @@ export const autoResolvedRecord = (
   actor: string,
   role: Role,
   attempts: number,
-): HansardEntry => ({
+): RecordEntry => ({
   type: RECORD_TYPES.FAULT_RESOLVED_AUTO,
   at,
   actor,

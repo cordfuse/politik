@@ -22,10 +22,10 @@ const CONVENED = createState({
 });
 
 const AT = '2026-04-08T15:00:00Z';
-const BASE = '# HANSARD\n\n---\n';
+const BASE = '# LOG\n\n---\n';
 
 const file = (
-  hansard: string,
+  log: string,
   actor: string,
   role: 'OPERATOR' | 'MEMBER' | 'OBSERVER' | 'AUTHORITY' | 'DELEGATE',
   witness: WitnessCouncil | null = null,
@@ -40,8 +40,8 @@ const file = (
       state: CONVENED,
       witness,
     },
-    hansard,
-  ).hansard;
+    log,
+  ).log;
 
 describe('standing to file', () => {
   it('lets an OPERATOR file', () => {
@@ -166,7 +166,7 @@ describe('suspension', () => {
       () =>
         prorogue(
           { at: AT, actor: 'corrupt-speaker', role: 'AUTHORITY', trigger: 'TRIGGER_SPEAKER', state: suspended.state },
-          suspended.hansard,
+          suspended.log,
         ),
       /cannot be prorogued/,
     );
@@ -192,7 +192,7 @@ describe('external review', () => {
       () =>
         externalReview(
           { ...base, reviewer: 'corrupt-speaker', ruling: 'DISMISSED', state: s.state },
-          s.hansard,
+          s.log,
         ),
       /subject of this crisis and may not rule on it/,
     );
@@ -202,7 +202,7 @@ describe('external review', () => {
     const s = suspended();
     const result = externalReview(
       { ...base, reviewer: 'external', ruling: 'UPHELD', state: s.state },
-      s.hansard,
+      s.log,
     );
     assert.equal(result.state.state, 'SUSPENDED');
     assert.equal(result.state.suspension?.cause, 'CONSTITUTIONAL_CRISIS');
@@ -212,7 +212,7 @@ describe('external review', () => {
     const s = suspended();
     const result = externalReview(
       { ...base, reviewer: 'external', ruling: 'DISMISSED', state: s.state },
-      s.hansard,
+      s.log,
     );
     assert.equal(result.state.state, 'CONVENED');
     assert.equal(result.state.suspension, null);
@@ -224,7 +224,7 @@ describe('external review', () => {
       () =>
         externalReview(
           { ...base, reviewer: 'external', ruling: 'UPHELD', reasons: '   ', state: s.state },
-          s.hansard,
+          s.log,
         ),
       /must state its reasons/,
     );

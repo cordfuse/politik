@@ -8,7 +8,7 @@ const SESSION = '/tmp/session';
 describe('path containment', () => {
   it('accepts paths inside the session', () => {
     assert.ok(isInside(SESSION, 'motions/motion-001.md'));
-    assert.ok(isInside(SESSION, './HANSARD.md'));
+    assert.ok(isInside(SESSION, './LOG.md'));
     assert.ok(isInside(SESSION, '/tmp/session/roles/speaker.md'));
   });
 
@@ -23,7 +23,7 @@ describe('path containment', () => {
   });
 
   it('is not fooled by a path that re-enters', () => {
-    assert.ok(isInside(SESSION, 'motions/../HANSARD.md'));
+    assert.ok(isInside(SESSION, 'motions/../LOG.md'));
   });
 
   it('accepts in-session filenames beginning with two dots', () => {

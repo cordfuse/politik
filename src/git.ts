@@ -1,7 +1,7 @@
 /**
  * Committing the record.
  *
- * The Hansard is the session, and this framework's own Standing Orders tell
+ * The record is the session, and this framework's own Standing Orders tell
  * every actor "commit your result; uncommitted work does not exist". That rule
  * binds the engine too: a governance act written to a file but never committed
  * has, by the framework's own definition, not happened.
@@ -58,7 +58,7 @@ const git = (
 export const commitRecord = async (
   dir: string,
   message: string,
-  paths: readonly string[] = ['HANSARD.md', 'STATE.json'],
+  paths: readonly string[] = ['LOG.md', 'STATE.json'],
   spawnFn: typeof spawn = spawn,
   opts: { readonly sign?: boolean } = {},
 ): Promise<CommitResult> => {

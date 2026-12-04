@@ -1,11 +1,11 @@
 /**
  * Regression: a governance act must leave nothing uncommitted.
  *
- * The Hansard cites side-files by path — a Point of Order's body, a ruling's
+ * The record cites side-files by path — a Point of Order's body, a ruling's
  * reasoning, the prorogation's sealed summary. If the command writes those files
- * but commits only HANSARD.md/STATE.json/LEDGER.md, the canonical record points
+ * but commits only LOG.md/STATE.json/LEDGER.md, the canonical record points
  * at content that never entered git: clean the working tree and the substance is
- * gone while the Hansard still references it. "The record is the source of truth"
+ * gone while the record still references it. "The record is the source of truth"
  * requires every file the record names to be in the record's history.
  *
  * This drives the real binary through escalate → rule → prorogue and asserts the
@@ -40,7 +40,7 @@ const porcelain = (dir: string): Promise<string> =>
   });
 
 describe('a governance act leaves nothing uncommitted', () => {
-  it('commits the files the Hansard cites (escalation, ruling, seal)', async () => {
+  it('commits the files the record cites (escalation, ruling, seal)', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'politik-commit-'));
     try {
       // Scripted acts below; the Speaker-confirmation gate (ADR-0010) is covered in operator-interface.test.ts.
@@ -61,7 +61,7 @@ describe('a governance act leaves nothing uncommitted', () => {
       await run(['prorogue', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
         '--trigger', 'objective_met', '--summary', 'done']);
       assert.equal(await porcelain(dir), '',
-        'prorogation seal must be committed — "the Hansard is sealed" must be true on git');
+        'prorogation seal must be committed — "the record is sealed" must be true on git');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

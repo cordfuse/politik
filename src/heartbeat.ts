@@ -9,14 +9,14 @@
  * So STALE is its own CANON state and carries no `suspension` — a stale session
  * has no cause to record, only an absence.
  *
- * The heartbeat is the **last Hansard commit**, not a liveness ping. Nothing
+ * The heartbeat is the **last record commit**, not a liveness ping. Nothing
  * separate has to be running: if the record has not moved, nothing happened,
  * and a proceeding in which nothing happens is by definition not proceeding.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
  */
 
-import { appendEntry, parseEntries, type HansardEntry } from './hansard.ts';
+import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import { createState, type SessionStateFile } from './state.ts';
 
 /* -------------------------------------------------------------------------- */
@@ -25,7 +25,7 @@ import { createState, type SessionStateFile } from './state.ts';
 
 export interface HeartbeatCheck {
   readonly stale: boolean;
-  /** Last Hansard entry timestamp, or null for an empty record. */
+  /** Last record entry timestamp, or null for an empty record. */
   readonly last_beat: string | null;
   readonly hours_since: number | null;
   readonly timeout_hours: number;
@@ -38,16 +38,16 @@ export interface HeartbeatCheck {
  * `now` is supplied by the caller — this module reads no clock, so a check is
  * reproducible and a test does not have to wait four hours.
  *
- * A session with an empty Hansard is never stale: it has not gone quiet, it has
+ * A session with an empty record is never stale: it has not gone quiet, it has
  * not started. Treating "no record yet" as staleness would suspend every
  * session at the moment of its Writ Drop.
  */
 export const checkHeartbeat = (
-  hansard: string,
+  log: string,
   timeoutHours: number,
   now: string,
 ): HeartbeatCheck => {
-  const entries = parseEntries(hansard);
+  const entries = parseEntries(log);
   const last = entries.at(-1);
 
   if (last === undefined) {
@@ -56,7 +56,7 @@ export const checkHeartbeat = (
       last_beat: null,
       hours_since: null,
       timeout_hours: timeoutHours,
-      reason: 'no Hansard entries yet — the proceeding has not started',
+      reason: 'no record entries yet — the proceeding has not started',
     };
   }
 
@@ -81,7 +81,7 @@ export const checkHeartbeat = (
     hours_since: hours,
     timeout_hours: timeoutHours,
     reason: stale
-      ? `no Hansard commit in ${hours.toFixed(1)}h (timeout ${timeoutHours}h)`
+      ? `no record commit in ${hours.toFixed(1)}h (timeout ${timeoutHours}h)`
       : `last beat ${hours.toFixed(1)}h ago, within the ${timeoutHours}h window`,
   };
 };
@@ -107,10 +107,10 @@ export const markStale = (
   check: HeartbeatCheck,
   at: string,
   state: SessionStateFile,
-  hansard: string,
+  log: string,
 ): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+  readonly entry: RecordEntry;
+  readonly log: string;
   readonly state: SessionStateFile;
 } => {
   if (!check.stale) throw new HeartbeatError(`not stale — ${check.reason}`);
@@ -118,7 +118,7 @@ export const markStale = (
     throw new HeartbeatError(`only a CONVENED proceeding can go stale — this is ${state.state}`);
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'SESSION_STALE',
     at,
     actor: 'RECORD',
@@ -129,19 +129,19 @@ export const markStale = (
       Timeout: `${check.timeout_hours}h`,
       'Session status': 'STALE — auto-suspended, resumable',
     },
-    body: 'No Hansard commit within the heartbeat window. The proceeding is resumable: nothing is lost, and committed work stands.',
+    body: 'No record commit within the heartbeat window. The proceeding is resumable: nothing is lost, and committed work stands.',
   };
 
   return {
     entry,
-    hansard: appendEntry(hansard, entry),
+    log: appendEntry(log, entry),
     state: createState({
       session_guid: state.session_guid,
       protocol: state.protocol,
       // STALE is a state, not a suspension cause — hence no `suspension` here.
       state: 'STALE',
       quorum: state.quorum,
-      hansard_head: state.hansard_head,
+      log_head: state.log_head,
       updated_at: at,
     }),
   };
@@ -177,14 +177,14 @@ const section = (title: string, items: readonly string[]): string[] =>
  *
  * This is what makes a proceeding survivable. Agents are stateless and
  * disposable; the snapshot is what a *new* agent is given so it can continue
- * work it never started. The Hansard is the session, not the agent process.
+ * work it never started. The record is the session, not the agent process.
  */
 export const snapshot = (
   data: Snapshot,
   at: string,
   state: SessionStateFile,
-  hansard: string,
-): { readonly entry: HansardEntry; readonly hansard: string } => {
+  log: string,
+): { readonly entry: RecordEntry; readonly log: string } => {
   const body = [
     ...section('Completed', data.completed),
     ...section('In flight', data.in_flight),
@@ -198,7 +198,7 @@ export const snapshot = (
     `- Motions: ${data.motions}${data.max_motions === null ? '' : ` of ${data.max_motions}`}`,
   ].join('\n');
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'STATE_SNAPSHOT',
     at,
     actor: 'RECORD',
@@ -213,12 +213,12 @@ export const snapshot = (
     body,
   };
 
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
 /** The most recent STATE_SNAPSHOT, as raw markdown. Null if none exists. */
-export const lastSnapshot = (hansard: string): string | null => {
-  const blocks = hansard.split(/^## /m).slice(1);
+export const lastSnapshot = (log: string): string | null => {
+  const blocks = log.split(/^## /m).slice(1);
   const snapshots = blocks.filter((b) => b.includes('— STATE_SNAPSHOT'));
   const latest = snapshots.at(-1);
   return latest === undefined ? null : `## ${latest.trim()}`;
@@ -241,10 +241,10 @@ export const resume = (
   at: string,
   actor: string,
   state: SessionStateFile,
-  hansard: string,
+  log: string,
 ): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+  readonly entry: RecordEntry;
+  readonly log: string;
   readonly state: SessionStateFile;
 } => {
   if (state.state !== 'STALE') {
@@ -255,27 +255,27 @@ export const resume = (
     );
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'SESSION_RESUMED',
     at,
     actor,
     role: 'AUTHORITY',
     fields: {
       'Session status': 'CONVENED — the sitting resumes',
-      'Resumed from': lastSnapshot(hansard) === null ? 'the Hansard' : 'the last STATE_SNAPSHOT',
+      'Resumed from': lastSnapshot(log) === null ? 'the record' : 'the last STATE_SNAPSHOT',
     },
     body: 'Agents are stateless; the record is the context. Committed work stands.',
   };
 
   return {
     entry,
-    hansard: appendEntry(hansard, entry),
+    log: appendEntry(log, entry),
     state: createState({
       session_guid: state.session_guid,
       protocol: state.protocol,
       state: 'CONVENED',
       quorum: state.quorum,
-      hansard_head: state.hansard_head,
+      log_head: state.log_head,
       updated_at: at,
     }),
   };

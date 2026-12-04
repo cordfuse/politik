@@ -12,7 +12,7 @@ import {
   scopeMove,
 } from '../src/tree.ts';
 import { parseCharter, type Charter } from '../src/charter.ts';
-import { appendEntry } from '../src/hansard.ts';
+import { appendEntry } from '../src/log.ts';
 
 const charter = (frontmatter: string): Charter => {
   const result = parseCharter(`---\ncharter_version: 1.0.0\nprotocol: parliamentary\n${frontmatter}---\n\n# Standing Orders\n`);
@@ -211,8 +211,8 @@ describe('cascade record', () => {
       ],
       '2026-04-30T00:00:00Z',
     );
-    const hansard = appendEntry('# HANSARD\n\n---\n', cascadeEntry(alert, '2026-04-30T00:00:00Z'));
-    assert.deepEqual([...cascadeAlerts(hansard)], ['sig']);
+    const log = appendEntry('# LOG\n\n---\n', cascadeEntry(alert, '2026-04-30T00:00:00Z'));
+    assert.deepEqual([...cascadeAlerts(log)], ['sig']);
   });
 });
 

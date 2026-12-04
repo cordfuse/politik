@@ -31,7 +31,7 @@ const raw = (dir: string, parentDir: string | null, over: Record<string, unknown
   cost_usd: 0,
   tokens: 0,
   parentDir,
-  hansard: '',
+  log: '',
   ...over,
 });
 
@@ -73,7 +73,7 @@ describe('rollUp and openDivisions', () => {
   it('totals state, cost, tokens and open Motions across the tree', () => {
     const tree = buildTree([
       raw('/t/a', null, { state: 'CONVENED', cost_usd: 0.01, tokens: 100,
-        hansard: '## x — DIVISION_CALLED\n\n**Motion:** m1\n' }),
+        log: '## x — DIVISION_CALLED\n\n**Motion:** m1\n' }),
       raw('/t/b', null, { state: 'SUSPENDED', cost_usd: 0.02, tokens: 200 }),
       raw('/t/c', null, { state: 'SUSPENDED' }),
     ], '/t');

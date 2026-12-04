@@ -16,7 +16,7 @@ import {
 import { cull } from '../src/division.ts';
 import { hire } from '../src/actors.ts';
 import { createState } from '../src/state.ts';
-import { parseEntries } from '../src/hansard.ts';
+import { parseEntries } from '../src/log.ts';
 
 const CONVENED = createState({
   session_guid: 'div-test',
@@ -39,27 +39,27 @@ const SUSPENDED = createState({
 });
 
 const AT = '2026-04-08T15:00:00Z';
-const BASE = '# HANSARD\n\n---\n';
+const BASE = '# LOG\n\n---\n';
 
-/** A Hansard with a Division already called on the motion — the precondition
+/** A record with a Division already called on the motion — the precondition
  * for any vote. Votes cannot be cast into a Division that was never called. */
-const withCall = (hansard: string, motion = 'motion-001'): string =>
+const withCall = (log: string, motion = 'motion-001'): string =>
   callDivision(
     { motion, at: AT, actor: 'speaker', role: 'AUTHORITY', reviewers: [], state: CONVENED },
-    hansard,
-  ).hansard;
+    log,
+  ).log;
 
-/** Cast a run of votes onto a Hansard, calling the Division first. */
+/** Cast a run of votes onto a record, calling the Division first. */
 const withVotes = (
   votes: readonly { actor: string; vote: 'AYE' | 'NO' | 'ABSTAIN' }[],
   motion = 'motion-001',
 ): string =>
   votes.reduce(
-    (hansard, v) =>
+    (log, v) =>
       castVote(
         { motion, at: AT, actor: v.actor, role: 'OPERATOR', vote: v.vote, state: CONVENED },
-        hansard,
-      ).hansard,
+        log,
+      ).log,
     withCall(BASE, motion),
   );
 
@@ -94,31 +94,31 @@ describe('calling a Division', () => {
 
 describe('casting votes', () => {
   it('records a vote against the Motion', () => {
-    const hansard = withVotes([{ actor: 'alpha', vote: 'AYE' }]);
-    const votes = votesFor(hansard, 'motion-001');
+    const log = withVotes([{ actor: 'alpha', vote: 'AYE' }]);
+    const votes = votesFor(log, 'motion-001');
     assert.equal(votes.length, 1);
     assert.equal(votes[0]?.vote, 'AYE');
     assert.equal(votes[0]?.actor, 'alpha');
   });
 
   it('scopes votes to their Motion', () => {
-    let hansard = withVotes([{ actor: 'alpha', vote: 'AYE' }]);
-    hansard = withCall(hansard, 'motion-002');
-    hansard = castVote(
+    let log = withVotes([{ actor: 'alpha', vote: 'AYE' }]);
+    log = withCall(log, 'motion-002');
+    log = castVote(
       { motion: 'motion-002', at: AT, actor: 'alpha', role: 'OPERATOR', vote: 'NO', state: CONVENED },
-      hansard,
-    ).hansard;
-    assert.equal(votesFor(hansard, 'motion-001').length, 1);
-    assert.equal(votesFor(hansard, 'motion-002').length, 1);
+      log,
+    ).log;
+    assert.equal(votesFor(log, 'motion-001').length, 1);
+    assert.equal(votesFor(log, 'motion-002').length, 1);
   });
 
   it('refuses a second vote from the same actor', () => {
-    const hansard = withVotes([{ actor: 'alpha', vote: 'AYE' }]);
+    const log = withVotes([{ actor: 'alpha', vote: 'AYE' }]);
     assert.throws(
       () =>
         castVote(
           { motion: 'motion-001', at: AT, actor: 'alpha', role: 'OPERATOR', vote: 'NO', state: CONVENED },
-          hansard,
+          log,
         ),
       /already voted AYE/,
     );
@@ -320,12 +320,12 @@ describe('Assent — the Division decides, the Assent enacts', () => {
       { ...base, actor: 'speaker', role: 'AUTHORITY', outcome: carried() },
       BASE,
     );
-    assert.ok(alreadyEnacted(first.hansard, 'motion-001'));
+    assert.ok(alreadyEnacted(first.log, 'motion-001'));
     assert.throws(
       () =>
         grantAssent(
           { ...base, actor: 'speaker', role: 'AUTHORITY', outcome: carried() },
-          first.hansard,
+          first.log,
         ),
       /already received Assent/,
     );
@@ -403,10 +403,10 @@ describe('a vote requires a Division to have been called', () => {
   });
 
   it('accepts the vote once the Division is called', () => {
-    const hansard = withCall(BASE, 'real-motion');
+    const log = withCall(BASE, 'real-motion');
     const result = castVote(
       { motion: 'real-motion', at: AT, actor: 'a', role: 'OPERATOR', vote: 'AYE', state: CONVENED },
-      hansard,
+      log,
     );
     assert.equal(result.entry.type, 'VOTE_CAST');
   });
@@ -415,11 +415,11 @@ describe('a vote requires a Division to have been called', () => {
 describe('exit: elimination culls the losing side (ADR-0007)', () => {
   const speaker = { at: AT, actor: 'speaker', role: 'AUTHORITY' as const, state: CONVENED };
   const seated = (...names: string[]) =>
-    names.reduce((h, n) => hire({ ...speaker, subject: n, seat: 'MEMBER', reason: 'seated' }, h).hansard, BASE);
+    names.reduce((h, n) => hire({ ...speaker, subject: n, seat: 'MEMBER', reason: 'seated' }, h).log, BASE);
   const ballot = (base: string, votes: readonly { actor: string; vote: 'AYE' | 'NO' | 'ABSTAIN' }[]) => {
     let h = withCall(base, 'm');
     for (const v of votes) {
-      h = castVote({ motion: 'm', at: AT, actor: v.actor, role: 'MEMBER', vote: v.vote, state: CONVENED }, h).hansard;
+      h = castVote({ motion: 'm', at: AT, actor: v.actor, role: 'MEMBER', vote: v.vote, state: CONVENED }, h).log;
     }
     return h;
   };
@@ -543,7 +543,7 @@ describe('a decided Division is closed — one Division per Motion', () => {
   const decided = (() => {
     const voted = withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]);
     const outcome = tallyDivision(voted, 'motion-001', 2);
-    return recordOutcome(outcome, AT, 'speaker', 'AUTHORITY', voted).hansard;
+    return recordOutcome(outcome, AT, 'speaker', 'AUTHORITY', voted).log;
   })();
 
   it('refuses a late vote once the outcome is on the record', () => {
@@ -572,25 +572,25 @@ describe('a decided Division is closed — one Division per Motion', () => {
 
 describe('the full cycle on one record', () => {
   it('reads back as an ordered, attributed governance history', () => {
-    let hansard = BASE;
-    hansard = callDivision(
+    let log = BASE;
+    log = callDivision(
       { motion: 'motion-001', at: AT, actor: 'speaker', role: 'AUTHORITY', reviewers: ['a', 'b'], state: CONVENED },
-      hansard,
-    ).hansard;
+      log,
+    ).log;
     for (const actor of ['a', 'b']) {
-      hansard = castVote(
+      log = castVote(
         { motion: 'motion-001', at: AT, actor, role: 'OPERATOR', vote: 'AYE', state: CONVENED },
-        hansard,
-      ).hansard;
+        log,
+      ).log;
     }
-    const outcome = tallyDivision(hansard, 'motion-001', 2);
-    hansard = recordOutcome(outcome, AT, 'speaker', 'AUTHORITY', hansard).hansard;
-    hansard = grantAssent(
+    const outcome = tallyDivision(log, 'motion-001', 2);
+    log = recordOutcome(outcome, AT, 'speaker', 'AUTHORITY', log).log;
+    log = grantAssent(
       { motion: 'motion-001', at: AT, actor: 'speaker', role: 'AUTHORITY', assent_role: 'AUTHORITY', outcome, state: CONVENED },
-      hansard,
-    ).hansard;
+      log,
+    ).log;
 
-    assert.deepEqual(parseEntries(hansard).map((e) => e.type), [
+    assert.deepEqual(parseEntries(log).map((e) => e.type), [
       'DIVISION_CALLED',
       'VOTE_CAST',
       'VOTE_CAST',

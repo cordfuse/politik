@@ -25,7 +25,7 @@ import type { Role } from './canon.ts';
 
 /**
  * A Speaker's explicit acknowledgement that the session proceeds with a
- * reduced cast. Always visible in the Hansard — it cannot be hidden.
+ * reduced cast. Always visible in the record — it cannot be hidden.
  */
 export interface QuorumOverride {
   readonly enabled: boolean;
@@ -116,7 +116,7 @@ export const checkQuorum = (input: QuorumInput): QuorumResult => {
 };
 
 /**
- * Render the Hansard fields for a quorum decision.
+ * Render the record fields for a quorum decision.
  *
  * A degraded session must be legible to any later reviewer, so the override
  * and its reason are recorded as fields rather than buried in prose.

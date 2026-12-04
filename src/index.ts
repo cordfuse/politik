@@ -25,7 +25,7 @@ export * from './election.ts';
 export * from './envelope.ts';
 export * from './fault.ts';
 export * from './git.ts';
-export * from './hansard.ts';
+export * from './log.ts';
 export * from './heartbeat.ts';
 export * from './lockfs.ts';
 export * from './charter.ts';

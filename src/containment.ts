@@ -5,7 +5,7 @@
  *
  *     Agents MAY NEVER traverse above CWD.
  *     Reading ../anything = Standing Orders violation
- *     Logged to Hansard immediately
+ *     Logged to record immediately
  *     Escalated to Speaker automatically
  *     Session paused pending ruling
  *
@@ -24,7 +24,7 @@
  *
  * What is detectable after the fact is still worth having: an agent that
  * *wrote* outside the session, or that *reports* having read above it, leaves
- * evidence. The Hansard records what happened, which is the framework's answer
+ * evidence. The record shows what happened, which is the framework's answer
  * to most things it cannot prevent.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
@@ -33,7 +33,7 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 import type { Role } from './canon.ts';
-import type { HansardEntry } from './hansard.ts';
+import type { RecordEntry } from './log.ts';
 
 /* -------------------------------------------------------------------------- */
 /* Findings                                                                    */
@@ -141,7 +141,7 @@ export const breachEntry = (
   at: string,
   actor: string,
   role: Role,
-): HansardEntry => ({
+): RecordEntry => ({
   type: 'CONTAINMENT_BREACH',
   at,
   actor,

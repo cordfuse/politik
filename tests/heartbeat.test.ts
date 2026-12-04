@@ -9,7 +9,7 @@ import {
   resume,
   snapshot,
 } from '../src/heartbeat.ts';
-import { appendEntry } from '../src/hansard.ts';
+import { appendEntry } from '../src/log.ts';
 import { createState } from '../src/state.ts';
 
 const CONVENED = createState({
@@ -20,7 +20,7 @@ const CONVENED = createState({
   updated_at: '2026-04-08T14:00:00Z',
 });
 
-const BASE = '# HANSARD\n\n---\n';
+const BASE = '# LOG\n\n---\n';
 
 const withBeat = (at: string): string =>
   appendEntry(BASE, {
@@ -31,7 +31,7 @@ const withBeat = (at: string): string =>
   });
 
 describe('heartbeat', () => {
-  it('reads the last Hansard entry as the beat', () => {
+  it('reads the last record entry as the beat', () => {
     const check = checkHeartbeat(withBeat('2026-04-08T14:00:00Z'), 4, '2026-04-08T15:00:00Z');
     assert.ok(!check.stale);
     assert.equal(check.last_beat, '2026-04-08T14:00:00Z');
@@ -41,7 +41,7 @@ describe('heartbeat', () => {
   it('goes stale at the timeout', () => {
     const check = checkHeartbeat(withBeat('2026-04-08T14:00:00Z'), 4, '2026-04-08T18:00:00Z');
     assert.ok(check.stale);
-    assert.match(check.reason, /no Hansard commit/);
+    assert.match(check.reason, /no record commit/);
   });
 
   it('is not stale one minute short', () => {
@@ -125,8 +125,8 @@ describe('snapshots', () => {
   });
 
   it('is retrievable as the latest snapshot', () => {
-    let h = snapshot(data, '2026-04-08T14:00:00Z', CONVENED, BASE).hansard;
-    h = snapshot({ ...data, completed: ['later'] }, '2026-04-08T22:00:00Z', CONVENED, h).hansard;
+    let h = snapshot(data, '2026-04-08T14:00:00Z', CONVENED, BASE).log;
+    h = snapshot({ ...data, completed: ['later'] }, '2026-04-08T22:00:00Z', CONVENED, h).log;
     const latest = lastSnapshot(h);
     assert.ok(latest);
     assert.match(latest, /later/);
@@ -173,7 +173,7 @@ describe('resume', () => {
       '2026-04-08T19:00:00Z',
       CONVENED,
       BASE,
-    ).hansard;
+    ).log;
     const result = resume('2026-04-08T21:00:00Z', 'speaker', staleState, h);
     assert.match(result.entry.fields?.['Resumed from'] ?? '', /STATE_SNAPSHOT/);
   });

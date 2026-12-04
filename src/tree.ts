@@ -18,7 +18,7 @@
  */
 
 import type { Charter } from './charter.ts';
-import { appendEntry, parseEntries, type HansardEntry } from './hansard.ts';
+import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import type { Role } from './canon.ts';
 
 /* -------------------------------------------------------------------------- */
@@ -157,7 +157,7 @@ export const resolveInheritance = (parent: Charter, child: Charter): ResolvedCha
 /**
  * Record an inheritance resolution.
  *
- * Committed at the child's Writ Drop so the node's own Hansard states what it
+ * Committed at the child's Writ Drop so the node's own record states what it
  * actually runs under — including any constraint it tried to loosen and did
  * not get.
  */
@@ -165,7 +165,7 @@ export const inheritanceEntry = (
   resolved: ResolvedCharter,
   parent: string,
   at: string,
-): HansardEntry => ({
+): RecordEntry => ({
   type: 'CHARTER_INHERITED',
   at,
   actor: 'RECORD',
@@ -275,7 +275,7 @@ export const checkCascade = (
  * risk is documented and attributed, which is the difference between an
  * informed decision and an unlucky one.
  */
-export const cascadeEntry = (alert: CascadeAlert, at: string): HansardEntry => {
+export const cascadeEntry = (alert: CascadeAlert, at: string): RecordEntry => {
   if (!alert.triggered) {
     throw new Error(`no cascade to record — ${alert.reason}`);
   }
@@ -313,13 +313,13 @@ export interface ScopeMoveInput {
  *
  * Recorded at the node where the decision was made — the level that had the
  * authority to make it. A promotion decided at the sprint node belongs in the
- * sprint node's Hansard, not the leaf's, because that is where the
+ * sprint node's record, not the leaf's, because that is where the
  * accountability sits.
  */
 export const scopeMove = (
   input: ScopeMoveInput,
   direction: 'PROMOTE_SCOPE' | 'DEMOTE_SCOPE',
-): HansardEntry => ({
+): RecordEntry => ({
   type: direction,
   at: input.at,
   actor: input.actor,
@@ -347,7 +347,7 @@ export const quarantineEntry = (
   at: string,
   actor: string,
   reason: string,
-): HansardEntry => ({
+): RecordEntry => ({
   type: 'QUARANTINE',
   at,
   actor,
@@ -360,12 +360,12 @@ export const quarantineEntry = (
 });
 
 /** Every cascade alert already on a node's record. */
-export const cascadeAlerts = (hansard: string): readonly string[] =>
-  parseEntries(hansard)
+export const cascadeAlerts = (log: string): readonly string[] =>
+  parseEntries(log)
     .filter((e) => e.type === 'CASCADE_ALERT')
     .map((e) => e.fields['Signature'] ?? '')
     .filter((s) => s.length > 0);
 
-/** Append an entry to a node's Hansard. */
-export const recordOnNode = (hansard: string, entry: HansardEntry): string =>
-  appendEntry(hansard, entry);
+/** Append an entry to a node's record. */
+export const recordOnNode = (log: string, entry: RecordEntry): string =>
+  appendEntry(log, entry);

@@ -28,7 +28,7 @@
 import { parse as parseYaml } from 'yaml';
 
 import { splitFrontmatter, type Constituency } from './charter.ts';
-import type { HansardEntry } from './hansard.ts';
+import type { RecordEntry } from './log.ts';
 import type { Role } from './canon.ts';
 
 /* -------------------------------------------------------------------------- */
@@ -224,7 +224,7 @@ export interface MismatchInput {
 /**
  * Record a SKILL_MISMATCH fault.
  *
- * Fires when Hansard performance reveals a mismatch that Writ Drop did not
+ * Fires when record performance reveals a mismatch that Writ Drop did not
  * catch — output in an excluded domain, or repeated failure on required domain
  * work. Consequence depends on the Charter: auto-demote where permitted,
  * otherwise escalate to the Speaker.
@@ -232,7 +232,7 @@ export interface MismatchInput {
  * The record is permanent either way. Future sessions plan against it, which is
  * the point of keeping actor performance history at all.
  */
-export const skillMismatch = (input: MismatchInput): HansardEntry => ({
+export const skillMismatch = (input: MismatchInput): RecordEntry => ({
   type: 'FAULT_ACTOR',
   at: input.at,
   actor: 'RECORD',

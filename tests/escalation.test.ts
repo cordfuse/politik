@@ -11,7 +11,7 @@ import {
   rulingPath,
 } from '../src/escalation.ts';
 import { createState } from '../src/state.ts';
-import { lastEntry, parseEntries } from '../src/hansard.ts';
+import { lastEntry, parseEntries } from '../src/log.ts';
 
 const CONVENED = createState({
   session_guid: 'session-1',
@@ -21,7 +21,7 @@ const CONVENED = createState({
   updated_at: '2026-04-08T14:00:00Z',
 });
 
-const HANSARD = '# HANSARD\n\n---\n';
+const LOG = '# LOG\n\n---\n';
 
 const FILED = fileEscalation(
   {
@@ -33,7 +33,7 @@ const FILED = fileEscalation(
     body: 'The Charter does not say whether destructive migrations require a Division.',
     state: CONVENED,
   },
-  HANSARD,
+  LOG,
 );
 
 describe('paths', () => {
@@ -70,8 +70,8 @@ describe('filing a Point of Order', () => {
     assert.deepEqual(FILED.state.quorum, { required: 2, present: 2 });
   });
 
-  it('records the escalation in the Hansard, attributed', () => {
-    const entry = lastEntry(FILED.hansard);
+  it('records the escalation in the record, attributed', () => {
+    const entry = lastEntry(FILED.log);
     assert.equal(entry?.type, 'POINT_OF_ORDER');
     assert.equal(entry?.actor, 'MEMBER-1');
     assert.equal(entry?.fields['Session status'], 'SUSPENDED — awaiting Speaker ruling');
@@ -96,7 +96,7 @@ describe('ruling', () => {
       escalation_path: FILED.escalation_path,
       state: FILED.state,
     },
-    FILED.hansard,
+    FILED.log,
   );
 
   it('writes the ruling file', () => {
@@ -110,14 +110,14 @@ describe('ruling', () => {
     assert.equal(ruling.state.suspension, null);
   });
 
-  it('records the ruling permanently in the Hansard', () => {
-    const entry = lastEntry(ruling.hansard);
+  it('records the ruling permanently in the record', () => {
+    const entry = lastEntry(ruling.log);
     assert.equal(entry?.type, 'RULING');
     assert.equal(entry?.fields['Outcome'], 'UPHELD');
   });
 
   it('keeps the original escalation entry — the record is append-only', () => {
-    const types = parseEntries(ruling.hansard).map((e) => e.type);
+    const types = parseEntries(ruling.log).map((e) => e.type);
     assert.deepEqual(types, ['POINT_OF_ORDER', 'RULING']);
   });
 
@@ -134,7 +134,7 @@ describe('ruling', () => {
           escalation_path: FILED.escalation_path,
           state: FILED.state,
         },
-        FILED.hansard,
+        FILED.log,
       );
       assert.match(result.files[0]?.content ?? '', new RegExp(outcome));
     }
@@ -155,7 +155,7 @@ describe('constitutional constraints on ruling', () => {
   it('refuses a ruling from anyone but AUTHORITY', () => {
     for (const role of ['DELEGATE', 'OPERATOR', 'MEMBER', 'OBSERVER'] as const) {
       assert.throws(
-        () => commitRuling({ ...base, role }, FILED.hansard),
+        () => commitRuling({ ...base, role }, FILED.log),
         RulingError,
         `${role} must not be able to rule`,
       );
@@ -164,7 +164,7 @@ describe('constitutional constraints on ruling', () => {
 
   it('refuses to rule on a session that is not suspended', () => {
     assert.throws(
-      () => commitRuling({ ...base, role: 'AUTHORITY', state: CONVENED }, FILED.hansard),
+      () => commitRuling({ ...base, role: 'AUTHORITY', state: CONVENED }, FILED.log),
       /expected SUSPENDED/,
     );
   });
@@ -184,7 +184,7 @@ describe('constitutional constraints on ruling', () => {
       },
     });
     assert.throws(
-      () => commitRuling({ ...base, role: 'AUTHORITY', state: crisis }, FILED.hansard),
+      () => commitRuling({ ...base, role: 'AUTHORITY', state: crisis }, FILED.log),
       /CONSTITUTIONAL_CRISIS/,
     );
   });
@@ -214,7 +214,7 @@ describe('a Point of Order may only be raised from a live sitting', () => {
               body: 'too late',
               state: stateIn(s),
             },
-            HANSARD,
+            LOG,
           ),
         (error: unknown) =>
           error instanceof EscalationError && new RegExp(s).test(error.message),
@@ -241,7 +241,7 @@ describe('a Point of Order may only be raised from a live sitting', () => {
             state: CONVENED,
             escalation_disabled: true,
           },
-          HANSARD,
+          LOG,
         ),
       (error: unknown) =>
         error instanceof EscalationError && /no escalation/.test(error.message),

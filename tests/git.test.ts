@@ -29,17 +29,17 @@ const repo = async (): Promise<string> => {
   await sh(dir, ['init', '-q']);
   await sh(dir, ['config', 'user.email', 'test@example.com']);
   await sh(dir, ['config', 'user.name', 'Test']);
-  await writeFile(join(dir, 'HANSARD.md'), '# HANSARD\n', 'utf8');
+  await writeFile(join(dir, 'LOG.md'), '# LOG\n', 'utf8');
   await sh(dir, ['add', '-A']);
   await sh(dir, ['commit', '-q', '-m', 'init']);
   return dir;
 };
 
 describe('committing the record', () => {
-  it('commits a changed Hansard', async () => {
+  it('commits a changed record', async () => {
     const dir = await repo();
     try {
-      await writeFile(join(dir, 'HANSARD.md'), '# HANSARD\n\n## entry\n', 'utf8');
+      await writeFile(join(dir, 'LOG.md'), '# LOG\n\n## entry\n', 'utf8');
       const result = await commitRecord(dir, 'VOTE_CAST — alpha');
       assert.ok(result.committed, result.reason);
       assert.ok(result.sha);
@@ -63,7 +63,7 @@ describe('committing the record', () => {
   it('leaves the tree clean afterwards', async () => {
     const dir = await repo();
     try {
-      await writeFile(join(dir, 'HANSARD.md'), '# HANSARD\n\n## entry\n', 'utf8');
+      await writeFile(join(dir, 'LOG.md'), '# LOG\n\n## entry\n', 'utf8');
       await commitRecord(dir, 'record');
       const status = await new Promise<string>((resolve) => {
         const child = spawn('git', ['status', '--porcelain'], { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] });
@@ -80,10 +80,10 @@ describe('committing the record', () => {
   it('stages only the named paths — never an actor\'s unrelated work', async () => {
     const dir = await repo();
     try {
-      await writeFile(join(dir, 'HANSARD.md'), '# HANSARD\n\n## entry\n', 'utf8');
+      await writeFile(join(dir, 'LOG.md'), '# LOG\n\n## entry\n', 'utf8');
       await writeFile(join(dir, 'draft.md'), 'half-finished work by an actor\n', 'utf8');
 
-      const result = await commitRecord(dir, 'record', ['HANSARD.md']);
+      const result = await commitRecord(dir, 'record', ['LOG.md']);
       assert.ok(result.committed);
 
       const status = await new Promise<string>((resolve) => {
@@ -103,7 +103,7 @@ describe('committing the record', () => {
   it('no-ops outside a git repository rather than throwing', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'politik-nogit-'));
     try {
-      await writeFile(join(dir, 'HANSARD.md'), '# HANSARD\n', 'utf8');
+      await writeFile(join(dir, 'LOG.md'), '# LOG\n', 'utf8');
       const result = await commitRecord(dir, 'record');
       assert.ok(!result.committed);
       assert.equal(result.reason, 'not a git repository');
@@ -117,13 +117,13 @@ describe('initializing a session repo', () => {
   it('makes a non-repo directory a git repo with a writ-drop commit', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'politik-writ-'));
     try {
-      await writeFile(join(dir, 'HANSARD.md'), '# HANSARD\n', 'utf8');
+      await writeFile(join(dir, 'LOG.md'), '# LOG\n', 'utf8');
       const result = await initSessionRepo(dir, 'steve', 'guid-abc');
       assert.ok(result.committed, result.reason);
       assert.ok(result.sha);
       assert.equal(result.sha.length, 40);
       // it is now a real repo: a record commit succeeds against it
-      await writeFile(join(dir, 'HANSARD.md'), '# HANSARD\n\n## entry\n', 'utf8');
+      await writeFile(join(dir, 'LOG.md'), '# LOG\n\n## entry\n', 'utf8');
       const rec = await commitRecord(dir, 'VOTE_CAST — alpha');
       assert.ok(rec.committed, rec.reason);
     } finally {
@@ -138,7 +138,7 @@ describe('initializing a session repo', () => {
       const dir = join(parent, 'TICKET-1');
       await mkdir(dir, { recursive: true });
       await writeFile(join(dir, 'CHARTER.md'), '# Charter\n', 'utf8');
-      await writeFile(join(dir, 'HANSARD.md'), '# HANSARD\n', 'utf8');
+      await writeFile(join(dir, 'LOG.md'), '# LOG\n', 'utf8');
 
       const result = await initSessionRepo(dir, 'steve', 'guid-mono');
       assert.ok(result.committed, result.reason);
@@ -147,8 +147,8 @@ describe('initializing a session repo', () => {
 
       // no nested repo was created — the writ drop landed in the ONE parent repo
       assert.equal(existsSync(join(dir, '.git')), false);
-      const log = await capture(parent, ['log', '--oneline']);
-      assert.match(log, /writ drop: session guid-mono/);
+      const gitLog = await capture(parent, ['log', '--oneline']);
+      assert.match(gitLog, /writ drop: session guid-mono/);
     } finally {
       await rm(parent, { recursive: true, force: true });
     }
@@ -159,7 +159,7 @@ describe('initializing a session repo', () => {
     try {
       const dir = join(parent, 'ISO');
       await mkdir(dir, { recursive: true });
-      await writeFile(join(dir, 'HANSARD.md'), '# HANSARD\n', 'utf8');
+      await writeFile(join(dir, 'LOG.md'), '# LOG\n', 'utf8');
 
       const result = await initSessionRepo(dir, 'steve', 'guid-iso', undefined, { standalone: true });
       assert.ok(result.committed, result.reason);
@@ -191,8 +191,8 @@ describe('initializing a session repo', () => {
     try {
       const dir = join(parent, 'TICKET-2');
       await mkdir(dir, { recursive: true });
-      await writeFile(join(dir, 'HANSARD.md'), '# HANSARD\n', 'utf8');
-      await writeFile(join(dir, 'HANSARD.md.tmp'), 'half-written', 'utf8');
+      await writeFile(join(dir, 'LOG.md'), '# LOG\n', 'utf8');
+      await writeFile(join(dir, 'LOG.md.tmp'), 'half-written', 'utf8');
 
       const result = await initSessionRepo(dir, 'steve', 'guid-tmp');
       assert.ok(result.committed, result.reason);

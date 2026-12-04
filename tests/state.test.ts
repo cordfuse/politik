@@ -64,7 +64,7 @@ describe('suspension invariant', () => {
       suspension: {
         cause: 'CONSTITUTIONAL_CRISIS',
         since: base.updated_at,
-        record_ref: 'HANSARD.md#L482',
+        record_ref: 'LOG.md#L482',
         escalation_ref: 'escalations/2026-04-08-001.md',
       },
     });

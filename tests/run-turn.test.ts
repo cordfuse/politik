@@ -75,8 +75,8 @@ describe('the agent turn, end to end', { skip: platform() === 'win32' ? 'POSIX s
       assert.match(out, /motions\/adopt-standard\.md/, 'the agent-touched file was not detected');
 
       // The turn is on the record...
-      const hansard = await readFile(join(dir, 'HANSARD.md'), 'utf8');
-      assert.match(hansard, /MOTION_TABLED/, 'the turn was not recorded in the Hansard');
+      const log = await readFile(join(dir, 'LOG.md'), 'utf8');
+      assert.match(log, /MOTION_TABLED/, 'the turn was not recorded in the record');
 
       // ...the ledger measured it from the agent's JSON (1200 + 340 tokens)...
       const ledger = await readFile(join(dir, 'LEDGER.md'), 'utf8');

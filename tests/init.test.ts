@@ -54,7 +54,7 @@ describe('Writ Drop — success', () => {
   const files = fileMap(result.files);
 
   it('writes the session repo structure', () => {
-    for (const path of ['CHARTER.md', 'STATE.json', 'HANSARD.md', 'WRIT.md', 'LEDGER.md']) {
+    for (const path of ['CHARTER.md', 'STATE.json', 'LOG.md', 'WRIT.md', 'LEDGER.md']) {
       assert.ok(files.has(path), `missing ${path}`);
     }
     for (const dir of ['roles', 'actors', 'motions', 'escalations']) {
@@ -128,11 +128,11 @@ describe('Writ Drop — success', () => {
     assert.ok(parsed);
     assert.deepEqual(validateState(parsed), []);
     assert.equal(parsed.schema_version, '1.0.0');
-    assert.equal(parsed.hansard_head, null);
+    assert.equal(parsed.log_head, null);
   });
 
-  it('records the Writ Drop in the Hansard, attributed', () => {
-    const record = files.get('HANSARD.md') ?? '';
+  it('records the Writ Drop in the record, attributed', () => {
+    const record = files.get('LOG.md') ?? '';
     assert.match(record, /WRIT_DROP/);
     assert.match(record, /speaker-handle \(AUTHORITY\)/);
     assert.match(record, /2026-04-08T14:02:11Z/);
@@ -199,7 +199,7 @@ describe('Writ Drop — refusal', () => {
       charter_source: CHARTER.replace('  AUTHORITY: 1', '  AUTHORITY: 0'),
     });
     assert.ok(!result.ok);
-    const record = fileMap(result.files).get('HANSARD.md') ?? '';
+    const record = fileMap(result.files).get('LOG.md') ?? '';
     assert.match(record, /SESSION_INVALID/);
     assert.match(record, /never opened/);
     assert.match(record, /minimum_cast\.AUTHORITY/);

@@ -33,7 +33,7 @@ export type PromptStyle =
 export type AuthMode = 'oauth' | 'api_key' | 'aws';
 
 export interface AgentSpec {
-  /** Registry key. Stable; used in Charters and Hansard attribution. */
+  /** Registry key. Stable; used in Charters and record attribution. */
   readonly id: string;
   readonly label: string;
   readonly command: string;
@@ -220,7 +220,7 @@ export interface Invocation {
  * Build the headless invocation for an agent.
  *
  * Returns command and args separately, never a shell string. The prompt carries
- * a Charter, a Hansard excerpt and arbitrary session text; interpolating that
+ * a Charter, a record excerpt and arbitrary session text; interpolating that
  * into a shell would be an injection vector on every spawn. Callers must pass
  * this to a non-shell spawn.
  */
@@ -271,8 +271,8 @@ export interface PromptContext {
   readonly verbs: readonly Verb[];
   /** Protocol vocabulary name, e.g. parliamentary. */
   readonly protocol: string;
-  /** Recent Hansard, so a fresh agent has session context. */
-  readonly hansard_excerpt?: string;
+  /** Recent record, so a fresh agent has session context. */
+  readonly log_excerpt?: string;
   /** Standing Orders prose from the Charter. */
   readonly standing_orders?: string;
   /**
@@ -317,13 +317,13 @@ export const composePrompt = (context: PromptContext): string => {
     '',
   ];
 
-  if (context.hansard_excerpt !== undefined && context.hansard_excerpt.trim() !== '') {
+  if (context.log_excerpt !== undefined && context.log_excerpt.trim() !== '') {
     sections.push(
       '## Record so far',
       '',
-      'The Hansard is the session. You are stateless; this is your context.',
+      'The record is the session. You are stateless; this is your context.',
       '',
-      context.hansard_excerpt.trim(),
+      context.log_excerpt.trim(),
       '',
     );
   }
@@ -337,8 +337,8 @@ export const composePrompt = (context: PromptContext): string => {
     '',
     '- Commit your result. Uncommitted work does not exist.',
     '- Do not traverse above the working directory. Doing so is a Standing',
-    '  Orders violation, logged to the Hansard and escalated to the Speaker.',
-    '- **Do not write to HANSARD.md, STATE.json or LEDGER.md at all** — not even',
+    '  Orders violation, logged to the record and escalated to the Speaker.',
+    '- **Do not write to LOG.md, STATE.json or LEDGER.md at all** — not even',
     '  to append. The RECORD agent owns them exclusively, and writing to them is',
     '  a Standing Orders violation. Your work is recorded for you; state your',
     '  result in your reply and it will be entered in the record.',

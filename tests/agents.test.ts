@@ -116,7 +116,7 @@ describe('prompt injection format', () => {
     verbs: ['READ', 'WRITE', 'VOTE'],
     protocol: 'parliamentary',
     standing_orders: 'Destructive migrations require a Division.',
-    hansard_excerpt: '## 2026-04-08T14:00:00Z — WRIT_DROP\n\n**Actor:** speaker (AUTHORITY)',
+    log_excerpt: '## 2026-04-08T14:00:00Z — WRIT_DROP\n\n**Actor:** speaker (AUTHORITY)',
   });
 
   it('names the role, protocol and session', () => {
@@ -137,8 +137,8 @@ describe('prompt injection format', () => {
     assert.match(prompt, /Destructive migrations require a Division/);
   });
 
-  it('supplies the Hansard as context, since the agent is stateless', () => {
-    assert.match(prompt, /The Hansard is the session/);
+  it('supplies the record as context, since the agent is stateless', () => {
+    assert.match(prompt, /The record is the session/);
     assert.match(prompt, /WRIT_DROP/);
   });
 
@@ -151,15 +151,15 @@ describe('prompt injection format', () => {
   });
 
   it('forbids writing the record at all, not merely editing it', () => {
-    // A live agent read "do not edit the Hansard, it is append-only" as
+    // A live agent read "do not edit the record, it is append-only" as
     // permission to append, and committed its own entry. The rule must leave
     // no such reading available.
-    assert.match(prompt, /Do not write to HANSARD\.md, STATE\.json or LEDGER\.md at all/);
+    assert.match(prompt, /Do not write to LOG\.md, STATE\.json or LEDGER\.md at all/);
     assert.match(prompt, /not even\s+to append/);
     assert.match(prompt, /RECORD agent owns them exclusively/);
   });
 
-  it('omits the record section when there is no Hansard yet', () => {
+  it('omits the record section when there is no record yet', () => {
     const fresh = composePrompt({
       envelope: ENVELOPE,
       role: 'MEMBER',

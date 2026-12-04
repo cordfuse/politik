@@ -10,10 +10,10 @@ import {
   projectionEntry,
   resolveProvider,
 } from '../src/projection.ts';
-import { appendEntry } from '../src/hansard.ts';
+import { appendEntry } from '../src/log.ts';
 import type { ScmProvider } from '../src/scm.ts';
 
-const BASE = '# HANSARD\n\n---\n';
+const BASE = '# LOG\n\n---\n';
 const AT = '2026-04-08T14:00:00Z';
 
 const linked = (motion = 'motion-001', pr = 7): string =>
@@ -80,7 +80,7 @@ describe('provider resolution', () => {
 });
 
 describe('motion ↔ pull request', () => {
-  it('reads the link back off the Hansard', () => {
+  it('reads the link back off the record', () => {
     assert.equal(motionPr(linked(), 'motion-001'), 7);
   });
 

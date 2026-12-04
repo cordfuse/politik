@@ -52,7 +52,7 @@ export interface GitHubProviderOptions {
  * GitHub describes repository capability, and they are not the same axis.
  * The mapping is deliberately conservative — OPERATOR and MEMBER both receive
  * `push` because the Charter, not the SCM ACL, is what separates their verbs.
- * Governance is enforced in the Hansard; this is only the coarse outer gate.
+ * Governance is enforced in the record; this is only the coarse outer gate.
  */
 export const ROLE_PERMISSIONS: Readonly<Record<Role, string>> = Object.freeze({
   AUTHORITY: 'admin',
@@ -148,7 +148,7 @@ export class GitHubProvider implements ScmProvider {
   /**
    * Write files as a single commit via the git data API: blobs -> tree ->
    * commit -> ref update. One commit for the whole file set, because a Writ
-   * Drop that lands as eight separate commits is eight Hansard-visible events
+   * Drop that lands as eight separate commits is eight record-visible events
    * for one governance act.
    */
   async commit(message: string, files: readonly FileWrite[]): Promise<CommitRef> {

@@ -9,7 +9,7 @@
  *       -> session pauses
  *       -> Speaker commits ruling
  *       -> session resumes
- *       -> ruling recorded permanently in Hansard
+ *       -> ruling recorded permanently in record
  *
  * Pure, like the initializer: this module produces the files and the next state,
  * and the caller commits them. Notification is the caller's job too — it is an
@@ -25,7 +25,7 @@
  */
 
 import type { Role } from './canon.ts';
-import { RECORD_TYPES, appendEntry, type HansardEntry } from './hansard.ts';
+import { RECORD_TYPES, appendEntry, type RecordEntry } from './log.ts';
 import type { FileWrite } from './scm.ts';
 import { createState, type SessionStateFile } from './state.ts';
 
@@ -60,7 +60,7 @@ export interface EscalationResult {
   /** SUSPENDED, cause POINT_OF_ORDER. */
   readonly state: SessionStateFile;
   readonly files: readonly FileWrite[];
-  readonly hansard_entry: HansardEntry;
+  readonly log_entry: RecordEntry;
   /** Message body for the Speaker notification. The caller delivers it. */
   readonly notification: string;
 }
@@ -88,8 +88,8 @@ export class EscalationError extends Error {
 
 export const fileEscalation = (
   input: EscalationInput,
-  hansard: string,
-): EscalationResult & { readonly hansard: string } => {
+  log: string,
+): EscalationResult & { readonly log: string } => {
   // A protocol that declares no escalation has no mechanism to resolve a Point
   // of Order (ADR-0006). Refusing to raise one is what makes a Darwinist chamber
   // behave like one: the decision stands, and a dissenting actor exits.
@@ -128,7 +128,7 @@ export const fileEscalation = (
     protocol: input.state.protocol,
     state: 'SUSPENDED',
     quorum: input.state.quorum,
-    hansard_head: input.state.hansard_head,
+    log_head: input.state.log_head,
     updated_at: input.at,
     suspension: {
       cause: 'POINT_OF_ORDER',
@@ -138,7 +138,7 @@ export const fileEscalation = (
     },
   });
 
-  const hansard_entry: HansardEntry = {
+  const log_entry: RecordEntry = {
     type: 'POINT_OF_ORDER',
     at: input.at,
     actor: input.actor,
@@ -168,9 +168,9 @@ export const fileEscalation = (
     ruling_path,
     state,
     files: [{ path: escalation_path, content: document }],
-    hansard_entry,
+    log_entry,
     notification,
-    hansard: appendEntry(hansard, hansard_entry),
+    log: appendEntry(log, log_entry),
   };
 };
 
@@ -206,7 +206,7 @@ export interface RulingResult {
   /** CONVENED — the suspension is lifted. */
   readonly state: SessionStateFile;
   readonly files: readonly FileWrite[];
-  readonly hansard: string;
+  readonly log: string;
 }
 
 /**
@@ -219,7 +219,7 @@ export interface RulingResult {
  *  - The session must actually be suspended for a Point of Order. Resuming a
  *    session suspended by a *different* cause would silently discard that cause.
  */
-export const commitRuling = (input: RulingInput, hansard: string): RulingResult => {
+export const commitRuling = (input: RulingInput, log: string): RulingResult => {
   if (input.role !== 'AUTHORITY') {
     throw new RulingError(
       `only AUTHORITY may rule on a Point of Order — ${input.actor} is ${input.role}`,
@@ -256,7 +256,7 @@ export const commitRuling = (input: RulingInput, hansard: string): RulingResult 
     protocol: input.state.protocol,
     state: 'CONVENED',
     quorum: input.state.quorum,
-    hansard_head: input.state.hansard_head,
+    log_head: input.state.log_head,
     updated_at: input.at,
     suspension: null,
   });
@@ -265,7 +265,7 @@ export const commitRuling = (input: RulingInput, hansard: string): RulingResult 
     ruling_path,
     state,
     files: [{ path: ruling_path, content: document }],
-    hansard: appendEntry(hansard, {
+    log: appendEntry(log, {
       type: 'RULING',
       at: input.at,
       actor: input.actor,
@@ -300,7 +300,7 @@ export interface FaultInput {
  * Render a SESSION_FAULT record in the shape RUNTIME.md specifies.
  * Critical faults (PATH_C) use the SESSION_FAULT_CRITICAL type.
  */
-export const faultEntry = (input: FaultInput): HansardEntry => ({
+export const faultEntry = (input: FaultInput): RecordEntry => ({
   type:
     input.resolution_path === 'PATH_C'
       ? RECORD_TYPES.SESSION_FAULT_CRITICAL

@@ -151,7 +151,7 @@ describe('null transport', () => {
 });
 
 describe('transport is never authoritative', () => {
-  it('publishing does not touch the Hansard or state', async () => {
+  it('publishing does not touch the record or state', async () => {
     const dir = await scratch();
     try {
       await new GitTransport({ dir }).publish(envelope());

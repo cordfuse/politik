@@ -70,7 +70,7 @@ import {
 } from './protocol.ts';
 import { reviewIntegrity } from './integrity.ts';
 import { checkTermination, isTerminationPolicy, lastStanding, prorogue, type Trigger } from './prorogation.ts';
-import { RECORD_TYPES, appendEntry, parseEntries } from './hansard.ts';
+import { RECORD_TYPES, appendEntry, parseEntries } from './log.ts';
 import type { FileWrite } from './scm.ts';
 
 /**
@@ -130,7 +130,7 @@ Usage
   politik motion link --motion <id> --pr <n> [--url <u>]
   politik ledger [--dir <dir>]
   politik status [--dir <dir>] [--json]
-  politik hansard [--dir <dir>]           # the record, in the protocol's vocabulary
+  politik log [--dir <dir>]           # the record, in the protocol's vocabulary
   politik integrity [--dir <dir>]         # scan the record for bad-faith patterns
   politik prorogue [--dir <dir>] --actor <handle> --role <ROLE> --trigger <TRIGGER>
   politik standings [--dir <dir>] [--by win-loss|survival]   # score a competitive protocol
@@ -163,7 +163,7 @@ Commands
   motion      Bind a Motion to a pull request so Assent can enact it.
   ledger      Total the session's measured cost.
   status      Read STATE.json and summarise the proceeding.
-  prorogue    Close a proceeding permanently and seal the Hansard.
+  prorogue    Close a proceeding permanently and seal the record.
   standings   Score a competitive protocol from the record (win-loss or survival).
   pair        Pair the next round of MATCHes by format (swiss, round-robin, single-elim).
   match       Report a MATCH result, or list the bracket.
@@ -198,7 +198,7 @@ const flushOutput = (lines: ReadonlyArray<readonly ['out' | 'err', string]>): vo
  * a default downstream. Governance-critical commands (Division, actors) already
  * reject a bad role in their pure layer; this guards the record-writing commands
  * that only carry the role as attribution, so a garbage string never reaches the
- * immutable Hansard.
+ * immutable record.
  */
 const badRole = (value: string | undefined): boolean => value !== undefined && !isRole(value);
 
@@ -485,8 +485,8 @@ const cmdRemote = async (argv: readonly string[]): Promise<number> => {
 
 /** The Speaker named on the WRIT_DROP entry. */
 const writDropSpeaker = async (dir: string): Promise<string | null> => {
-  const hansard = (await readIfPresent(join(dir, 'HANSARD.md'))) ?? '';
-  for (const entry of parseEntries(hansard)) {
+  const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
+  for (const entry of parseEntries(log)) {
     if (entry.type === RECORD_TYPES.WRIT_DROP) return entry.actor;
   }
   return null;
@@ -588,7 +588,7 @@ const awaitSpeaker = async (
 
   const interactive = process.stdin.isTTY === true;
   if (isSpeakerAtTerminal(process.env, interactive)) {
-    out(`Constitutional act — this will be permanently recorded in the Hansard:`);
+    out(`Constitutional act — this will be permanently recorded in the log:`);
     out(`  ${summary}`);
     const typed = await askSpeaker(`Type "${act}" to confirm: `);
     if (typed === act) return null;
@@ -678,7 +678,7 @@ const cmdConfirm = async (argv: readonly string[]): Promise<number> => {
     }
   }
 
-  out(`Constitutional act — this will be permanently recorded in the Hansard:`);
+  out(`Constitutional act — this will be permanently recorded in the log:`);
   out(`  ${pending.summary}`);
   out(`  command:       politik ${pending.act} ${withDir(pending.argv, sessionDir).join(' ')}`);
   out(`  requested via: ${pending.requested_via} at ${pending.requested_at}`);
@@ -906,7 +906,7 @@ const cmdInit = async (argv: readonly string[]): Promise<number> => {
       err(`  ${issue.field}: ${issue.message}${rule}`);
     }
     err('');
-    err(`The refusal is on the record in ${join(dir, 'HANSARD.md')}`);
+    err(`The refusal is on the record in ${join(dir, 'LOG.md')}`);
     return EXIT.REFUSED;
   }
 
@@ -965,15 +965,15 @@ const asTerm = (protocol: Protocol | null, canon: string): string =>
 const loadSession = async (dir: string) => {
   const stateRaw = await readIfPresent(join(dir, 'STATE.json'));
   const state = stateRaw === null ? null : parseState(stateRaw);
-  const hansard = (await readIfPresent(join(dir, 'HANSARD.md'))) ?? '';
+  const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
   const charterRaw = await readIfPresent(join(dir, 'CHARTER.md'));
   const charter = charterRaw === null ? null : parseCharter(charterRaw);
-  return { state, hansard, charter: charter?.ok === true ? charter.charter : null };
+  return { state, log, charter: charter?.ok === true ? charter.charter : null };
 };
 
 /** The Charter fingerprint recorded on the WRIT_DROP entry, or null if none. */
-const writDropFingerprint = (hansard: string): string | null => {
-  for (const entry of parseEntries(hansard)) {
+const writDropFingerprint = (log: string): string | null => {
+  for (const entry of parseEntries(log)) {
     if (entry.type === RECORD_TYPES.WRIT_DROP) {
       return entry.fields['Charter SHA256'] ?? null;
     }
@@ -1000,8 +1000,8 @@ const immutableCharterViolation = async (
 ): Promise<string | null> => {
   const protocol = await sessionProtocol(protocolName);
   if (protocol === null || allowsCharterAmendment(protocol)) return null;
-  const hansard = (await readIfPresent(join(dir, 'HANSARD.md'))) ?? '';
-  const recorded = writDropFingerprint(hansard);
+  const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
+  const recorded = writDropFingerprint(log);
   if (recorded === null) return null;
   const current = await readIfPresent(join(dir, 'CHARTER.md'));
   if (current === null) return null;
@@ -1040,9 +1040,9 @@ const readInstructionFiles = async (
  * ADR-0010 (no fingerprint to compare against).
  */
 const instructionsViolation = async (dir: string): Promise<string | null> => {
-  const hansard = (await readIfPresent(join(dir, 'HANSARD.md'))) ?? '';
+  const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
   let recorded: string | null = null;
-  for (const entry of parseEntries(hansard)) {
+  for (const entry of parseEntries(log)) {
     if (entry.type === RECORD_TYPES.WRIT_DROP) { recorded = entry.fields['Instructions SHA256'] ?? null; break; }
   }
   if (recorded === null) return null;
@@ -1066,14 +1066,14 @@ const instructionsViolation = async (dir: string): Promise<string | null> => {
 const UNGUARDED_COMMANDS: ReadonlySet<string | undefined> = new Set([
   undefined, '-h', '--help', 'help', 'version', '--version',
   'new', 'scaffold', 'init', 'doctor', 'protocol', 'validate',
-  'status', 'hansard', 'ledger', 'integrity', 'pending', 'reject',
+  'status', 'log', 'ledger', 'integrity', 'pending', 'reject',
   'registry', 'cascade', 'standings',
   'remote', 'join', 'sync',
 ]);
 
 /** Read-only commands that catch up with a shared record first (ADR-0011 §2). */
 const REFRESH_BEFORE: ReadonlySet<string | undefined> = new Set([
-  'status', 'hansard', 'ledger', 'integrity', 'standings',
+  'status', 'log', 'ledger', 'integrity', 'standings',
 ]);
 
 /** Governance commands not retried on a rejected push: re-running them has effects. */
@@ -1103,7 +1103,7 @@ const charterIsIntact = async (dir: string, protocolName: string): Promise<boole
 /**
  * Atomic file write: land a complete temp file, then rename it over the target.
  *
- * The Hansard is the immutable record — the whole point of Politik — and a
+ * The record is the immutable record — the whole point of Politik — and a
  * half-written record is worse than none. A plain writeFile opens with O_TRUNC:
  * an interrupt between the truncate and the write (SIGPIPE from a closed `| head`,
  * Ctrl-C, SIGTERM, a crash) leaves the file at zero bytes, and the operator has
@@ -1118,8 +1118,8 @@ const atomicWrite = async (path: string, content: string): Promise<void> => {
   await rename(tmp, path);
 };
 
-const writeHansard = (dir: string, hansard: string) =>
-  atomicWrite(join(dir, 'HANSARD.md'), hansard);
+const writeLog = (dir: string, log: string) =>
+  atomicWrite(join(dir, 'LOG.md'), log);
 
 const writeState = (dir: string, state: SessionStateFile) =>
   atomicWrite(join(dir, 'STATE.json'), serializeState(state));
@@ -1181,7 +1181,7 @@ const commitAct = async (
   // ADR-0011 §5: a confirmed act is signed with the confirming person's key when
   // the Charter requires it, so confirmation cannot be forged without that key.
   const sign = confirmedBy !== null && (await charterRequiresSignedConfirmations(dir));
-  const paths = ['HANSARD.md', 'STATE.json', 'LEDGER.md', '.politik/LEDGER.md', ...extra];
+  const paths = ['LOG.md', 'STATE.json', 'LEDGER.md', '.politik/LEDGER.md', ...extra];
   const result = await commitRecord(dir, `${message}\n\n${provenanceTrailers(via, confirmedBy, operator)}`, paths, undefined, { sign });
   if (sign && !result.committed && result.reason === 'signing failed') {
     // The act must not survive unsigned (ADR-0011 §5): put every record file back
@@ -1204,9 +1204,9 @@ const commitAct = async (
  * configuration — for SSH signatures, `gpg.ssh.allowedSignersFile`.
  */
 const unverifiedConfirmations = async (dir: string): Promise<readonly string[]> => {
-  const log = await gitx(dir, ['log', '--format=%H%x09%G?%x09%(trailers:key=Politik-Confirmed-By,valueonly,separator=%x2C)', '--', '.']);
-  if (log.code !== 0 || log.out === '') return [];
-  return log.out.split('\n')
+  const gitLog = await gitx(dir, ['log', '--format=%H%x09%G?%x09%(trailers:key=Politik-Confirmed-By,valueonly,separator=%x2C)', '--', '.']);
+  if (gitLog.code !== 0 || gitLog.out === '') return [];
+  return gitLog.out.split('\n')
     .map((line) => line.split('\t'))
     .filter(([, status, confirmed]) => (confirmed ?? '').trim() !== '' && status !== 'G' && status !== 'U')
     .map(([sha]) => sha ?? '');
@@ -1258,9 +1258,9 @@ const applyProjection = async (
   dir: string,
   act: string,
   result: { projected: boolean; detail: string; ref: string | null },
-  hansard: string,
+  log: string,
 ): Promise<string> => {
-  await writeHansard(dir, appendEntry(hansard, projectionEntry(act, result, nowStamp())));
+  await writeLog(dir, appendEntry(log, projectionEntry(act, result, nowStamp())));
   return `  ${result.projected ? 'projected' : 'not projected'} — ${result.detail}`;
 };
 
@@ -1278,7 +1278,7 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
   });
 
   const dir = values.dir ?? '.';
-  const { state, hansard, charter } = await loadSession(dir);
+  const { state, log, charter } = await loadSession(dir);
   if (state === null || charter === null) {
     err(`division: ${dir} is not a session repo`);
     return EXIT.USAGE;
@@ -1298,12 +1298,12 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
         role: (values.role ?? 'OPERATOR') as never,
         reviewers: (values.reviewers ?? '').split(',').filter((r) => r.length > 0),
         state,
-      }, hansard);
-      await writeHansard(dir, result.hansard);
+      }, log);
+      await writeLog(dir, result.log);
       const { provider } = resolveProvider({ repo: values.repo, token: values.token });
       const reviewers = (values.reviewers ?? '').split(',').filter((r) => r.length > 0);
-      const projected = await projectDivision(provider, result.hansard, values.motion, reviewers);
-      const projMsg = await applyProjection(dir, `DIVISION_CALLED ${values.motion}`, projected, result.hansard);
+      const projected = await projectDivision(provider, result.log, values.motion, reviewers);
+      const projMsg = await applyProjection(dir, `DIVISION_CALLED ${values.motion}`, projected, result.log);
 
       const rec = await commitAct(dir, `DIVISION_CALLED — ${values.motion}`);
       out(`${asTerm(protocol, 'DIVISION')} called on ${values.motion}`);
@@ -1320,8 +1320,8 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
         motion: values.motion, at: nowStamp(), actor: values.actor,
         role: (values.role ?? 'OPERATOR') as never,
         vote: values.vote.toUpperCase() as Vote, state,
-      }, hansard);
-      await writeHansard(dir, result.hansard);
+      }, log);
+      await writeLog(dir, result.log);
       const rec = await commitAct(dir, `VOTE_CAST — ${values.actor} on ${values.motion}`);
       out(`${asTerm(protocol, 'VOTE')} recorded — ${values.actor}: ${values.vote.toUpperCase()}`);
       reportCommit(rec);
@@ -1329,16 +1329,16 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
     }
 
     if (verb === 'tally') {
-      if (!divisionCalled(hansard, values.motion)) {
+      if (!divisionCalled(log, values.motion)) {
         err(`division refused: no Division has been called on ${values.motion}`);
         return EXIT.REFUSED;
       }
-      if (divisionDecided(hansard, values.motion)) {
+      if (divisionDecided(log, values.motion)) {
         err(`division refused: the Division on ${values.motion} is already decided — its outcome is on the record`);
         return EXIT.REFUSED;
       }
       const outcome = tallyDivision(
-        hansard, values.motion, charter.session.quorum, null, charter.mechanics.resolution,
+        log, values.motion, charter.session.quorum, null, charter.mechanics.resolution,
       );
 
       // A tie with quorum is a DEADLOCK, not a rejection (ADR-0004 Proposal 4):
@@ -1346,8 +1346,8 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
       // break rather than silently recording a loss. Only genuine ties suspend;
       // a majority either way falls through to the ordinary outcome below.
       if (!outcome.carried && outcome.ayes === outcome.noes && outcome.quorum_met) {
-        const deadlock = suspendForDeadlock(outcome, nowStamp(), state, hansard);
-        await writeHansard(dir, deadlock.hansard);
+        const deadlock = suspendForDeadlock(outcome, nowStamp(), state, log);
+        await writeLog(dir, deadlock.log);
         await writeState(dir, deadlock.state);
         await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'OPERATOR') as never, `DEADLOCK ${values.motion}`);
         const rec = await commitAct(dir, `DEADLOCK — ${values.motion}`);
@@ -1359,10 +1359,10 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
       }
 
       const result = recordOutcome(outcome, nowStamp(), values.actor ?? 'RECORD',
-        (values.role ?? 'OPERATOR') as never, hansard);
+        (values.role ?? 'OPERATOR') as never, log);
       // exit: elimination culls the losing side (ADR-0007). The outcome is
       // recorded first, then the cull it triggers, so the record reads in order.
-      let doc = result.hansard;
+      let doc = result.log;
       const eliminated = cull(doc, values.motion, charter.mechanics.exit, nowStamp());
       for (const entry of eliminated) doc = appendEntry(doc, entry);
 
@@ -1376,7 +1376,7 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
           { at: nowStamp(), actor: 'RECORD', role: 'OPERATOR' as never, trigger, state, summary },
           doc,
         );
-        doc = end.hansard;
+        doc = end.log;
         await writeState(dir, end.state);
         terminationMsg = msg;
       };
@@ -1397,7 +1397,7 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
         );
       }
 
-      await writeHansard(dir, doc);
+      await writeLog(dir, doc);
       await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'OPERATOR') as never,
         `${outcome.carried ? 'MOTION_CARRIED' : 'MOTION_REJECTED'} ${values.motion}`);
       const rec = await commitAct(dir, `${outcome.carried ? 'MOTION_CARRIED' : 'MOTION_REJECTED'} — ${values.motion}`);
@@ -1410,7 +1410,7 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
         out(`  eliminated ${eliminated.length}: ${eliminated.map((e) => e.fields?.['Actor affected']).join(', ')}`);
       }
       if (terminationMsg !== null) {
-        out(`  TERMINATED — ${terminationMsg} — the Hansard is sealed`);
+        out(`  TERMINATED — ${terminationMsg} — the record is sealed`);
       }
       reportCommit(rec);
       return outcome.carried ? EXIT.OK : EXIT.REFUSED;
@@ -1424,9 +1424,9 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
       if (decision !== 'carry' && decision !== 'reject') {
         err('division break: --decide must be carry or reject'); return EXIT.USAGE;
       }
-      const result = breakDeadlock(values.motion, decision, nowStamp(), values.actor, state, hansard,
+      const result = breakDeadlock(values.motion, decision, nowStamp(), values.actor, state, log,
         charter.session.quorum, charter.mechanics.resolution);
-      await writeHansard(dir, result.hansard);
+      await writeLog(dir, result.log);
       await writeState(dir, result.state);
       await logAct(dir, values.actor, 'AUTHORITY' as never, `DEADLOCK_BROKEN ${values.motion} ${decision}`);
       const rec = await commitAct(dir, `DEADLOCK_BROKEN — ${values.motion} ${decision}`);
@@ -1457,7 +1457,7 @@ const cmdAssent = async (argv: readonly string[]): Promise<number> => {
   });
 
   const dir = values.dir ?? '.';
-  const { state, hansard, charter } = await loadSession(dir);
+  const { state, log, charter } = await loadSession(dir);
   if (state === null || charter === null) { err(`assent: ${dir} is not a session repo`); return EXIT.USAGE; }
   if (!(await charterIsIntact(dir, charter.protocol))) return EXIT.REFUSED;
   if (values.motion === undefined || values.actor === undefined) {
@@ -1468,14 +1468,14 @@ const cmdAssent = async (argv: readonly string[]): Promise<number> => {
   if (gated !== null) return gated;
 
   try {
-    const outcome = tallyDivision(hansard, values.motion, charter.session.quorum);
+    const outcome = tallyDivision(log, values.motion, charter.session.quorum);
     const result = grantAssent({
       motion: values.motion, at: nowStamp(), actor: values.actor,
       role: (values.role ?? 'AUTHORITY') as never,
       assent_role: charter.session.assent, outcome, state,
-      veto_outstanding: vetoOutstanding(hansard, values.motion),
-    }, hansard);
-    await writeHansard(dir, result.hansard);
+      veto_outstanding: vetoOutstanding(log, values.motion),
+    }, log);
+    await writeLog(dir, result.log);
     await writeState(dir, result.state);
 
     // ADR-0004 defines ASSENT as merging the Motion. This is where the decision
@@ -1483,9 +1483,9 @@ const cmdAssent = async (argv: readonly string[]): Promise<number> => {
     // changed nothing.
     const { provider } = resolveProvider({ repo: values.repo, token: values.token });
     const merged = await projectAssent(
-      provider, result.hansard, values.motion, charter.session.merge_strategy,
+      provider, result.log, values.motion, charter.session.merge_strategy,
     );
-    const projMsg = await applyProjection(dir, `ASSENT ${values.motion}`, merged, result.hansard);
+    const projMsg = await applyProjection(dir, `ASSENT ${values.motion}`, merged, result.log);
 
     await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'AUTHORITY') as never, `ASSENT ${values.motion}`);
     const rec = await commitAct(dir, `ASSENT_GRANTED — ${values.motion} enacted`);
@@ -1514,7 +1514,7 @@ const cmdCrisis = async (argv: readonly string[]): Promise<number> => {
   });
 
   const dir = values.dir ?? '.';
-  const { state, hansard, charter } = await loadSession(dir);
+  const { state, log, charter } = await loadSession(dir);
   if (state === null || charter === null) {
     err(`crisis: ${dir} is not a session repo`);
     return EXIT.USAGE;
@@ -1537,8 +1537,8 @@ const cmdCrisis = async (argv: readonly string[]): Promise<number> => {
         witness: charter.governance.witness_council.enabled
           ? { ...charter.governance.witness_council, can_file: 'CONSTITUTIONAL_CRISIS' as const }
           : null,
-      }, hansard);
-      await writeHansard(dir, result.hansard);
+      }, log);
+      await writeLog(dir, result.log);
       await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'OPERATOR') as never, `CRISIS_FILED against ${values.against}`);
       const rec = await commitAct(dir, `CONSTITUTIONAL_CRISIS_FILED — ${values.actor}`);
       out(`CRISIS FILED by ${values.actor} against ${values.against}`);
@@ -1547,7 +1547,7 @@ const cmdCrisis = async (argv: readonly string[]): Promise<number> => {
       // The Charter's own declaration, not a hardcoded default. Until these
       // were parsed, a Speaker could declare a Witness Council and get nothing.
       const check = checkCapture(
-        result.hansard,
+        result.log,
         operators,
         charter.governance.witness_council.enabled
           ? { ...charter.governance.witness_council, can_file: 'CONSTITUTIONAL_CRISIS' as const }
@@ -1555,8 +1555,8 @@ const cmdCrisis = async (argv: readonly string[]): Promise<number> => {
         { ...charter.governance.consensus_suspension, resume_requires: 'external_review' as const },
       );
       if (check.triggered) {
-        const suspended = suspendForCrisis(check, nowStamp(), state, result.hansard);
-        await writeHansard(dir, suspended.hansard);
+        const suspended = suspendForCrisis(check, nowStamp(), state, result.log);
+        await writeLog(dir, suspended.log);
         await writeState(dir, suspended.state);
         const sealed = await commitAct(dir, 'CONSTITUTIONAL_CRISIS — session suspended');
         out(`  ${check.reason}`);
@@ -1572,7 +1572,7 @@ const cmdCrisis = async (argv: readonly string[]): Promise<number> => {
 
     if (verb === 'check') {
       const check = checkCapture(
-        hansard,
+        log,
         operators,
         charter.governance.witness_council.enabled
           ? { ...charter.governance.witness_council, can_file: 'CONSTITUTIONAL_CRISIS' as const }
@@ -1595,8 +1595,8 @@ const cmdCrisis = async (argv: readonly string[]): Promise<number> => {
         at: nowStamp(), reviewer: values.reviewer, accused: values.accused,
         ruling: ((values.ruling ?? 'UPHELD').toUpperCase()) as CrisisRuling,
         reasons: values.reasons, state,
-      }, hansard);
-      await writeHansard(dir, result.hansard);
+      }, log);
+      await writeLog(dir, result.log);
       await writeState(dir, result.state);
       await logAct(dir, values.reviewer ?? 'RECORD', 'OBSERVER' as never, `CRISIS_RULING ${values.ruling?.toUpperCase() ?? 'UPHELD'}`);
       const rec = await commitAct(dir, `CONSTITUTIONAL_CRISIS_RULING — ${values.ruling?.toUpperCase() ?? 'UPHELD'}`);
@@ -1624,18 +1624,18 @@ const cmdHeartbeat = async (argv: readonly string[]): Promise<number> => {
     options: { dir: { type: 'string' }, suspend: { type: 'boolean' } },
   });
   const dir = values.dir ?? '.';
-  const { state, hansard, charter } = await loadSession(dir);
+  const { state, log, charter } = await loadSession(dir);
   if (state === null || charter === null) { err(`heartbeat: ${dir} is not a session repo`); return EXIT.USAGE; }
 
-  const check = checkHeartbeat(hansard, charter.session.heartbeat_timeout_hours, nowStamp());
+  const check = checkHeartbeat(log, charter.session.heartbeat_timeout_hours, nowStamp());
   out(check.stale ? 'STALE' : 'beating');
   out(`  last beat  ${check.last_beat ?? 'none'}`);
   out(`  ${check.reason}`);
 
   if (check.stale && values.suspend === true) {
     try {
-      const result = markStale(check, nowStamp(), state, hansard);
-      await writeHansard(dir, result.hansard);
+      const result = markStale(check, nowStamp(), state, log);
+      await writeLog(dir, result.log);
       await writeState(dir, result.state);
       const rec = await commitAct(dir, 'SESSION_STALE — heartbeat window elapsed');
       out(`  session marked STALE — resumable, nothing lost (stale_action: ${charter.session.stale_action})`);
@@ -1662,13 +1662,13 @@ const cmdSnapshot = async (argv: readonly string[]): Promise<number> => {
     },
   });
   const dir = values.dir ?? '.';
-  const { state, hansard, charter } = await loadSession(dir);
+  const { state, log, charter } = await loadSession(dir);
   if (state === null || charter === null) { err(`snapshot: ${dir} is not a session repo`); return EXIT.USAGE; }
   // A checkpoint records live business (completed/in-flight/pending) so a STALE
   // sitting can resume from it — meaningless on a sealed or dead session, and
-  // appending to a Hansard prorogation sealed would break the seal.
+  // appending to a record prorogation sealed would break the seal.
   if (state.state === 'PROROGUED' || state.state === 'INVALID') {
-    err(`snapshot refused: the session is ${state.state} — its Hansard is sealed`);
+    err(`snapshot refused: the session is ${state.state} — its record is sealed`);
     return EXIT.REFUSED;
   }
 
@@ -1684,9 +1684,9 @@ const cmdSnapshot = async (argv: readonly string[]): Promise<number> => {
     max_cost_usd: charter.session.endurance.max_cost_usd,
     motions: spent.rows,
     max_motions: charter.session.endurance.max_motions,
-  }, nowStamp(), state, hansard);
+  }, nowStamp(), state, log);
 
-  await writeHansard(dir, result.hansard);
+  await writeLog(dir, result.log);
   const rec = await commitAct(dir, 'STATE_SNAPSHOT');
   out('STATE_SNAPSHOT committed');
   out(`  spent $${spent.cost_usd.toFixed(4)} over ${spent.rows} act(s)`);
@@ -1703,17 +1703,17 @@ const cmdResume = async (argv: readonly string[]): Promise<number> => {
   const dir = values.dir ?? '.';
   if (values.actor === undefined) { err('resume: --actor is required'); return EXIT.USAGE; }
 
-  const { state, hansard } = await loadSession(dir);
+  const { state, log } = await loadSession(dir);
   if (state === null) { err(`resume: ${dir} is not a session repo`); return EXIT.USAGE; }
 
   try {
-    const result = resume(nowStamp(), values.actor, state, hansard);
-    await writeHansard(dir, result.hansard);
+    const result = resume(nowStamp(), values.actor, state, log);
+    await writeLog(dir, result.log);
     await writeState(dir, result.state);
     const rec = await commitAct(dir, 'SESSION_RESUMED');
     out('RESUMED — the sitting continues');
-    const snap = lastSnapshot(result.hansard);
-    out(snap === null ? '  no snapshot; agents resume from the Hansard' : '  agents resume from the last STATE_SNAPSHOT');
+    const snap = lastSnapshot(result.log);
+    out(snap === null ? '  no snapshot; agents resume from the record' : '  agents resume from the last STATE_SNAPSHOT');
     reportCommit(rec);
     return EXIT.OK;
   } catch (error) {
@@ -1737,7 +1737,7 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
   });
 
   const dir = values.dir ?? '.';
-  const { state, hansard, charter } = await loadSession(dir);
+  const { state, log, charter } = await loadSession(dir);
   if (state === null || charter === null) {
     err(`actor: ${dir} is not a session repo`);
     return EXIT.USAGE;
@@ -1748,7 +1748,7 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
 
   if (verb === 'list') {
     const protocol = await sessionProtocol(charter.protocol);
-    const held = seats(hansard);
+    const held = seats(log);
     if (held.length === 0) out('no actors seated');
     for (const seat of held) out(`  ${asRoleTerm(protocol, seat.role).padEnd(16)} ${seat.actor}`);
     return EXIT.OK;
@@ -1769,8 +1769,8 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
     // write STATE.json and return here rather than falling through the shared tail.
     if (verb === 'dispute') {
       if (values.grounds === undefined) { err('actor dispute: --grounds is required'); return EXIT.USAGE; }
-      const disputed = disputeExit(nowStamp(), by.actor, values.grounds, state, hansard);
-      await writeHansard(dir, disputed.hansard);
+      const disputed = disputeExit(nowStamp(), by.actor, values.grounds, state, log);
+      await writeLog(dir, disputed.log);
       await writeState(dir, disputed.state);
       await logAct(dir, by.actor, by.role, `EXIT_DISPUTED ${by.actor}`);
       const rec = await commitAct(dir, `EXIT_DISPUTED — ${by.actor}`);
@@ -1789,8 +1789,8 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
       if (ruling !== 'UPHELD' && ruling !== 'REVERSED') {
         err('actor reinstate: --ruling must be UPHELD or REVERSED'); return EXIT.USAGE;
       }
-      const resolved = resolveDispute(nowStamp(), by.actor, ruling, values.subject, state, hansard);
-      await writeHansard(dir, resolved.hansard);
+      const resolved = resolveDispute(nowStamp(), by.actor, ruling, values.subject, state, log);
+      await writeLog(dir, resolved.log);
       await writeState(dir, resolved.state);
       await logAct(dir, by.actor, by.role, `EXIT_RULING ${ruling} ${values.subject}`);
       const rec = await commitAct(dir, `EXIT_RULING — ${ruling} on ${values.subject}`);
@@ -1800,21 +1800,21 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
       return EXIT.OK;
     }
 
-    let result: { hansard: string } | null = null;
+    let result: { log: string } | null = null;
     let message = '';
 
     if (verb === 'hire') {
       if (values.subject === undefined || values.seat === undefined) {
         err('actor hire: --subject and --seat are required'); return EXIT.USAGE;
       }
-      result = hire({ ...by, subject: values.subject, seat: values.seat as never, reason: values.reason ?? 'seated' }, hansard);
+      result = hire({ ...by, subject: values.subject, seat: values.seat as never, reason: values.reason ?? 'seated' }, log);
       message = `HIRED ${values.subject} as ${asRoleTerm(protocol, values.seat)}`;
     } else if (verb === 'promote' || verb === 'demote') {
       if (values.subject === undefined || values.to === undefined) {
         err(`actor ${verb}: --subject and --to are required`); return EXIT.USAGE;
       }
       const move = verb === 'promote' ? promote : demote;
-      result = move({ ...by, subject: values.subject, to: values.to as never, reason: values.reason ?? '' }, hansard);
+      result = move({ ...by, subject: values.subject, to: values.to as never, reason: values.reason ?? '' }, log);
       message = `${verb.toUpperCase()}D ${values.subject} to ${asRoleTerm(protocol, values.to)}`;
     } else if (verb === 'exit') {
       if (values.subject === undefined || values.type === undefined) {
@@ -1823,25 +1823,25 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
       result = exitActor({
         ...by, subject: values.subject, exit_type: values.type as ExitType,
         reason: values.reason ?? '',
-      }, hansard);
+      }, log);
       message = `EXITED ${values.subject} — ${values.type}`;
     } else if (verb === 'veto') {
       if (values.motion === undefined) { err('actor veto: --motion is required'); return EXIT.USAGE; }
       result = veto({
         ...by, motion: values.motion, reason: values.reason ?? '',
         domain_veto: charter.domain_veto,
-      }, hansard);
+      }, log);
       message = `VETO EXERCISED against ${values.motion}`;
     } else if (verb === 'spawn') {
       if (values.child === undefined) { err('actor spawn: --child is required'); return EXIT.USAGE; }
-      result = spawnChild({ ...by, child: values.child, mandate: values.mandate ?? '' }, hansard);
+      result = spawnChild({ ...by, child: values.child, mandate: values.mandate ?? '' }, log);
       message = `REFERRED to committee ${values.child}`;
     } else {
       err(`actor: unknown verb "${verb ?? ''}" — expected hire | promote | demote | exit | veto | spawn | dispute | reinstate | list`);
       return EXIT.USAGE;
     }
 
-    await writeHansard(dir, result.hansard);
+    await writeLog(dir, result.log);
     await logAct(dir, by.actor, by.role as never, message);
     const rec = await commitAct(dir, `${message} — by ${by.actor}`);
     out(message);
@@ -1887,7 +1887,7 @@ const cmdEscalate = async (argv: readonly string[]): Promise<number> => {
     return EXIT.REFUSED;
   }
 
-  const hansard = (await readIfPresent(join(dir, 'HANSARD.md'))) ?? '';
+  const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
   const filed = fileEscalation({
     sequence: values.seq === undefined ? 1 : Number(values.seq),
     at: nowStamp(),
@@ -1898,20 +1898,20 @@ const cmdEscalate = async (argv: readonly string[]): Promise<number> => {
     state,
     // The escalation-disabled case already returned above, so it cannot be
     // disabled here; fileEscalation's own guard covers non-CLI callers.
-  }, hansard);
+  }, log);
 
   await writeFiles(dir, filed.files);
-  await writeHansard(dir, filed.hansard);
+  await writeLog(dir, filed.log);
   await writeState(dir, filed.state);
 
   const { provider } = resolveProvider({ repo: values.repo, token: values.token });
   const opened = await projectEscalation(
     provider, `POINT OF ORDER — ${values.title}`, filed.notification,
   );
-  const projMsg = await applyProjection(dir, `ESCALATION ${values.title}`, opened, filed.hansard);
+  const projMsg = await applyProjection(dir, `ESCALATION ${values.title}`, opened, filed.log);
 
   await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'OPERATOR') as never, `POINT_OF_ORDER ${values.title}`);
-  // The Hansard cites the escalation file by path as the record; commit it, or
+  // The record cites the escalation file by path as the record; commit it, or
   // the substance of the Point of Order lives only in an untracked file.
   const rec = await commitAct(dir, `POINT_OF_ORDER — ${values.actor}: ${values.title}`, [filed.escalation_path]);
   out(`${asTerm(await sessionProtocol(charter?.protocol ?? 'parliamentary'), 'ESCALATION')} raised`);
@@ -1950,7 +1950,7 @@ const cmdRule = async (argv: readonly string[]): Promise<number> => {
     `Rule ${(values.outcome ?? 'UPHELD').toUpperCase()} on point of order #${values.seq ?? '1'} as ${values.actor}: "${values.body}"`);
   if (gated !== null) return gated;
 
-  const hansard = (await readIfPresent(join(dir, 'HANSARD.md'))) ?? '';
+  const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
 
   try {
     const ruling = commitRuling({
@@ -1962,15 +1962,15 @@ const cmdRule = async (argv: readonly string[]): Promise<number> => {
       body: values.body,
       escalation_path: state.suspension?.escalation_ref ?? 'escalations/',
       state,
-    }, hansard);
+    }, log);
 
     await writeFiles(dir, ruling.files);
-    await writeHansard(dir, ruling.hansard);
+    await writeLog(dir, ruling.log);
     await writeState(dir, ruling.state);
 
     await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'AUTHORITY') as never,
       `RULING ${(values.outcome ?? 'UPHELD').toUpperCase()}`);
-    // The Hansard cites the ruling file by path; commit it so the ruling's
+    // The record cites the ruling file by path; commit it so the ruling's
     // reasoning is in the immutable record, not just an untracked file.
     const rec = await commitAct(dir, `RULING — ${(values.outcome ?? 'UPHELD').toUpperCase()}`, [ruling.ruling_path]);
     out(`RULING COMMITTED — ${(values.outcome ?? 'UPHELD').toUpperCase()}`);
@@ -2004,22 +2004,22 @@ const cmdConflict = async (argv: readonly string[]): Promise<number> => {
   });
 
   const dir = values.dir ?? '.';
-  const hansard = (await readIfPresent(join(dir, 'HANSARD.md'))) ?? '';
+  const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
 
   if (verb === 'check') {
     // Motions are files under motions/; a conflict is an overlap in what the
     // Motions themselves touch, read from the record.
-    const conflicts = detectRecordConflicts(hansard);
+    const conflicts = detectRecordConflicts(log);
 
     if (conflicts.length === 0) {
       out('no conflicts');
     } else {
       // Accumulate every conflict entry into one document before writing — a
-      // per-iteration `appendEntry(hansard, …)` against the original would keep
+      // per-iteration `appendEntry(log, …)` against the original would keep
       // only the last conflict on the record.
-      let doc = hansard;
+      let doc = log;
       for (const c of conflicts) doc = appendEntry(doc, conflictEntry(c, nowStamp(), 'RECORD', 'OPERATOR'));
-      await writeHansard(dir, doc);
+      await writeLog(dir, doc);
       const rec = await commitAct(dir, `CONFLICT — ${conflicts.length} detected`);
       for (const c of conflicts) {
         out(`CONFLICT ${c.motions.join(' <-> ')}`);
@@ -2028,7 +2028,7 @@ const cmdConflict = async (argv: readonly string[]): Promise<number> => {
       reportCommit(rec);
     }
 
-    const open = openConflicts(hansard);
+    const open = openConflicts(log);
     if (open.length > 0) out(`  ${open.length} unresolved`);
     // A conflict is not a failure, so this never exits non-zero.
     return EXIT.OK;
@@ -2047,9 +2047,9 @@ const cmdConflict = async (argv: readonly string[]): Promise<number> => {
         verbs: (values.verbs ?? 'READ,WRITE').split(',').map((v) => v.trim()) as never,
         motions: values.motions.split(',').map((m) => m.trim()).filter((m) => m.length > 0),
         resolution: values.resolution,
-      }, hansard);
+      }, log);
 
-      await writeHansard(dir, result.hansard);
+      await writeLog(dir, result.log);
       const rec = await commitAct(dir, `CONFLICT_RESOLVED — ${values.motions}`);
       out(`CONFLICT RESOLVED — ${values.motions}`);
       out('  no Speaker intervention required');
@@ -2068,7 +2068,7 @@ const cmdConflict = async (argv: readonly string[]): Promise<number> => {
 /**
  * `politik broadcast` — put business on the bus.
  *
- * The chamber transport carries the ephemeral nudge; the Hansard remains the
+ * The chamber transport carries the ephemeral nudge; the record remains the
  * record. A broadcast nobody hears loses nothing, because a peer that hears
  * nothing falls back to reading the repo.
  */
@@ -2172,9 +2172,9 @@ const cmdMotion = async (argv: readonly string[]): Promise<number> => {
     return EXIT.USAGE;
   }
 
-  const hansard = (await readIfPresent(join(dir, 'HANSARD.md'))) ?? '';
-  const updated = appendEntry(hansard, linkEntry(values.motion, pr, values.url ?? '', nowStamp()));
-  await writeHansard(dir, updated);
+  const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
+  const updated = appendEntry(log, linkEntry(values.motion, pr, values.url ?? '', nowStamp()));
+  await writeLog(dir, updated);
   const rec = await commitAct(dir, `MOTION_PROJECTED — ${values.motion} -> #${pr}`);
   out(`LINKED ${values.motion} -> #${pr}`);
   reportCommit(rec);
@@ -2293,7 +2293,7 @@ const cmdRun = async (argv: readonly string[]): Promise<number> => {
   out(`  agent    ${outcome.result.agent}`);
   out(`  elapsed  ${outcome.result.elapsed_ms}ms`);
   out(`  files    ${outcome.files_touched.length > 0 ? outcome.files_touched.join(', ') : 'none'}`);
-  out('  recorded in HANSARD.md');
+  out('  recorded in LOG.md');
   if (outcome.suspended === true) {
     out('  POINT OF ORDER — the agent escalated; the sitting is SUSPENDED pending a Speaker ruling');
   }
@@ -2303,7 +2303,7 @@ const cmdRun = async (argv: readonly string[]): Promise<number> => {
 
 /**
  * Render a CANON entry type in the protocol's vocabulary. The stored type stays
- * CANON (the engine parses it); this is only for the human-facing `hansard` view.
+ * CANON (the engine parses it); this is only for the human-facing `log` view.
  * Unknown types humanise gracefully rather than showing a raw token.
  */
 const translateEntryType = (protocol: Protocol | null, type: string): string => {
@@ -2332,7 +2332,7 @@ const translateEntryType = (protocol: Protocol | null, type: string): string => 
 const cmdIntegrity = async (argv: readonly string[]): Promise<number> => {
   const { values } = parseArgs({ args: [...argv], options: { dir: { type: 'string' } } });
   const dir = values.dir ?? '.';
-  const { state, hansard } = await loadSession(dir);
+  const { state, log } = await loadSession(dir);
   if (state === null) { err(`integrity: ${dir} is not a session repo`); return EXIT.USAGE; }
 
   // ADR-0010 §4: a tampered instruction set is the most serious finding there is
@@ -2348,7 +2348,7 @@ const cmdIntegrity = async (argv: readonly string[]): Promise<number> => {
   }
   const failedSeal = tampered !== null || unsigned.length > 0;
 
-  const findings = reviewIntegrity(hansard);
+  const findings = reviewIntegrity(log);
   if (findings.length === 0) {
     if (failedSeal) return EXIT.REFUSED;
     out('no bad-faith patterns detected — the record is clean');
@@ -2364,15 +2364,15 @@ const cmdIntegrity = async (argv: readonly string[]): Promise<number> => {
   return failedSeal || vices.some((f) => f.severity === 'high') ? EXIT.REFUSED : EXIT.OK;
 };
 
-/** `politik hansard` — the record, rendered in the protocol's vocabulary. */
-const cmdHansard = async (argv: readonly string[]): Promise<number> => {
+/** `politik log` — the record, rendered in the protocol's vocabulary. */
+const cmdLog = async (argv: readonly string[]): Promise<number> => {
   const { values } = parseArgs({ args: [...argv], options: { dir: { type: 'string' } } });
   const dir = values.dir ?? '.';
-  const { state, hansard, charter } = await loadSession(dir);
-  if (state === null) { err(`hansard: ${dir} is not a session repo`); return EXIT.USAGE; }
+  const { state, log, charter } = await loadSession(dir);
+  if (state === null) { err(`log: ${dir} is not a session repo`); return EXIT.USAGE; }
 
   const protocol = charter === null ? null : await sessionProtocol(charter.protocol);
-  const entries = parseEntries(hansard);
+  const entries = parseEntries(log);
   out(`RECORD — ${charter?.protocol ?? 'session'} (${entries.length} entr${entries.length === 1 ? 'y' : 'ies'})`);
   out('');
   for (const entry of entries) {
@@ -2401,8 +2401,8 @@ const cmdStatus = async (argv: readonly string[]): Promise<number> => {
   }
 
   const pending = await listPending(resolve(dir));
-  const hansardRaw = await readIfPresent(join(dir, 'HANSARD.md'));
-  const entries = hansardRaw === null ? [] : parseEntries(hansardRaw);
+  const logRaw = await readIfPresent(join(dir, 'LOG.md'));
+  const entries = logRaw === null ? [] : parseEntries(logRaw);
 
   // ADR-0010: a stable machine-readable view, so a harness answering the Speaker
   // reads fields rather than scraping text.
@@ -2434,7 +2434,7 @@ const cmdStatus = async (argv: readonly string[]): Promise<number> => {
   out(`quorum    ${state.quorum.present} of ${state.quorum.required}`);
   out(`updated   ${state.updated_at} by ${state.updated_by}`);
 
-  if (hansardRaw !== null) {
+  if (logRaw !== null) {
     out(`record    ${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}`);
     const last = entries.at(-1);
     if (last !== undefined) out(`last      ${last.type} by ${last.actor} at ${last.at}`);
@@ -2474,10 +2474,10 @@ const cmdProrogue = async (argv: readonly string[]): Promise<number> => {
     return EXIT.USAGE;
   }
   const gated = await awaitSpeaker('prorogue', argv, dir,
-    `Prorogue the session as ${values.actor} (trigger: ${values.trigger ?? 'TRIGGER_SPEAKER'}) — seal the Hansard`);
+    `Prorogue the session as ${values.actor} (trigger: ${values.trigger ?? 'TRIGGER_SPEAKER'}) — seal the record`);
   if (gated !== null) return gated;
 
-  const hansard = (await readIfPresent(join(dir, 'HANSARD.md'))) ?? '';
+  const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
   const trigger = (values.trigger ?? 'TRIGGER_SPEAKER') as Trigger;
 
   try {
@@ -2495,21 +2495,21 @@ const cmdProrogue = async (argv: readonly string[]): Promise<number> => {
         ),
         summary: values.summary,
       },
-      hansard,
+      log,
     );
 
     await logAct(dir, values.actor, values.role as never, `PROROGUED ${trigger}`);
     await writeState(dir, result.state);
-    await writeHansard(dir, result.hansard);
+    await writeLog(dir, result.log);
     await writeFiles(dir, result.files);
     // The seal is the one act that most needs to be in the immutable record —
-    // "the Hansard is sealed" must be true on git, not just in the working tree.
+    // "the record is sealed" must be true on git, not just in the working tree.
     // Commit the record and the rendered summary the seal produces.
     const rec = await commitAct(dir, `PROROGUED — ${trigger}`, ['SUMMARY.md']);
 
     out('PROROGUED');
     out(`  trigger ${trigger}`);
-    out('  the Hansard is sealed');
+    out('  the record is sealed');
     if (result.milestone_to_close !== null) {
       out(`  milestone ${result.milestone_to_close} must be closed on the SCM`);
     }
@@ -2537,7 +2537,7 @@ const cmdChallenge = async (argv: readonly string[]): Promise<number> => {
     },
   });
   const dir = values.dir ?? '.';
-  const { hansard, charter } = await loadSession(dir);
+  const { log, charter } = await loadSession(dir);
   if (charter === null) { err(`challenge: ${dir} is not a session repo`); return EXIT.USAGE; }
   if (!(await charterIsIntact(dir, charter.protocol))) return EXIT.REFUSED;
   if (values.actor === undefined || values.against === undefined || values.grounds === undefined) {
@@ -2548,8 +2548,8 @@ const cmdChallenge = async (argv: readonly string[]): Promise<number> => {
 
   try {
     const result = challengeAction(nowStamp(), values.actor, (values.role ?? 'DELEGATE') as never,
-      values.against, values.grounds, windowMinutes, hansard);
-    await writeHansard(dir, result.hansard);
+      values.against, values.grounds, windowMinutes, log);
+    await writeLog(dir, result.log);
     await logAct(dir, values.actor, (values.role ?? 'DELEGATE') as never, `DELEGATE_CHALLENGE against ${values.against}`);
     const rec = await commitAct(dir, `DELEGATE_CHALLENGE — ${values.actor} vs ${values.against}`);
     out(`CHALLENGE recorded — ${values.actor} disputes ${values.against}`);
@@ -2565,7 +2565,7 @@ const cmdChallenge = async (argv: readonly string[]): Promise<number> => {
 /**
  * `politik standings` — score a competitive protocol from the record.
  *
- * A read over the Hansard (like `integrity`): who won the most divisions
+ * A read over the record (like `integrity`): who won the most divisions
  * (win-loss) or who lasted longest (survival). Neutral on protocol — a
  * parliamentary session simply shows how each actor's votes fared.
  */
@@ -2575,11 +2575,11 @@ const cmdStandings = async (argv: readonly string[]): Promise<number> => {
     options: { dir: { type: 'string' }, by: { type: 'string' } },
   });
   const dir = values.dir ?? '.';
-  const { hansard, charter } = await loadSession(dir);
+  const { log, charter } = await loadSession(dir);
   if (charter === null) { err(`standings: ${dir} is not a session repo`); return EXIT.USAGE; }
 
   const by: RankBy = values.by === 'survival' ? 'survival' : 'win-loss';
-  const table = standings(hansard, by);
+  const table = standings(log, by);
   if (table.length === 0) { out('no standings — no actor has taken part yet'); return EXIT.OK; }
 
   const protocol = await sessionProtocol(charter.protocol);
@@ -2616,7 +2616,7 @@ const cmdPair = async (argv: readonly string[]): Promise<number> => {
     },
   });
   const dir = values.dir ?? '.';
-  const { hansard, charter } = await loadSession(dir);
+  const { log, charter } = await loadSession(dir);
   if (charter === null) { err(`pair: ${dir} is not a session repo`); return EXIT.USAGE; }
   if (!(await charterIsIntact(dir, charter.protocol))) return EXIT.REFUSED;
   if (!isPairingFormat(values.format)) {
@@ -2628,20 +2628,20 @@ const cmdPair = async (argv: readonly string[]): Promise<number> => {
   }
   const seed = (values.seed ?? '').split(',').map((s) => s.trim()).filter((s) => s.length > 0);
 
-  const contestants = seats(hansard).map((s) => s.actor);
+  const contestants = seats(log).map((s) => s.actor);
   if (contestants.length < 2) { err('pair: fewer than two contestants are seated'); return EXIT.REFUSED; }
-  const played = matches(hansard);
+  const played = matches(log);
   const round = values.round !== undefined
     ? Number(values.round)
     : Math.max(0, ...played.map((m) => m.round)) + 1;
 
-  const pairings = pairRound(contestants, standings(hansard), values.format, round, played, seed);
+  const pairings = pairRound(contestants, standings(log), values.format, round, played, seed);
   if (pairings.length === 0) {
     out(`no pairings for round ${round} — the ${values.format} field is decided`);
     return EXIT.OK;
   }
 
-  let doc = hansard;
+  let doc = log;
   for (const pairing of pairings) {
     const created = matchCreatedEntry(pairing, round, nowStamp(), bestOf);
     doc = appendEntry(doc, created);
@@ -2651,7 +2651,7 @@ const cmdPair = async (argv: readonly string[]): Promise<number> => {
         created.fields?.['Match'] ?? '', round, pairing.a, null, nowStamp(), values.actor ?? 'RECORD'));
     }
   }
-  await writeHansard(dir, doc);
+  await writeLog(dir, doc);
   await logAct(dir, values.actor ?? 'RECORD', 'OPERATOR' as never, `PAIRED round ${round} (${values.format})`);
   const rec = await commitAct(dir, `MATCH_PAIRING — round ${round} (${values.format})`);
   const suffix = bestOf > 1 ? `, best of ${bestOf}` : '';
@@ -2673,14 +2673,14 @@ const cmdMatch = async (argv: readonly string[]): Promise<number> => {
     options: { dir: { type: 'string' }, match: { type: 'string' }, winner: { type: 'string' }, actor: { type: 'string' } },
   });
   const dir = values.dir ?? '.';
-  const { hansard, charter } = await loadSession(dir);
+  const { log, charter } = await loadSession(dir);
   if (charter === null) { err(`match: ${dir} is not a session repo`); return EXIT.USAGE; }
   if (verb !== 'list' && !(await charterIsIntact(dir, charter.protocol))) {
     return EXIT.REFUSED;
   }
 
   if (verb === 'list') {
-    const all = matches(hansard);
+    const all = matches(log);
     if (all.length === 0) { out('no matches yet — pair a round first'); return EXIT.OK; }
     for (const m of all) {
       const status = m.winner === null ? 'open' : `${m.winner} won`;
@@ -2695,8 +2695,8 @@ const cmdMatch = async (argv: readonly string[]): Promise<number> => {
       err('match report: --match and --winner are required'); return EXIT.USAGE;
     }
     try {
-      const result = reportMatch(values.match, values.winner, nowStamp(), values.actor ?? 'RECORD', hansard);
-      await writeHansard(dir, result.hansard);
+      const result = reportMatch(values.match, values.winner, nowStamp(), values.actor ?? 'RECORD', log);
+      await writeLog(dir, result.log);
       const kind = result.decided ? 'MATCH_DECIDED' : 'MATCH_GAME';
       await logAct(dir, values.actor ?? 'RECORD', 'AUTHORITY' as never, `${kind} ${values.match} -> ${values.winner}`);
       const rec = await commitAct(dir, `${kind} — ${values.match}: ${values.winner}`);
@@ -2793,12 +2793,12 @@ const cmdCascade = async (argv: readonly string[]): Promise<number> => {
 
   for (const finding of findings) {
     const signature = finding.alert.signature ?? 'unknown';
-    if (cascadeAlerts(finding.parent.hansard).includes(signature)) {
+    if (cascadeAlerts(finding.parent.log).includes(signature)) {
       out(`${finding.parent.rel}: cascade on ${signature} already recorded`);
       continue;
     }
-    const updated = recordOnNode(finding.parent.hansard, cascadeEntry(finding.alert, nowStamp()));
-    await writeHansard(finding.parent.dir, updated);
+    const updated = recordOnNode(finding.parent.log, cascadeEntry(finding.alert, nowStamp()));
+    await writeLog(finding.parent.dir, updated);
     const rec = await commitAct(finding.parent.dir,
       `CASCADE_ALERT — ${signature} across ${finding.alert.nodes.length} siblings`);
     out(`CASCADE — ${signature} across ${finding.alert.nodes.length} siblings`);
@@ -2895,8 +2895,8 @@ const dispatch = async (command: string | undefined, rest: readonly string[]): P
       return cmdLedger(rest);
     case 'run':
       return cmdRun(rest);
-    case 'hansard':
-      return cmdHansard(rest);
+    case 'log':
+      return cmdLog(rest);
     case 'integrity':
       return cmdIntegrity(rest);
     case 'status':

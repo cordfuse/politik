@@ -2,7 +2,7 @@
  * Standings — scoring a competitive protocol from the record.
  *
  * A tournament or league protocol runs as a series of Divisions; who fared how
- * is already in the Hansard, so — like `integrity.ts` and `federation.ts` — this
+ * is already in the record, so — like `integrity.ts` and `federation.ts` — this
  * is a pure read over the record, not new state. A "win" is voting with the side
  * a Division carried; elimination is the cull an `exit: elimination` protocol
  * records (ADR-0007). Two rankings, because two questions get asked of a
@@ -17,7 +17,7 @@
  * Attribution: Steve Krisjanovs, Cordfuse
  */
 
-import { parseEntries } from './hansard.ts';
+import { parseEntries } from './log.ts';
 import { seats } from './actors.ts';
 
 export interface Standing {
@@ -45,8 +45,8 @@ export type RankBy = 'win-loss' | 'survival';
  * decided Division; a loss is a vote on the other side; an abstention is neither.
  * Elimination and current seat come from the actor record.
  */
-export const standings = (hansard: string, by: RankBy = 'win-loss'): readonly Standing[] => {
-  const entries = parseEntries(hansard);
+export const standings = (log: string, by: RankBy = 'win-loss'): readonly Standing[] => {
+  const entries = parseEntries(log);
 
   // motion -> voter -> vote, and motion -> carried?
   const votes = new Map<string, Map<string, string>>();
@@ -121,7 +121,7 @@ export const standings = (hansard: string, by: RankBy = 'win-loss'): readonly St
     }
   }
 
-  const seated = new Map(seats(hansard).map((s) => [s.actor, s.role]));
+  const seated = new Map(seats(log).map((s) => [s.actor, s.role]));
 
   const rows: Standing[] = [...participants].map((actor) => ({
     actor,

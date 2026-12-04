@@ -2,7 +2,7 @@
  * Agent spawning.
  *
  * The stateless worker cycle: spawn, execute prompt, capture result, dispose.
- * No agent outlives its turn, and no state lives in the process — the Hansard
+ * No agent outlives its turn, and no state lives in the process — the record
  * is the session.
  *
  * Kept separate from `agents.ts` so the registry, invocation shapes and prompt
@@ -58,13 +58,13 @@ const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
 /**
  * Spawn an agent and capture its result.
  *
- * Never uses a shell. The prompt carries Charter text, Hansard excerpts and
+ * Never uses a shell. The prompt carries Charter text, record excerpts and
  * arbitrary session content; passing that through a shell would make every
  * spawn an injection site. Args go to the child directly.
  *
  * Rejects only on a spawn failure the OS reports (command not found, permission
  * denied). A non-zero exit is a *result*, not an exception — an agent that
- * fails its task has still participated, and the Hansard records the outcome
+ * fails its task has still participated, and the record shows the outcome
  * either way.
  */
 export const spawnAgent = async (

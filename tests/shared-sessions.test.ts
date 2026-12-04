@@ -95,7 +95,7 @@ const withWorld = async (
   }
 };
 
-const hansard = (dir: string): Promise<string> => readFile(join(dir, 'HANSARD.md'), 'utf8');
+const log = (dir: string): Promise<string> => readFile(join(dir, 'LOG.md'), 'utf8');
 
 const call = (dir: string, motion = 'm1') =>
   runBin(['division', 'call', '--dir', dir, '--motion', motion, '--actor', 'steve', '--role', 'AUTHORITY']);
@@ -159,7 +159,7 @@ describe('sync on every act (ADR-0011 §2)', () => {
       assert.match(tally.out, /CARRIED/);
       // Every act is on both machines and the history is a single line.
       assert.equal((await runBin(['sync', '--dir', a])).code, 0);
-      assert.equal(await hansard(a), await hansard(b));
+      assert.equal(await log(a), await log(b));
       assert.equal((await git(a, ['rev-list', '--merges', '--count', 'HEAD'])).out, '0');
     });
   });
@@ -167,10 +167,10 @@ describe('sync on every act (ADR-0011 §2)', () => {
   it('a read catches up with the shared record', async () => {
     await withWorld(async ({ a, b }) => {
       await call(a);
-      assert.doesNotMatch(await hansard(b), /m1/, 'B has not seen the call yet');
+      assert.doesNotMatch(await log(b), /m1/, 'B has not seen the call yet');
       const status = await runBin(['status', '--dir', b, '--json']);
       assert.equal(status.code, 0, status.err);
-      assert.match(await hansard(b), /m1/, 'reading status caught B up');
+      assert.match(await log(b), /m1/, 'reading status caught B up');
     });
   });
 
@@ -198,10 +198,10 @@ describe('sync on every act (ADR-0011 §2)', () => {
       assert.ok(existsSync(marker), 'the race happened');
       assert.equal((r.out.match(/^\s+recorded [0-9a-f]{8}/gm) ?? []).length, 1, 'only the recorded attempt is reported');
       await runBin(['sync', '--dir', a]);
-      const h = await hansard(a);
+      const h = await log(a);
       assert.match(h, /bo/);
       assert.match(h, /ada/);
-      assert.equal(h, await hansard(b));
+      assert.equal(h, await log(b));
       assert.equal((await git(b, ['rev-list', '--merges', '--count', 'HEAD'])).out, '0');
     });
   });
@@ -215,7 +215,7 @@ describe('offline (ADR-0011 §3)', () => {
       assert.equal(act.code, 1);
       assert.match(act.err, /shared session and origin cannot be reached/);
       assert.equal((await runBin(['status', '--dir', b])).code, 0);
-      assert.equal((await runBin(['hansard', '--dir', b])).code, 0);
+      assert.equal((await runBin(['log', '--dir', b])).code, 0);
     });
   });
 });
@@ -262,7 +262,7 @@ describe('shared pending acts and who may confirm (ADR-0011 §4)', () => {
 
       // Shared: B sees the assent and no longer sees the pending act.
       assert.equal((await runBin(['sync', '--dir', w.b])).code, 0);
-      assert.match(await hansard(w.b), /ASSENT_GRANTED/);
+      assert.match(await log(w.b), /ASSENT_GRANTED/);
       assert.equal((JSON.parse((await runBin(['pending', '--dir', w.b, '--json'])).out) as unknown[]).length, 0);
     }, ['--speaker-confirmation', 'required']);
   });
@@ -343,7 +343,7 @@ describe('signed confirmations (ADR-0011 §5)', () => {
       assert.match(r.out, /could not be signed/);
       assert.equal((await git(dir, ['rev-parse', 'HEAD'])).out, before, 'no unsigned commit was made');
       assert.equal((await git(dir, ['status', '--porcelain'])).out, '', 'the act left nothing behind');
-      assert.doesNotMatch(await readFile(join(dir, 'HANSARD.md'), 'utf8'), /ASSENT_GRANTED/);
+      assert.doesNotMatch(await readFile(join(dir, 'LOG.md'), 'utf8'), /ASSENT_GRANTED/);
       assert.equal(await pendingId(dir), id, 'still pending');
     });
   });

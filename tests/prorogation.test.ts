@@ -12,7 +12,7 @@ import {
 } from '../src/prorogation.ts';
 import { createState } from '../src/state.ts';
 import { hire } from '../src/actors.ts';
-import { lastEntry, parseEntries } from '../src/hansard.ts';
+import { lastEntry, parseEntries } from '../src/log.ts';
 
 const NONE: Ceilings = {
   max_motions: null,
@@ -42,7 +42,7 @@ const CONVENED = createState({
   updated_at: '2026-04-08T14:00:00Z',
 });
 
-const HANSARD = '# HANSARD\n\n---\n';
+const LOG = '# LOG\n\n---\n';
 
 describe('no ceilings configured', () => {
   it('never terminates on its own', () => {
@@ -135,7 +135,7 @@ describe('prorogation', () => {
       summary: 'Authentication refactor delivered. Three motions carried.',
       milestone_id: '7',
     },
-    HANSARD,
+    LOG,
   );
 
   it('moves the session to PROROGUED', () => {
@@ -144,7 +144,7 @@ describe('prorogation', () => {
   });
 
   it('records every condition in the SESSION_TIMEOUT entry', () => {
-    const entry = lastEntry(result.hansard);
+    const entry = lastEntry(result.log);
     assert.equal(entry?.type, 'SESSION_TIMEOUT');
     assert.equal(entry?.fields['Trigger'], 'TRIGGER_TURNS');
     assert.match(entry?.fields['TRIGGER_TURNS'] ?? '', /^FIRED/);
@@ -164,14 +164,14 @@ describe('prorogation', () => {
   it('omits the summary file when none is supplied', () => {
     const bare = prorogue(
       { at: '2026-04-09T21:12:00Z', actor: 'RECORD', role: 'OPERATOR', trigger: 'TRIGGER_COST', state: CONVENED },
-      HANSARD,
+      LOG,
     );
     assert.equal(bare.files.length, 0);
     assert.equal(bare.milestone_to_close, null);
   });
 
-  it('appends rather than rewriting the Hansard', () => {
-    assert.ok(result.hansard.startsWith(HANSARD));
+  it('appends rather than rewriting the record', () => {
+    assert.ok(result.log.startsWith(LOG));
   });
 });
 
@@ -185,19 +185,19 @@ describe('constraints', () => {
 
   it('refuses DISSOLVE from anyone but AUTHORITY', () => {
     for (const role of ['DELEGATE', 'OPERATOR', 'MEMBER', 'OBSERVER'] as const) {
-      assert.throws(() => prorogue({ ...base, role }, HANSARD), ProrogationError);
+      assert.throws(() => prorogue({ ...base, role }, LOG), ProrogationError);
     }
   });
 
   it('permits AUTHORITY to dissolve', () => {
-    const result = prorogue({ ...base, role: 'AUTHORITY' }, HANSARD);
+    const result = prorogue({ ...base, role: 'AUTHORITY' }, LOG);
     assert.equal(result.state.state, 'PROROGUED');
   });
 
   it('permits an engine trigger from a non-AUTHORITY actor', () => {
     const result = prorogue(
       { ...base, role: 'OPERATOR', trigger: 'TRIGGER_COST' },
-      HANSARD,
+      LOG,
     );
     assert.equal(result.state.state, 'PROROGUED');
   });
@@ -211,7 +211,7 @@ describe('constraints', () => {
       updated_at: '2026-04-09T21:12:00Z',
     });
     assert.throws(
-      () => prorogue({ ...base, role: 'AUTHORITY', state: sealed }, HANSARD),
+      () => prorogue({ ...base, role: 'AUTHORITY', state: sealed }, LOG),
       /already prorogued/,
     );
   });
@@ -231,7 +231,7 @@ describe('constraints', () => {
       },
     });
     assert.throws(
-      () => prorogue({ ...base, role: 'AUTHORITY', state: captured }, HANSARD),
+      () => prorogue({ ...base, role: 'AUTHORITY', state: captured }, LOG),
       /cannot be prorogued/,
     );
   });
@@ -250,7 +250,7 @@ describe('constraints', () => {
         escalation_ref: null,
       },
     });
-    const result = prorogue({ ...base, role: 'AUTHORITY', state: paused }, HANSARD);
+    const result = prorogue({ ...base, role: 'AUTHORITY', state: paused }, LOG);
     assert.equal(result.state.state, 'PROROGUED');
   });
 });
@@ -259,14 +259,14 @@ describe('sealed record', () => {
   it('preserves prior entries through prorogation', () => {
     const withEntry = prorogue(
       { at: '2026-04-09T21:12:00Z', actor: 'speaker', role: 'AUTHORITY', trigger: 'TRIGGER_SPEAKER', state: CONVENED },
-      HANSARD,
+      LOG,
     );
     const again = prorogue(
       { at: '2026-04-09T21:13:00Z', actor: 'speaker', role: 'AUTHORITY', trigger: 'TRIGGER_SPEAKER', state: CONVENED },
-      withEntry.hansard,
+      withEntry.log,
     );
-    assert.equal(parseEntries(again.hansard).length, 2);
-    assert.ok(again.hansard.startsWith(withEntry.hansard));
+    assert.equal(parseEntries(again.log).length, 2);
+    assert.ok(again.log.startsWith(withEntry.log));
   });
 });
 
@@ -279,8 +279,8 @@ describe('termination: last-standing (ADR-0007)', () => {
     updated_at: '2026-04-08T14:00:00Z',
   });
   const seat = (h: string, who: string) =>
-    hire({ at: '2026-04-08T14:00:00Z', actor: 'host', role: 'AUTHORITY', state: CONVENED, subject: who, seat: 'MEMBER', reason: 'seated' }, h).hansard;
-  const BASE = '# HANSARD\n\n---\n';
+    hire({ at: '2026-04-08T14:00:00Z', actor: 'host', role: 'AUTHORITY', state: CONVENED, subject: who, seat: 'MEMBER', reason: 'seated' }, h).log;
+  const BASE = '# LOG\n\n---\n';
 
   it('terminates with a survivor when one seat remains', () => {
     const check = lastStanding(seat(BASE, 'solo'));
@@ -323,7 +323,7 @@ describe('termination: verdict (ADR-0007)', () => {
         state: CONVENED_V,
         summary: 'Verdict reached on motion-001',
       },
-      '# HANSARD\n\n---\n',
+      '# LOG\n\n---\n',
     );
     assert.equal(result.state.state, 'PROROGUED');
   });

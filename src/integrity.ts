@@ -3,20 +3,20 @@
  *
  * Skills are capability, declared before seating (`capability.ts`). Virtues and
  * vices are not capability: they appear only in behaviour, over time. So this
- * module does not read a profile — it reads the immutable Hansard for the vice
+ * module does not read a profile — it reads the immutable record for the vice
  * signatures RUNTIME.md § The Voluntold Problem spells out, and surfaces them to
  * the Speaker. It **detects and reports; it never punishes** — "the audit trail
  * is the deterrent". The one case it cannot catch is a bad-faith Speaker, and
  * nothing can, except the record being visible to everyone who can read the repo.
  *
  * Pure by construction: a function of the record and nothing else, so the same
- * Hansard always yields the same findings — the property auditability depends on.
+ * record always yields the same findings — the property auditability depends on.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
  */
 
 import type { Role } from './canon.ts';
-import { parseEntries } from './hansard.ts';
+import { parseEntries } from './log.ts';
 
 export type FindingKind = 'vice' | 'virtue';
 export type Severity = 'high' | 'medium' | 'low' | 'praise';
@@ -33,7 +33,7 @@ export interface IntegrityFinding {
 }
 
 /**
- * Review a session's Hansard for bad-faith (and good-faith) patterns.
+ * Review a session's record for bad-faith (and good-faith) patterns.
  *
  * v1 — single session (docs/plans/virtues-and-vices.md):
  *  - coerced-exit       (vice, high)   — an EXIT_VOLUNTARY_COERCED: a voluntold.
@@ -41,8 +41,8 @@ export interface IntegrityFinding {
  *  - serial-voluntold   (vice, high)   — one OPERATOR seated for two+ voluntary exits.
  *  - honest-concession  (virtue)       — a reasoned EXIT_VOLUNTARY_CONCESSION.
  */
-export const reviewIntegrity = (hansard: string): readonly IntegrityFinding[] => {
-  const entries = parseEntries(hansard);
+export const reviewIntegrity = (log: string): readonly IntegrityFinding[] => {
+  const entries = parseEntries(log);
   const findings: IntegrityFinding[] = [];
 
   // Replayed session state, in record order.
@@ -134,7 +134,7 @@ export const reviewIntegrity = (hansard: string): readonly IntegrityFinding[] =>
   }
 
   // Serial voluntold: one OPERATOR present for two or more voluntary exits is the
-  // Hansard pattern that outlives any single deniable withdrawal.
+  // record pattern that outlives any single deniable withdrawal.
   for (const [operator, affected] of voluntaryUnder) {
     if (affected.length >= 2) {
       findings.push({

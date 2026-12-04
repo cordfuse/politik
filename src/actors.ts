@@ -5,20 +5,20 @@
  * DEMOTE, EXPEL, VETO, SPAWN and EXIT.
  *
  * The design constraint that shapes everything here is RUNTIME.md § Actor
- * Elimination: an immutable Hansard records *that* an actor was removed but not
+ * Elimination: an immutable record shows *that* an actor was removed but not
  * *why*, or whether the why was legitimate. So every removal must declare an
  * exit type, and the taxonomy deliberately distinguishes forms of leaving that
  * look identical in a naive log — a Minister who conceded on the merits and one
  * who was pressured out record differently, on purpose.
  *
- * Pure, like the rest of the governance layer. These functions produce Hansard
+ * Pure, like the rest of the governance layer. These functions produce record
  * entries; the caller commits them.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
  */
 
 import { ROLE_PRECEDENCE, isRole, type Role } from './canon.ts';
-import { appendEntry, parseEntries, type HansardEntry } from './hansard.ts';
+import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import { createState } from './state.ts';
 import type { SessionStateFile } from './state.ts';
 
@@ -70,16 +70,16 @@ export interface Seat {
 }
 
 /**
- * Who currently holds a seat, read back from the Hansard.
+ * Who currently holds a seat, read back from the record.
  *
- * The Hansard is the register: there is no separate roster to fall out of sync
+ * The record is the register: there is no separate roster to fall out of sync
  * with the record. An actor is seated if they were admitted and have not since
  * exited, and their role is whatever the most recent PROMOTE or DEMOTE made it.
  */
-export const seats = (hansard: string): readonly Seat[] => {
+export const seats = (log: string): readonly Seat[] => {
   const held = new Map<string, Seat>();
 
-  for (const entry of parseEntries(hansard)) {
+  for (const entry of parseEntries(log)) {
     const subject = entry.fields['Actor affected'];
     if (subject === undefined) continue;
 
@@ -111,8 +111,8 @@ export const seats = (hansard: string): readonly Seat[] => {
   return [...held.values()];
 };
 
-export const seatOf = (hansard: string, actor: string): Seat | null =>
-  seats(hansard).find((s) => s.actor === actor) ?? null;
+export const seatOf = (log: string, actor: string): Seat | null =>
+  seats(log).find((s) => s.actor === actor) ?? null;
 
 /* -------------------------------------------------------------------------- */
 /* Common guards                                                               */
@@ -162,9 +162,9 @@ export interface HireInput extends ActInput {
 }
 
 /** Bring a new actor into a convened proceeding. */
-export const hire = (input: HireInput, hansard: string): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+export const hire = (input: HireInput, log: string): {
+  readonly entry: RecordEntry;
+  readonly log: string;
 } => {
   requireConvened(input.state, 'HIRE');
   requireAuthority(input, 'HIRE');
@@ -177,11 +177,11 @@ export const hire = (input: HireInput, hansard: string): {
       'AUTHORITY cannot be granted by HIRE — the Speaker is constitutional, not appointed',
     );
   }
-  if (seatOf(hansard, input.subject) !== null) {
+  if (seatOf(log, input.subject) !== null) {
     throw new ActorError(`${input.subject} already holds a seat`);
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'ACTOR_HIRED',
     at: input.at,
     actor: input.actor,
@@ -192,7 +192,7 @@ export const hire = (input: HireInput, hansard: string): {
       Reason: input.reason,
     },
   };
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
 /* -------------------------------------------------------------------------- */
@@ -207,13 +207,13 @@ export interface MoveInput extends ActInput {
 
 const move = (
   input: MoveInput,
-  hansard: string,
+  log: string,
   direction: 'PROMOTE' | 'DEMOTE',
-): { readonly entry: HansardEntry; readonly hansard: string } => {
+): { readonly entry: RecordEntry; readonly log: string } => {
   requireConvened(input.state, direction);
   requireAuthority(input, direction);
 
-  const seat = seatOf(hansard, input.subject);
+  const seat = seatOf(log, input.subject);
   if (seat === null) throw new ActorError(`${input.subject} holds no seat`);
 
   if (!isRole(input.to)) {
@@ -234,7 +234,7 @@ const move = (
     throw new ActorError(`${input.to} is not below ${seat.role} — that is a PROMOTE`);
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: direction === 'PROMOTE' ? 'ACTOR_PROMOTED' : 'ACTOR_DEMOTED',
     at: input.at,
     actor: input.actor,
@@ -246,11 +246,11 @@ const move = (
       Reason: input.reason,
     },
   };
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
-export const promote = (input: MoveInput, hansard: string) => move(input, hansard, 'PROMOTE');
-export const demote = (input: MoveInput, hansard: string) => move(input, hansard, 'DEMOTE');
+export const promote = (input: MoveInput, log: string) => move(input, log, 'PROMOTE');
+export const demote = (input: MoveInput, log: string) => move(input, log, 'DEMOTE');
 
 /* -------------------------------------------------------------------------- */
 /* EXIT — removal and withdrawal                                               */
@@ -277,13 +277,13 @@ export interface ExitInput extends ActInput {
  * RUNTIME.md calls the most dangerous exit type — it produces the outcome of an
  * expulsion while generating none of the evidence one would leave.
  */
-export const exitActor = (input: ExitInput, hansard: string): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+export const exitActor = (input: ExitInput, log: string): {
+  readonly entry: RecordEntry;
+  readonly log: string;
 } => {
   requireConvened(input.state, 'EXIT');
 
-  const seat = seatOf(hansard, input.subject);
+  const seat = seatOf(log, input.subject);
   if (seat === null) throw new ActorError(`${input.subject} holds no seat`);
   if (!isExitType(input.exit_type)) {
     throw new ActorError(`not a CANON exit type: ${String(input.exit_type)}`);
@@ -313,7 +313,7 @@ export const exitActor = (input: ExitInput, hansard: string): {
     throw new ActorError('an exit must state its reason — an unexplained removal is not attributable');
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'ACTOR_EXITED',
     at: input.at,
     actor: input.actor,
@@ -327,7 +327,7 @@ export const exitActor = (input: ExitInput, hansard: string): {
       Appealable: input.exit_type === 'EXIT_DISPUTED' ? 'under appeal' : 'yes — file a Point of Order',
     },
   };
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
 /**
@@ -338,7 +338,7 @@ export const exitActor = (input: ExitInput, hansard: string): {
  * AUTHORITY is never culled: the Speaker holds no seat in the register, so a
  * caller can never reach this with one.
  */
-export const darwinistExit = (subject: string, seat: Role, at: string): HansardEntry => ({
+export const darwinistExit = (subject: string, seat: Role, at: string): RecordEntry => ({
   type: 'ACTOR_EXITED',
   at,
   actor: subject,
@@ -372,9 +372,9 @@ export interface VetoInput extends ActInput {
  * a statistical reviewer in Peer Review. The second is a declared inversion of
  * the trust hierarchy, never inferred from it.
  */
-export const veto = (input: VetoInput, hansard: string): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+export const veto = (input: VetoInput, log: string): {
+  readonly entry: RecordEntry;
+  readonly log: string;
 } => {
   requireConvened(input.state, 'VETO');
 
@@ -389,7 +389,7 @@ export const veto = (input: VetoInput, hansard: string): {
     throw new ActorError('a veto must state its grounds');
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'VETO_EXERCISED',
     at: input.at,
     actor: input.actor,
@@ -401,12 +401,12 @@ export const veto = (input: VetoInput, hansard: string): {
       Effect: 'the Motion may not receive Assent while this veto stands',
     },
   };
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
 /** Is there an outstanding veto against this Motion? (ADR-0004 Assent condition.) */
-export const vetoOutstanding = (hansard: string, motion: string): boolean =>
-  parseEntries(hansard).some(
+export const vetoOutstanding = (log: string, motion: string): boolean =>
+  parseEntries(log).some(
     (e) => e.type === 'VETO_EXERCISED' && e.fields['Motion'] === motion,
   );
 
@@ -424,12 +424,12 @@ export interface SpawnInput extends ActInput {
  * Refer business to a sub-session.
  *
  * Records the referral only. Creating the child repo is the caller's job — this
- * layer never performs I/O — but the parent's Hansard carries the referral so
+ * layer never performs I/O — but the parent's record carries the referral so
  * the chain from parent to child is on the record at both ends.
  */
-export const spawnChild = (input: SpawnInput, hansard: string): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+export const spawnChild = (input: SpawnInput, log: string): {
+  readonly entry: RecordEntry;
+  readonly log: string;
 } => {
   requireConvened(input.state, 'SPAWN');
   if (input.role === 'MEMBER' || input.role === 'OBSERVER') {
@@ -439,7 +439,7 @@ export const spawnChild = (input: SpawnInput, hansard: string): {
     throw new ActorError('a referral must state the committee mandate');
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'COMMITTEE_SPAWNED',
     at: input.at,
     actor: input.actor,
@@ -450,7 +450,7 @@ export const spawnChild = (input: SpawnInput, hansard: string): {
       Parent: input.state.session_guid,
     },
   };
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
 /* -------------------------------------------------------------------------- */
@@ -471,10 +471,10 @@ export const speakerOrder = (
   role: Role,
   reason: string,
   state: SessionStateFile,
-  hansard: string,
+  log: string,
 ): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+  readonly entry: RecordEntry;
+  readonly log: string;
   readonly state: SessionStateFile;
 } => {
   if (role !== 'AUTHORITY') {
@@ -487,7 +487,7 @@ export const speakerOrder = (
     throw new ActorError('a Speaker order must state its reason');
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'SPEAKER_ORDER',
     at,
     actor,
@@ -501,18 +501,18 @@ export const speakerOrder = (
 
   return {
     entry,
-    hansard: appendEntry(hansard, entry),
+    log: appendEntry(log, entry),
     state: createState({
       session_guid: state.session_guid,
       protocol: state.protocol,
       state: 'SUSPENDED',
       quorum: state.quorum,
-      hansard_head: state.hansard_head,
+      log_head: state.log_head,
       updated_at: at,
       suspension: {
         cause: 'SPEAKER_ORDER',
         since: at,
-        record_ref: 'HANSARD.md',
+        record_ref: 'LOG.md',
         escalation_ref: null,
       },
     }),
@@ -537,13 +537,13 @@ export const disputeExit = (
   actor: string,
   grounds: string,
   state: SessionStateFile,
-  hansard: string,
+  log: string,
 ): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+  readonly entry: RecordEntry;
+  readonly log: string;
   readonly state: SessionStateFile;
 } => {
-  const removal = parseEntries(hansard)
+  const removal = parseEntries(log)
     .filter((e) => e.type === 'ACTOR_EXITED' && e.fields['Actor affected'] === actor)
     .at(-1);
 
@@ -557,7 +557,7 @@ export const disputeExit = (
     throw new ActorError('a disputed exit must state its grounds');
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'EXIT_DISPUTED',
     at,
     actor,
@@ -573,18 +573,18 @@ export const disputeExit = (
 
   return {
     entry,
-    hansard: appendEntry(hansard, entry),
+    log: appendEntry(log, entry),
     state: createState({
       session_guid: state.session_guid,
       protocol: state.protocol,
       state: 'SUSPENDED',
       quorum: state.quorum,
-      hansard_head: state.hansard_head,
+      log_head: state.log_head,
       updated_at: at,
       suspension: {
         cause: 'DISPUTED_EXIT',
         since: at,
-        record_ref: 'HANSARD.md',
+        record_ref: 'LOG.md',
         escalation_ref: null,
       },
     }),
@@ -607,17 +607,17 @@ export const resolveDispute = (
   ruling: 'UPHELD' | 'REVERSED',
   subject: string,
   state: SessionStateFile,
-  hansard: string,
+  log: string,
 ): {
-  readonly entries: readonly HansardEntry[];
-  readonly hansard: string;
+  readonly entries: readonly RecordEntry[];
+  readonly log: string;
   readonly reinstated: boolean;
   readonly state: SessionStateFile;
 } => {
   if (state.state !== 'SUSPENDED' || state.suspension?.cause !== 'DISPUTED_EXIT') {
     throw new ActorError('the session is not under a disputed exit — there is nothing to rule on');
   }
-  const entries = parseEntries(hansard);
+  const entries = parseEntries(log);
   const dispute = entries
     .filter((e) => e.type === 'EXIT_DISPUTED' && e.fields['Actor affected'] === subject)
     .at(-1);
@@ -630,7 +630,7 @@ export const resolveDispute = (
   const seat = (removal?.fields['Seat held'] ?? 'MEMBER') as Role;
   const upheld = ruling === 'UPHELD';
 
-  const rulingEntry: HansardEntry = {
+  const rulingEntry: RecordEntry = {
     type: 'EXIT_RULING',
     at,
     actor: ruler,
@@ -646,7 +646,7 @@ export const resolveDispute = (
     },
   };
 
-  const out: HansardEntry[] = [rulingEntry];
+  const out: RecordEntry[] = [rulingEntry];
   if (upheld) {
     // Re-seat with a fresh ACTOR_HIRED so seats() counts the actor again. Not
     // the hire() helper — that requires a CONVENED session, and we are resolving
@@ -664,19 +664,19 @@ export const resolveDispute = (
     });
   }
 
-  let doc = hansard;
+  let doc = log;
   for (const entry of out) doc = appendEntry(doc, entry);
 
   return {
     entries: out,
-    hansard: doc,
+    log: doc,
     reinstated: upheld,
     state: createState({
       session_guid: state.session_guid,
       protocol: state.protocol,
       state: 'CONVENED',
       quorum: state.quorum,
-      hansard_head: state.hansard_head,
+      log_head: state.log_head,
       updated_at: at,
       updated_by: ruler,
       suspension: null,
@@ -710,10 +710,10 @@ export const challengeAction = (
   against: string,
   grounds: string,
   windowMinutes: number,
-  hansard: string,
+  log: string,
 ): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+  readonly entry: RecordEntry;
+  readonly log: string;
 } => {
   if (challengerRole !== 'DELEGATE') {
     throw new ActorError('only a DELEGATE may challenge an AUTHORITY action');
@@ -725,7 +725,7 @@ export const challengeAction = (
     throw new ActorError('a challenge must state its grounds');
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'DELEGATE_CHALLENGE',
     at,
     actor: challenger,
@@ -738,5 +738,5 @@ export const challengeAction = (
     },
   };
 
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };

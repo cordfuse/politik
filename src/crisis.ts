@@ -19,7 +19,7 @@
  */
 
 import type { Role } from './canon.ts';
-import { appendEntry, parseEntries, type HansardEntry } from './hansard.ts';
+import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import { createState, type SessionStateFile } from './state.ts';
 
 /* -------------------------------------------------------------------------- */
@@ -98,8 +98,8 @@ export interface FileCrisisInput {
  */
 export const fileCrisis = (
   input: FileCrisisInput,
-  hansard: string,
-): { readonly entry: HansardEntry; readonly hansard: string } => {
+  log: string,
+): { readonly entry: RecordEntry; readonly log: string } => {
   if (input.role === 'AUTHORITY') {
     throw new CrisisError(
       'AUTHORITY may not file a constitutional crisis against itself',
@@ -119,12 +119,12 @@ export const fileCrisis = (
     throw new CrisisError('a crisis filing must state its grounds');
   }
 
-  const already = filings(hansard).find((f) => f.actor === input.actor);
+  const already = filings(log).find((f) => f.actor === input.actor);
   if (already !== undefined) {
     throw new CrisisError(`${input.actor} has already filed`);
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'CONSTITUTIONAL_CRISIS_FILED',
     at: input.at,
     actor: input.actor,
@@ -137,12 +137,12 @@ export const fileCrisis = (
     body: input.grounds,
   };
 
-  return { entry, hansard: appendEntry(hansard, entry) };
+  return { entry, log: appendEntry(log, entry) };
 };
 
 /** Every crisis filing on the record. */
-export const filings = (hansard: string): readonly CrisisFiling[] =>
-  parseEntries(hansard)
+export const filings = (log: string): readonly CrisisFiling[] =>
+  parseEntries(log)
     .filter((e) => e.type === 'CONSTITUTIONAL_CRISIS_FILED')
     .map((e) => ({
       actor: e.actor,
@@ -175,12 +175,12 @@ export interface CaptureCheck {
  * the count entirely.
  */
 export const checkCapture = (
-  hansard: string,
+  log: string,
   operatorCount: number,
   witness: WitnessCouncil | null = null,
   consensus: ConsensusSuspension = DEFAULT_CONSENSUS,
 ): CaptureCheck => {
-  const filed = filings(hansard);
+  const filed = filings(log);
 
   const witnessFiled =
     witness?.enabled === true &&
@@ -234,24 +234,24 @@ export const checkCapture = (
  * Suspends rather than prorogues, deliberately. A prorogued session is sealed
  * and archived — which is precisely what a captured AUTHORITY would want, since
  * it stops the record before more evidence accumulates. Suspension keeps the
- * proceeding open and the Hansard live. `prorogue()` already refuses a session
+ * proceeding open and the record live. `prorogue()` already refuses a session
  * in this state.
  */
 export const suspendForCrisis = (
   check: CaptureCheck,
   at: string,
   state: SessionStateFile,
-  hansard: string,
+  log: string,
 ): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+  readonly entry: RecordEntry;
+  readonly log: string;
   readonly state: SessionStateFile;
 } => {
   if (!check.triggered) {
     throw new CrisisError(`threshold not met — ${check.reason}`);
   }
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'CONSTITUTIONAL_CRISIS',
     at,
     // The engine files this, not an actor: it is the mechanical consequence of
@@ -264,7 +264,7 @@ export const suspendForCrisis = (
       Filings: `${check.filed} of ${check.operators} OPERATOR actors`,
       Threshold: String(check.required),
       'Session status': 'SUSPENDED — resumption requires external review',
-      Resolution: 'a human AUTHORITY above this node must review the Hansard and rule',
+      Resolution: 'a human AUTHORITY above this node must review the record and rule',
     },
     body:
       'The session is suspended. No further acts may be taken under a contested constitution. ' +
@@ -273,18 +273,18 @@ export const suspendForCrisis = (
 
   return {
     entry,
-    hansard: appendEntry(hansard, entry),
+    log: appendEntry(log, entry),
     state: createState({
       session_guid: state.session_guid,
       protocol: state.protocol,
       state: 'SUSPENDED',
       quorum: state.quorum,
-      hansard_head: state.hansard_head,
+      log_head: state.log_head,
       updated_at: at,
       suspension: {
         cause: 'CONSTITUTIONAL_CRISIS',
         since: at,
-        record_ref: 'HANSARD.md',
+        record_ref: 'LOG.md',
         escalation_ref: null,
       },
     }),
@@ -322,10 +322,10 @@ export interface ExternalReviewInput {
  */
 export const externalReview = (
   input: ExternalReviewInput,
-  hansard: string,
+  log: string,
 ): {
-  readonly entry: HansardEntry;
-  readonly hansard: string;
+  readonly entry: RecordEntry;
+  readonly log: string;
   readonly state: SessionStateFile;
 } => {
   if (input.state.suspension?.cause !== 'CONSTITUTIONAL_CRISIS') {
@@ -342,7 +342,7 @@ export const externalReview = (
 
   const upheld = input.ruling === 'UPHELD';
 
-  const entry: HansardEntry = {
+  const entry: RecordEntry = {
     type: 'CONSTITUTIONAL_CRISIS_RULING',
     at: input.at,
     actor: input.reviewer,
@@ -360,19 +360,19 @@ export const externalReview = (
 
   return {
     entry,
-    hansard: appendEntry(hansard, entry),
+    log: appendEntry(log, entry),
     state: createState({
       session_guid: input.state.session_guid,
       protocol: input.state.protocol,
       state: upheld ? 'SUSPENDED' : 'CONVENED',
       quorum: input.state.quorum,
-      hansard_head: input.state.hansard_head,
+      log_head: input.state.log_head,
       updated_at: input.at,
       suspension: upheld
         ? {
             cause: 'CONSTITUTIONAL_CRISIS',
             since: input.state.suspension.since,
-            record_ref: 'HANSARD.md',
+            record_ref: 'LOG.md',
             escalation_ref: null,
           }
         : null,

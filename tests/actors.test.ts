@@ -37,11 +37,11 @@ const SUSPENDED = createState({
 });
 
 const AT = '2026-04-08T15:00:00Z';
-const BASE = '# HANSARD\n\n---\n';
+const BASE = '# LOG\n\n---\n';
 const speaker = { at: AT, actor: 'speaker', role: 'AUTHORITY', state: CONVENED } as const;
 
 const seated = (): string =>
-  hire({ ...speaker, subject: 'alpha', seat: 'OPERATOR', reason: 'seated' }, BASE).hansard;
+  hire({ ...speaker, subject: 'alpha', seat: 'OPERATOR', reason: 'seated' }, BASE).log;
 
 describe('HIRE', () => {
   it('seats an actor', () => {
@@ -88,13 +88,13 @@ describe('HIRE', () => {
 
 describe('PROMOTE and DEMOTE', () => {
   it('promotes upward and the roster reflects it', () => {
-    const h = hire({ ...speaker, subject: 'back', seat: 'MEMBER', reason: 'r' }, BASE).hansard;
-    const promoted = promote({ ...speaker, subject: 'back', to: 'OPERATOR', reason: 'earned' }, h).hansard;
+    const h = hire({ ...speaker, subject: 'back', seat: 'MEMBER', reason: 'r' }, BASE).log;
+    const promoted = promote({ ...speaker, subject: 'back', to: 'OPERATOR', reason: 'earned' }, h).log;
     assert.equal(seatOf(promoted, 'back')?.role, 'OPERATOR');
   });
 
   it('demotes downward', () => {
-    const demoted = demote({ ...speaker, subject: 'alpha', to: 'MEMBER', reason: 'scope' }, seated()).hansard;
+    const demoted = demote({ ...speaker, subject: 'alpha', to: 'MEMBER', reason: 'scope' }, seated()).log;
     assert.equal(seatOf(demoted, 'alpha')?.role, 'MEMBER');
   });
 
@@ -143,7 +143,7 @@ describe('EXIT', () => {
     const h = exitActor(
       { ...speaker, subject: 'alpha', exit_type: 'EXIT_PERFORMANCE', reason: 'missed criteria' },
       seated(),
-    ).hansard;
+    ).log;
     assert.equal(seatOf(h, 'alpha'), null);
     assert.equal(seats(h).length, 0);
   });
@@ -168,7 +168,7 @@ describe('EXIT', () => {
         reason: 'I accept the evidence went against me.',
       },
       seated(),
-    ).hansard;
+    ).log;
     assert.equal(seatOf(h, 'alpha'), null);
   });
 
@@ -218,7 +218,7 @@ describe('VETO', () => {
   it('lets AUTHORITY veto constitutionally', () => {
     const result = veto({ ...speaker, motion: 'm1', reason: 'irreversible', domain_veto: [] }, BASE);
     assert.match(result.entry.fields?.['Basis'] ?? '', /constitutional/);
-    assert.ok(vetoOutstanding(result.hansard, 'm1'));
+    assert.ok(vetoOutstanding(result.log, 'm1'));
   });
 
   it('honours a Charter-granted DOMAIN_VETO on a lower-trust role', () => {
@@ -244,7 +244,7 @@ describe('VETO', () => {
   });
 
   it('reports no outstanding veto against an unvetoed Motion', () => {
-    const h = veto({ ...speaker, motion: 'm1', reason: 'r', domain_veto: [] }, BASE).hansard;
+    const h = veto({ ...speaker, motion: 'm1', reason: 'r', domain_veto: [] }, BASE).log;
     assert.ok(!vetoOutstanding(h, 'm2'));
   });
 });
@@ -294,7 +294,7 @@ describe('disputed exit', () => {
     exitActor(
       { ...speaker, subject: 'alpha', exit_type: 'EXIT_PROTOCOL', reason: 'alleged violation' },
       seated(),
-    ).hansard;
+    ).log;
 
   it('suspends the sitting with cause DISPUTED_EXIT', () => {
     const result = disputeExit(AT, 'alpha', 'The violation is not in the record.', CONVENED, removed());
@@ -313,7 +313,7 @@ describe('disputed exit', () => {
     const own = exitActor(
       { at: AT, actor: 'alpha', role: 'OPERATOR', state: CONVENED, subject: 'alpha', exit_type: 'EXIT_VOLUNTARY_CONCESSION', reason: 'I concede.' },
       seated(),
-    ).hansard;
+    ).log;
     assert.throws(() => disputeExit(AT, 'alpha', 'g', CONVENED, own), /declared themselves/);
   });
 
@@ -326,23 +326,23 @@ describe('disputed exit', () => {
 
     it('UPHELD reinstates the actor to their seat and resumes', () => {
       const d = filed();
-      const r = resolveDispute(AT, 'speaker', 'UPHELD', 'alpha', d.state, d.hansard);
+      const r = resolveDispute(AT, 'speaker', 'UPHELD', 'alpha', d.state, d.log);
       assert.equal(r.reinstated, true);
       assert.equal(r.state.state, 'CONVENED');
       assert.equal(r.state.suspension, null);
       assert.equal(r.entries[0]?.type, 'EXIT_RULING');
       assert.equal(r.entries[1]?.type, 'ACTOR_HIRED');
       // the actor is seated again, at the seat they held
-      assert.ok(seats(r.hansard).some((s) => s.actor === 'alpha'));
+      assert.ok(seats(r.log).some((s) => s.actor === 'alpha'));
     });
 
     it('REVERSED lets the removal stand and resumes', () => {
       const d = filed();
-      const r = resolveDispute(AT, 'speaker', 'REVERSED', 'alpha', d.state, d.hansard);
+      const r = resolveDispute(AT, 'speaker', 'REVERSED', 'alpha', d.state, d.log);
       assert.equal(r.reinstated, false);
       assert.equal(r.state.state, 'CONVENED');
       assert.equal(r.entries.length, 1);
-      assert.equal(seats(r.hansard).some((s) => s.actor === 'alpha'), false);
+      assert.equal(seats(r.log).some((s) => s.actor === 'alpha'), false);
     });
 
     it('refuses when the session is not under a disputed exit', () => {

@@ -15,15 +15,15 @@ const CONVENED = createState({
   updated_at: '2026-04-08T15:00:00Z',
 });
 const AT = '2026-04-08T15:00:00Z';
-const BASE = '# HANSARD\n\n---\n';
+const BASE = '# LOG\n\n---\n';
 const speaker = { at: AT, actor: 'steve', role: 'AUTHORITY' as const, state: CONVENED };
 
 const seat = (h: string, who: string, role: 'OPERATOR' | 'MEMBER') =>
-  hire({ ...speaker, subject: who, seat: role, reason: 'seated' }, h).hansard;
+  hire({ ...speaker, subject: who, seat: role, reason: 'seated' }, h).log;
 const openDivision = (h: string, motion: string) =>
-  callDivision({ motion, at: AT, actor: 'steve', role: 'AUTHORITY', reviewers: [], state: CONVENED }, h).hansard;
+  callDivision({ motion, at: AT, actor: 'steve', role: 'AUTHORITY', reviewers: [], state: CONVENED }, h).log;
 const selfExit = (h: string, who: string, type: ExitType, reason: string) =>
-  exitActor({ at: AT, actor: who, role: 'MEMBER', subject: who, exit_type: type, reason, state: CONVENED }, h).hansard;
+  exitActor({ at: AT, actor: who, role: 'MEMBER', subject: who, exit_type: type, reason, state: CONVENED }, h).log;
 
 const signatures = (h: string) => reviewIntegrity(h).map((f) => f.signature);
 
@@ -80,7 +80,7 @@ describe('reviewIntegrity — bad-faith detection', () => {
     assert.deepEqual(reviewIntegrity(h), []);
   });
 
-  it('is a pure function of the record — same Hansard, same findings', () => {
+  it('is a pure function of the record — same record, same findings', () => {
     let h = seat(BASE, 'mallory', 'OPERATOR');
     h = seat(h, 'alice', 'MEMBER');
     h = openDivision(h, 'm1');
