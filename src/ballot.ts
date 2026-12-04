@@ -361,15 +361,17 @@ export interface BallotOutcome {
  * How a vote resolves — the first protocol override point (ADR-0007). The
  * engine is single and shared; a protocol picks which rule decides the outcome.
  * `majority` is the default. `owner` holds no vote at all: the owner decides,
- * by enacting a motion directly.
+ * by enacting a motion directly. `both-sides` needs each of two opposing sides —
+ * OPERATOR proposes, DELEGATE opposes — to vote and to carry it among themselves.
  */
-export type Resolution = 'majority' | 'supermajority' | 'unanimity' | 'owner';
+export type Resolution = 'majority' | 'supermajority' | 'unanimity' | 'owner' | 'both-sides';
 
 export const RESOLUTIONS: readonly Resolution[] = Object.freeze([
   'majority',
   'supermajority',
   'unanimity',
   'owner',
+  'both-sides',
 ]);
 
 export const isResolution = (v: unknown): v is Resolution =>
@@ -386,6 +388,8 @@ const RESOLUTION_RULES: Readonly<
   // Never reached through the CLI — no vote can be opened under `owner` — but a
   // tally of stray votes must not carry anything.
   owner: () => ({ carried: false, reason: 'no vote is held — the owner decides (resolution: owner)' }),
+  // Needs the voters' roles, so tallyBallot decides it before reaching this table.
+  'both-sides': () => ({ carried: false, reason: 'both-sides is decided per side' }),
   majority: (yes, no) =>
     yes > no
       ? { carried: true, reason: `carried ${yes} to ${no}` }
@@ -413,6 +417,33 @@ const RESOLUTION_RULES: Readonly<
     };
   },
 });
+
+/**
+ * `both-sides`: the proposing side (OPERATOR) and the opposing side (DELEGATE)
+ * must each vote, and each must carry the motion by a majority of its own votes.
+ * Neither side can win by outnumbering the other.
+ */
+const bothSides = (votes: readonly CastVote[]): { carried: boolean; reason: string } => {
+  const side = (role: Role) => {
+    const own = votes.filter((v) => v.role === role);
+    return {
+      yes: own.filter((v) => v.vote === 'YES').length,
+      no: own.filter((v) => v.vote === 'NO').length,
+    };
+  };
+  const pro = side('OPERATOR');
+  const con = side('DELEGATE');
+  if (pro.yes + pro.no === 0) return { carried: false, reason: 'the proposing side (OPERATOR) has not voted' };
+  if (con.yes + con.no === 0) return { carried: false, reason: 'the opposing side (DELEGATE) has not voted' };
+  const proCarries = pro.yes > pro.no;
+  const conCarries = con.yes > con.no;
+  const tally = `proposing ${pro.yes}-${pro.no}, opposing ${con.yes}-${con.no}`;
+  if (proCarries && conCarries) return { carried: true, reason: `both sides accept — ${tally}` };
+  return {
+    carried: false,
+    reason: `${!proCarries && !conCarries ? 'neither side accepts' : proCarries ? 'the opposing side does not accept' : 'the proposing side does not accept'} — ${tally}`,
+  };
+};
 
 export const tallyBallot = (
   log: string,
@@ -445,7 +476,9 @@ export const tallyBallot = (
     };
   }
 
-  const decision = RESOLUTION_RULES[resolution](yes, no, abstentions);
+  const decision = resolution === 'both-sides'
+    ? bothSides(votes)
+    : RESOLUTION_RULES[resolution](yes, no, abstentions);
   return {
     motion, yes, no, abstentions,
     carried: decision.carried,

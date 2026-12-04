@@ -85,3 +85,54 @@ describe('single-decider — the owner decides', () => {
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
 });
+
+describe('adversarial-review — both sides must accept', () => {
+  const sides = { pro1: 'OPERATOR', pro2: 'OPERATOR', con1: 'DELEGATE' };
+  const decide = async (dir: string, motion: string, votes: Record<string, [string, 'YES' | 'NO']>) => {
+    await run(['vote', 'open', '--dir', dir, '--motion', motion, ...asOwner]);
+    for (const [who, [role, v]] of Object.entries(votes)) {
+      await run(['vote', 'cast', '--dir', dir, '--motion', motion, '--actor', who, '--role', role, '--vote', v]);
+    }
+    return run(['vote', 'tally', '--dir', dir, '--motion', motion]);
+  };
+
+  it('carries when both sides accept', async () => {
+    const dir = await open('adversarial-review', sides);
+    try {
+      const r = await decide(dir, 'm1', { pro1: ['OPERATOR', 'YES'], con1: ['DELEGATE', 'YES'] });
+      assert.match(r.out, /Motion CARRIED/);
+      assert.match(r.out, /both sides accept/);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it('the proposing side cannot outvote the opposing side', async () => {
+    const dir = await open('adversarial-review', sides);
+    try {
+      // 2-1 overall: carries under majority-vote, but the opposing side said no.
+      const r = await decide(dir, 'm1', {
+        pro1: ['OPERATOR', 'YES'], pro2: ['OPERATOR', 'YES'], con1: ['DELEGATE', 'NO'],
+      });
+      assert.match(r.out, /NOT CARRIED/);
+      assert.match(r.out, /the opposing side does not accept/);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it('does not carry until the opposing side has voted', async () => {
+    const dir = await open('adversarial-review', sides);
+    try {
+      const r = await decide(dir, 'm1', { pro1: ['OPERATOR', 'YES'], pro2: ['OPERATOR', 'YES'] });
+      assert.match(r.out, /NOT CARRIED/);
+      assert.match(r.out, /opposing side \(DELEGATE\) has not voted/);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+
+  it('a tie is a rejection, not a deadlock — the session stays open', async () => {
+    const dir = await open('adversarial-review', sides);
+    try {
+      const r = await decide(dir, 'm1', { pro1: ['OPERATOR', 'YES'], con1: ['DELEGATE', 'NO'] });
+      assert.match(r.out, /NOT CARRIED/);
+      assert.doesNotMatch(r.out, /DEADLOCK/);
+      assert.match((await run(['status', '--dir', dir])).out, /CONVENED/);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+});

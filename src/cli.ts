@@ -287,7 +287,7 @@ const cmdScaffold = async (argv: readonly string[]): Promise<number> => {
   // Mechanics flags (ADR-0007) — validate up front so a typo does not silently
   // default to the default protocol's rules.
   if (values.resolution !== undefined && !isResolution(values.resolution)) {
-    err(`scaffold: --resolution must be majority | supermajority | unanimity | owner`);
+    err(`scaffold: --resolution must be majority | supermajority | unanimity | owner | both-sides`);
     return EXIT.USAGE;
   }
   if (values.exit !== undefined && !isExitPolicy(values.exit)) {
@@ -1340,7 +1340,10 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
       // the vote could not decide, so the session suspends for AUTHORITY to
       // break rather than silently recording a loss. Only genuine ties suspend;
       // a majority either way falls through to the ordinary outcome below.
-      if (!outcome.carried && outcome.yes === outcome.no && outcome.quorum_met) {
+      // Only a majority-type rule can deadlock on a tie. Under unanimity or both-sides
+      // the rule has already decided: the motion fails.
+      const tieIsDeadlock = charter.mechanics.resolution === 'majority' || charter.mechanics.resolution === 'supermajority';
+      if (tieIsDeadlock && !outcome.carried && outcome.yes === outcome.no && outcome.quorum_met) {
         const deadlock = suspendForDeadlock(outcome, nowStamp(), state, log);
         await writeLog(dir, deadlock.log);
         await writeState(dir, deadlock.state);

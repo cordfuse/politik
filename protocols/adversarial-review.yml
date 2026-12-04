@@ -1,6 +1,8 @@
 # adversarial-review — two opposing sides.
 #
-# OPERATOR actors propose; DELEGATE actors oppose. The Charter is locked once the
+# OPERATOR actors propose; DELEGATE actors oppose. A motion carries only when
+# both sides vote and each side carries it by a majority of its own votes —
+# neither side can win by outnumbering the other. The Charter is locked once the
 # session opens, so neither side can change the rules after seeing a result.
 #
 # Attribution: Steve Krisjanovs, Cordfuse
@@ -12,6 +14,6 @@ protocol:
   no_escalation: false
   immutable_charter: true
   mechanics:
-    resolution: majority
+    resolution: both-sides
     exit: vote
     termination: objective
