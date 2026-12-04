@@ -5,7 +5,7 @@
  * No agent outlives its turn, and no state lives in the process — the record
  * is the session.
  *
- * Kept separate from `agents.ts` so the registry, invocation shapes and prompt
+ * Kept separate from `harnesses.ts` so the registry, invocation shapes and prompt
  * composition stay pure and testable with no CLI installed. This module is the
  * only place a child process is created.
  *
@@ -14,7 +14,7 @@
 
 import { spawn as nodeSpawn } from 'node:child_process';
 
-import { buildInvocation, type AgentSpec } from './agents.ts';
+import { buildInvocation, type HarnessSpec } from './harnesses.ts';
 
 /* -------------------------------------------------------------------------- */
 /* Result                                                                      */
@@ -68,7 +68,7 @@ const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
  * either way.
  */
 export const spawnAgent = async (
-  agent: AgentSpec,
+  agent: HarnessSpec,
   prompt: string,
   options: SpawnOptions,
 ): Promise<SpawnResult> => {
@@ -144,7 +144,7 @@ export const spawnAgent = async (
  * first broadcast goes unanswered.
  */
 export const isAvailable = async (
-  agent: AgentSpec,
+  agent: HarnessSpec,
   spawnFn: typeof nodeSpawn = nodeSpawn,
 ): Promise<boolean> =>
   new Promise((resolve) => {

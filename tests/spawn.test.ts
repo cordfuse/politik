@@ -4,10 +4,10 @@ import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 
 import { isAvailable, spawnAgent } from '../src/spawn.ts';
-import type { AgentSpec } from '../src/agents.ts';
+import type { HarnessSpec } from '../src/harnesses.ts';
 
 /** A stand-in agent backed by a real binary, so spawning is genuinely exercised. */
-const echoAgent: AgentSpec = {
+const echoAgent: HarnessSpec = {
   id: 'test-echo',
   label: 'echo',
   command: 'echo',
@@ -18,9 +18,9 @@ const echoAgent: AgentSpec = {
   notes: 'test double',
 };
 
-const failingAgent: AgentSpec = { ...echoAgent, id: 'test-false', command: 'false' };
-const missingAgent: AgentSpec = { ...echoAgent, id: 'test-missing', command: 'politik-no-such-binary' };
-const sleepAgent: AgentSpec = {
+const failingAgent: HarnessSpec = { ...echoAgent, id: 'test-false', command: 'false' };
+const missingAgent: HarnessSpec = { ...echoAgent, id: 'test-missing', command: 'politik-no-such-binary' };
+const sleepAgent: HarnessSpec = {
   ...echoAgent,
   id: 'test-sleep',
   command: 'sleep',

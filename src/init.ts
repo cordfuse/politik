@@ -393,8 +393,6 @@ export const openSession = (input: OpenSessionInput): OpenSessionResult => {
     { path: 'STATE.json', content: serializeState(state) },
     { path: 'LOG.md', content: log(input, charter, input.session_guid) },
     { path: 'OPENING.md', content: openingDoc(input, charter, input.session_guid) },
-    { path: 'roles/.gitkeep', content: keep('Role capability definitions.') },
-    { path: 'actors/.gitkeep', content: keep('Actor profiles — who plays each role.') },
     { path: 'motions/.gitkeep', content: keep('Tabled business.') },
     { path: 'escalations/.gitkeep', content: keep('escalations and rulings.') },
     { path: '.github/workflows/escalation.yml', content: escalationWorkflow() },

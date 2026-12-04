@@ -32,7 +32,7 @@ export type PromptStyle =
 
 export type AuthMode = 'oauth' | 'api_key' | 'aws';
 
-export interface AgentSpec {
+export interface HarnessSpec {
   /** Registry key. Stable; used in Charters and record attribution. */
   readonly id: string;
   readonly label: string;
@@ -61,6 +61,12 @@ export interface AgentSpec {
    * settings.
    */
   readonly session_args?: (ctx: SessionContext) => readonly string[];
+  /**
+   * The flag that selects this harness's model for one run, e.g. `--model`.
+   * Absent when unverified: an actor hired with a model on such a harness is
+   * refused rather than pinned in name only (ADR-0014).
+   */
+  readonly model_flag?: string;
   readonly notes: string;
 }
 
@@ -82,11 +88,12 @@ export interface SessionContext {
  * DOES expose a headless prompt, so it is now included (auth is a persisted
  * OAuth login, same as the other subscription CLIs).
  */
-export const AGENTS: readonly AgentSpec[] = Object.freeze([
+export const HARNESSES: readonly HarnessSpec[] = Object.freeze([
   {
     id: 'claude-code',
     label: 'Claude Code',
     command: 'claude',
+    model_flag: '--model',
     prompt: { kind: 'flag', flag: '-p' },
     auth_local: 'oauth',
     auth_headless: 'oauth',
@@ -98,6 +105,7 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     id: 'gemini-cli',
     label: 'Gemini CLI',
     command: 'gemini',
+    model_flag: '-m',
     prompt: { kind: 'flag', flag: '-p' },
     headless_args: ['--skip-trust'],
     json_args: ['-o', 'json'],
@@ -110,6 +118,7 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     id: 'opencode',
     label: 'OpenCode',
     command: 'opencode',
+    model_flag: '-m',
     prompt: { kind: 'subcommand', subcommand: 'run' },
     json_args: ['--format', 'json'],
     auth_local: 'oauth',
@@ -121,6 +130,7 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     id: 'qwen-code',
     label: 'Qwen Code',
     command: 'qwen',
+    model_flag: '-m',
     prompt: { kind: 'flag', flag: '-p' },
     json_args: ['-o', 'json'],
     auth_local: 'oauth',
@@ -132,6 +142,7 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     id: 'codex-cli',
     label: 'Codex CLI',
     command: 'codex',
+    model_flag: '-m',
     prompt: { kind: 'subcommand', subcommand: 'exec' },
     json_args: ['--json'],
     auth_local: 'oauth',
@@ -150,6 +161,7 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     id: 'antigravity',
     label: 'Antigravity',
     command: 'agy',
+    model_flag: '--model',
     prompt: { kind: 'flag', flag: '-p' },
     auth_local: 'oauth',
     auth_headless: 'oauth',
@@ -197,6 +209,7 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     id: 'copilot',
     label: 'GitHub Copilot CLI',
     command: 'copilot',
+    model_flag: '--model',
     prompt: { kind: 'flag', flag: '-p' },
     headless_args: ['--allow-all-tools'],
     auth_local: 'oauth',
@@ -209,8 +222,8 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
   },
 ]);
 
-export const findAgent = (id: string): AgentSpec | null =>
-  AGENTS.find((a) => a.id === id) ?? null;
+export const findHarness = (id: string): HarnessSpec | null =>
+  HARNESSES.find((a) => a.id === id) ?? null;
 
 /* -------------------------------------------------------------------------- */
 /* Invocation                                                                  */
@@ -230,7 +243,7 @@ export interface Invocation {
  * this to a non-shell spawn.
  */
 export const buildInvocation = (
-  agent: AgentSpec,
+  agent: HarnessSpec,
   prompt: string,
   extraArgs: readonly string[] = [],
 ): Invocation => {
@@ -259,7 +272,7 @@ export const buildInvocation = (
 // logins with no API key (proven live), refreshing the token non-interactively —
 // as do an API key and AWS auth. All three modes qualify; only an interactive-
 // only tool with no persistence can't, and those are excluded from the registry.
-export const canRunHeadless = (agent: AgentSpec): boolean =>
+export const canRunHeadless = (agent: HarnessSpec): boolean =>
   agent.auth_headless === 'oauth' ||
   agent.auth_headless === 'api_key' ||
   agent.auth_headless === 'aws';

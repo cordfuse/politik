@@ -9,7 +9,7 @@
  * Attribution: Steve Krisjanovs, Cordfuse
  */
 
-import { ROLE_PRECEDENCE, type Role } from '../canon.ts';
+import { ROLE_PRECEDENCE, ROLE_VERBS, type Role } from '../canon.ts';
 import type { Protocol } from '../protocol.ts';
 import type { FileWrite } from '../scm.ts';
 
@@ -121,14 +121,10 @@ constituencies:
   - role: OPERATOR               # does the work: tables motions, votes
     slots: 2
     auto_demotion: false
-    hard_skills:
-      required: []
-      excluded: []
-    model:
-      required: null
-      preferred: null
-      knowledge_cutoff_minimum: null
-    mandate_alignment: null
+    allow: []                    # harness + model pairs this seat may be hired with;
+                                 # [] = any. e.g.
+                                 #   - { harness: claude-code, model: claude-opus-5-5 }
+                                 #   - { harness: codex-cli }   # any model
 
 ${twoSides ? `  - role: DELEGATE               # the opposing side: must accept a result too
     slots: 2
@@ -153,8 +149,9 @@ do the work.
 
 ## 2. Motions
 
-Any OPERATOR may table a motion. A motion is a pull request; its body states
-what is proposed and why. A motion that changes the Charter must say so in its
+Any OPERATOR may table a motion. A motion is a commit on the session's branch
+(on a hosted session it becomes a pull request); its message states what is
+proposed and why. A motion that changes the Charter must say so in its
 first line.
 
 ## 3. Votes
@@ -188,36 +185,23 @@ violation that does not appear in the log — is itself a Charter violation.
 /* Roles                                                                       */
 /* -------------------------------------------------------------------------- */
 
-/** What each CANON role is and may do. The same under every protocol. */
-const ROLE_BODY: Readonly<Record<Role, string>> = {
-  AUTHORITY: `The owner of this session — **always human**. A Charter that seats a machine here fails validation when the session opens. The owner sets the rules and makes the final calls: opens the session, rules on escalations, enacts carried motions and closes the session. The owner does not do the work.
-
-**Verbs:** all, including ENACT, VETO, PROMOTE, DEMOTE, HIRE, FIRE, EXPEL, SUSPEND, DISSOLVE.
-
-**Why human.** An owner acting in bad faith must be someone who can be held accountable. A machine that captures a session cannot be held responsible for it.`,
-  DELEGATE: `A deputy for the owner — human or machine. Acts with the authority the Charter grants, and only there. May formally challenge an owner action (\`politik challenge\`): the dissent is recorded and attributed, though the owner still prevails — which is what makes bad faith visible.
-
-**Verbs:** as granted by the Charter; typically all but DISSOLVE.`,
-  OPERATOR: `Elevated trust — human or machine. Does the work of the session: tables motions, works through the agenda, and votes. Raise an escalation rather than act beyond your verbs.
-
-**Verbs:** READ, WRITE, VOTE, ESCALATE, SPAWN. Not ENACT — the vote decides, the owner enacts.`,
-  MEMBER: `The base participant — human or machine. Votes; does not table motions unless the Charter grants it. Raise an escalation rather than act beyond your verbs.
-
-**Verbs:** READ, VOTE, ESCALATE.`,
-  OBSERVER: `Read-only — human or machine. Follows the session and reads the log; does not vote or table motions. A Charter may name an observer as a witness who can report the owner's misconduct alone, so that capture of the session can be reported from outside it.
-
-**Verbs:** READ.`,
+/** What each CANON role is for. The same under every protocol. */
+const ROLE_SUMMARY: Readonly<Record<Role, string>> = {
+  AUTHORITY: 'The owner — **always human**. Sets the rules and makes the final calls: opens the session, rules on escalations, enacts carried motions, closes the session. Does not do the work. Human because an owner acting in bad faith must be someone who can be held accountable.',
+  DELEGATE: 'A deputy for the owner, human or machine; under \`adversarial-review\`, the opposing side. May formally challenge an owner action (\`politik challenge\`): the dissent is recorded and attributed.',
+  OPERATOR: 'Does the work, human or machine: tables motions, works through the agenda, votes. The vote decides; the owner enacts.',
+  MEMBER: 'Votes, human or machine. Does not table motions unless the Charter grants it.',
+  OBSERVER: 'Reads the session and the log; does not vote. A Charter may name an observer as a witness who can report the owner\'s misconduct alone.',
 };
 
-/** Role files: one per CANON role, named after the role. */
-export const roleTemplates = (_protocol: Protocol): readonly FileWrite[] =>
-  ROLE_PRECEDENCE.map((role) => ({
-    path: `roles/${role.toLowerCase()}.md`,
-    content: `# ${role}
-
-${ROLE_BODY[role]}
-`,
-  }));
+/**
+ * The roles section of AGENTS.md. The verbs come from ROLE_VERBS — the table the
+ * engine enforces — so this description cannot disagree with the engine.
+ */
+export const rolesSection = (): string =>
+  ROLE_PRECEDENCE.map((role) =>
+    `- **${role}** — ${ROLE_SUMMARY[role]}\n  Verbs: ${ROLE_VERBS[role].join(', ')}.`,
+  ).join('\n');
 
 /* -------------------------------------------------------------------------- */
 /* Label taxonomy                                                              */
@@ -320,11 +304,22 @@ politik vote tally --motion <id>                                  # decide it
 politik enact      --motion <id> --actor <you> --role AUTHORITY   # enact a carried motion
 \`\`\`
 
-Seat a working agent instead of a human vote:
+Seat a working agent instead of a human vote. Its harness (the CLI it runs on)
+and model are fixed when the actor is hired and recorded in the log; \`run\`
+uses them:
 
 \`\`\`sh
-politik run --agent claude-code --actor <a> --role OPERATOR --task "..."
+politik actor hire --subject op-1 --seat OPERATOR --harness claude-code --model <model> \\
+  --actor <you> --role AUTHORITY
+politik run --actor op-1 --task "..."
 \`\`\`
+
+## Roles
+
+The same five roles under every protocol. A role holds these verbs unless the
+Charter grants more:
+
+${rolesSection()}
 
 More verbs: \`actor hire|promote|demote|exit|dispute|reinstate\`, \`escalate\` /
 \`rule\` (escalations), \`misconduct\`, \`conflict\`, \`challenge\`, \`pair\` / \`match\`
@@ -444,5 +439,4 @@ export const scaffoldTemplates = (
   { path: 'AGENDA.md', content: agendaTemplate(protocol) },
   { path: 'AGENTS.md', content: agentsTemplate(options) },
   ...pointerFiles(),
-  ...roleTemplates(protocol),
 ];

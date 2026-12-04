@@ -336,6 +336,17 @@ describe('disputed exit', () => {
       assert.ok(seats(r.log).some((s) => s.actor === 'alpha'));
     });
 
+    it('UPHELD reinstates the actor with the harness and model it was hired with', () => {
+      const pinned = hire({ ...owner, subject: 'alpha', seat: 'OPERATOR', reason: 'seated',
+        harness: 'codex-cli', model: 'gpt-5.5' }, BASE).log;
+      const out = exitActor({ ...owner, subject: 'alpha', exit_type: 'EXIT_PROTOCOL', reason: 'alleged' }, pinned).log;
+      const d = disputeExit(AT, 'alpha', 'no cause was given', CONVENED, out);
+      const r = resolveDispute(AT, 'owner', 'UPHELD', 'alpha', d.state, d.log);
+      const back = seatOf(r.log, 'alpha');
+      assert.equal(back?.harness, 'codex-cli');
+      assert.equal(back?.model, 'gpt-5.5');
+    });
+
     it('REVERSED lets the removal stand and resumes', () => {
       const d = filed();
       const r = resolveDispute(AT, 'owner', 'REVERSED', 'alpha', d.state, d.log);

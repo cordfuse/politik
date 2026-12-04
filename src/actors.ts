@@ -68,7 +68,14 @@ export interface Seat {
   readonly actor: string;
   readonly role: Role;
   readonly seated_at: string;
+  /** Registry id of the harness that runs this actor; null for a human. */
+  readonly harness: string | null;
+  /** Model the harness runs, as hired; null for the harness's own default. */
+  readonly model: string | null;
 }
+
+/** The value a hire entry records when no model was pinned. */
+export const HARNESS_DEFAULT_MODEL = '(harness default)';
 
 /**
  * Who currently holds a seat, read back from the record.
@@ -88,7 +95,14 @@ export const seats = (log: string): readonly Seat[] => {
       case 'ACTOR_HIRED': {
         const role = entry.fields['Role'];
         if (role !== undefined) {
-          held.set(subject, { actor: subject, role: role as Role, seated_at: entry.at });
+          const model = entry.fields['Model'];
+          held.set(subject, {
+            actor: subject,
+            role: role as Role,
+            seated_at: entry.at,
+            harness: entry.fields['Harness'] ?? null,
+            model: model === undefined || model === HARNESS_DEFAULT_MODEL ? null : model,
+          });
         }
         break;
       }
@@ -160,6 +174,12 @@ export interface HireInput extends ActInput {
   readonly subject: string;
   readonly seat: Role;
   readonly reason: string;
+  /** Registry id of the harness that will run this actor. Absent for a human. */
+  readonly harness?: string;
+  /** Model to pin. Needs a harness. Absent means the harness's own default. */
+  readonly model?: string;
+  /** The harness/model pairs the Charter allows in this seat (empty allows any). */
+  readonly allow?: readonly { readonly harness: string; readonly model: string | null }[];
 }
 
 /** Bring a new actor into a convened proceeding. */
@@ -181,6 +201,19 @@ export const hire = (input: HireInput, log: string): {
   if (seatOf(log, input.subject) !== null) {
     throw new ActorError(`${input.subject} already holds a seat`);
   }
+  // The harness and model are fixed here, in the log, for as long as the actor
+  // holds the seat (ADR-0014). The Charter says which pairs may be chosen.
+  if (input.model !== undefined && input.harness === undefined) {
+    throw new ActorError('a model needs a harness: hire with --harness <id> --model <id>');
+  }
+  const allow = input.allow ?? [];
+  if (input.harness !== undefined && allow.length > 0) {
+    const fits = allow.some((a) => a.harness === input.harness && (a.model === null || a.model === input.model));
+    if (!fits) {
+      const pairs = allow.map((a) => (a.model === null ? a.harness : `${a.harness} + ${a.model}`)).join(', ');
+      throw new ActorError(`the Charter does not allow ${input.harness} + ${input.model ?? 'its default model'} in the ${input.seat} seat (allowed: ${pairs})`);
+    }
+  }
 
   const entry: RecordEntry = {
     type: 'ACTOR_HIRED',
@@ -190,6 +223,9 @@ export const hire = (input: HireInput, log: string): {
     fields: {
       'Actor affected': input.subject,
       Role: input.seat,
+      ...(input.harness === undefined
+        ? {}
+        : { Harness: input.harness, Model: input.model ?? HARNESS_DEFAULT_MODEL }),
       Reason: input.reason,
     },
   };
@@ -652,6 +688,14 @@ export const resolveDispute = (
     .filter((e) => e.type === 'ACTOR_EXITED' && e.fields['Actor affected'] === subject)
     .at(-1);
   const seat = (removal?.fields['Seat held'] ?? 'MEMBER') as Role;
+  // A reinstated actor returns as it was hired: same harness, same model.
+  const hired = entries
+    .filter((e) => e.type === 'ACTOR_HIRED' && e.fields['Actor affected'] === subject)
+    .at(-1);
+  const hiredHarness = hired?.fields['Harness'];
+  const harnessFields: Record<string, string> = hiredHarness === undefined
+    ? {}
+    : { Harness: hiredHarness, Model: hired?.fields['Model'] ?? HARNESS_DEFAULT_MODEL };
   const upheld = ruling === 'UPHELD';
 
   const rulingEntry: RecordEntry = {
@@ -683,6 +727,7 @@ export const resolveDispute = (
       fields: {
         'Actor affected': subject,
         Role: seat,
+        ...harnessFields,
         Reason: 'reinstated after a disputed exit was upheld',
       },
     });

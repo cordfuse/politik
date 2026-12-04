@@ -120,12 +120,22 @@ scripted session (CI, tests), scaffold with `--owner-confirmation off` — the
 setting lives in the Charter, which is sealed when the session opens, so it cannot
 be switched off later.
 
-Seat a real agent to do the work:
+Seat a real agent to do the work. Hire it with its harness (the CLI it runs on)
+and model — both are recorded in the log and cannot change while it holds the
+seat — then give it a turn:
 
 ```sh
-politik run --dir ./s --agent claude-code --actor op-1 --role OPERATOR \
+politik actor hire --dir ./s --subject op-1 --seat OPERATOR \
+  --harness claude-code --model claude-opus-5-5 --actor you --role AUTHORITY
+politik run --dir ./s --actor op-1 \
   --task "Draft and commit a motion to adopt trunk-based development."
 ```
+
+Politik passes the model to the harness and, after the turn, records the harness
+version and checks the model the harness reports it ran: verified, unverified (the
+harness does not report a model), or `MODEL_MISMATCH`, which fails the turn. A
+Charter seat can list the harness and model pairs it may be hired with (`allow:`).
+Leave `--model` off to use the harness's default; the log says so.
 
 The agent is told its role, its verbs and its handle (`op-1`), so the votes it
 casts from inside its turn are recorded under that handle. Use neutral handles for

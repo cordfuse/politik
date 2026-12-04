@@ -10,12 +10,13 @@ import {
   parseProtocol,
   type Protocol,
 } from '../src/protocol.ts';
-import { ROLES } from '../src/canon.ts';
+import { ROLES, ROLE_VERBS } from '../src/canon.ts';
 import {
   LABEL_TAXONOMY,
   charterTemplate,
   scaffoldTemplates,
-  roleTemplates,
+  rolesSection,
+  agentsTemplate,
   agendaTemplate,
 } from '../src/templates/session.ts';
 import { parseCharter, validateCharter } from '../src/charter.ts';
@@ -122,25 +123,25 @@ describe('Parliamentary templates', () => {
     assert.ok(!result.issues.some((i) => i.rule === 3), 'template understaffs itself');
   });
 
-  it('writes one role file per CANON role, named after the role', () => {
-    const files = roleTemplates(defaultProtocol);
-    assert.equal(files.length, ROLES.length);
+  it('AGENTS.md lists every role with exactly the verbs the engine enforces', () => {
+    const guide = agentsTemplate();
     for (const role of ROLES) {
-      assert.ok(files.some((f) => f.path === `roles/${role.toLowerCase()}.md`), `no role file for ${role}`);
+      assert.ok(guide.includes(`- **${role}** — `), `no entry for ${role}`);
+      assert.ok(guide.includes(`Verbs: ${ROLE_VERBS[role].join(', ')}.`), `verbs for ${role} differ from ROLE_VERBS`);
     }
   });
 
   it('states that the owner must be human', () => {
-    const owner = roleTemplates(defaultProtocol).find((f) => f.path === 'roles/authority.md');
-    assert.match(owner?.content ?? '', /always human/i);
+    assert.match(rolesSection(), /AUTHORITY\*\* — The owner — \*\*always human\*\*/);
   });
 
-  it('bundles Charter, agenda and roles', () => {
+  it('bundles Charter, agenda and AGENTS.md, and no role or actor files', () => {
     const files = scaffoldTemplates(defaultProtocol);
     const paths = files.map((f) => f.path);
     assert.ok(paths.includes('CHARTER.md'));
     assert.ok(paths.includes('AGENDA.md'));
-    assert.equal(paths.filter((p) => p.startsWith('roles/')).length, ROLES.length);
+    assert.ok(paths.includes('AGENTS.md'));
+    assert.ok(!paths.some((p) => p.startsWith('roles/') || p.startsWith('actors/')));
   });
 });
 
@@ -149,8 +150,9 @@ describe('every protocol speaks CANON', () => {
     readFileSync(join(here, '..', 'protocols', 'panel-review.yml'), 'utf8'),
   );
 
-  it('writes the same role files under every protocol', () => {
-    assert.deepEqual(roleTemplates(panel), roleTemplates(defaultProtocol));
+  it('describes the same roles under every protocol', () => {
+    assert.equal(agentsTemplate({ protocol: 'panel-review' }).split('## Roles')[1]?.split('##')[0],
+      agentsTemplate().split('## Roles')[1]?.split('##')[0]);
   });
 
   it('the agenda uses plain words, not protocol vocabulary', () => {

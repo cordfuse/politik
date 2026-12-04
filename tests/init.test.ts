@@ -57,9 +57,11 @@ describe('session opening — success', () => {
     for (const path of ['CHARTER.md', 'STATE.json', 'LOG.md', 'OPENING.md', 'LEDGER.md']) {
       assert.ok(files.has(path), `missing ${path}`);
     }
-    for (const dir of ['roles', 'actors', 'motions', 'escalations']) {
+    for (const dir of ['motions', 'escalations']) {
       assert.ok(files.has(`${dir}/.gitkeep`), `missing ${dir}/`);
     }
+    // ADR-0014: no actor or role files — the log and the Charter hold that.
+    assert.ok(![...files.keys()].some((f) => f.startsWith('roles/') || f.startsWith('actors/')));
   });
 
   it('installs the owner notification workflow', () => {

@@ -634,9 +634,6 @@ A standalone global repo per domain at the org level — `politik-cortex-[name]`
 
 ```
 org/politik-cortex-[name]     ← global layer (v0.9.x)
-├── actors/
-│   ├── steve-k.md            ← actor capability profile — auto-updated on closing
-│   └── claude-opus.md        ← machine actor profile
 ├── sessions/
 │   ├── PROJ-101.md           ← key decisions, auto-committed on closing
 │   └── PROJ-102.md
@@ -645,7 +642,7 @@ org/politik-cortex-[name]     ← global layer (v0.9.x)
 └── CHARTER.md                ← org-wide defaults inherited by all child nodes
 ```
 
-Every time a session closes, the engine auto-commits a decisions summary and observed actor performance back to the global layer. Future sessions query it at session opening. Actor profiles self-improve with every session. Cryptographically linked. No manual curation required.
+Every time a session closes, the engine auto-commits a decisions summary back to the global layer. Future sessions query it at session opening. Cryptographically linked. No manual curation required. (Actor profiles were removed in v0.6.2, ADR-0014: an actor's harness and model are recorded on its hire entry in the log.)
 
 Full design in THE POLITIK TREE section.
 
@@ -1357,9 +1354,6 @@ git merge upstream/main
 ```gitignore
 CHARTER.md
 sessions/
-actors/
-roles/*.md
-!roles/*.template.md
 STATE.json
 LOG.md
 ```

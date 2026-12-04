@@ -22,7 +22,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { findAgent, composePrompt, type AgentSpec } from './agents.ts';
+import { findHarness, composePrompt, type HarnessSpec } from './harnesses.ts';
 import { ROLE_VERBS, type Role, type Verb } from './canon.ts';
 import { parseCharter, type Charter } from './charter.ts';
 import { parseEnvelope, claimSlot, type Envelope } from './envelope.ts';
@@ -34,7 +34,7 @@ import {
   appendLedgerRow, parseResultText, parseUsage, type Usage,
 } from './ledger.ts';
 import { createState, parseState, serializeState, type SessionStateFile } from './state.ts';
-import { checkCapability, parseProfile } from './capability.ts';
+import { HARNESS_DEFAULT_MODEL, seatOf } from './actors.ts';
 import { breachEntry, checkContainment } from './containment.ts';
 import {
   DEFAULT_FAULT_HANDLING, autoResolvedRecord, classify, faultRecord, shouldRetry,
@@ -48,12 +48,15 @@ import {
 export interface RunOptions {
   /** Session repo working directory. Agents run here and may not go above it. */
   readonly dir: string;
-  /** Registry id of the agent to seat, e.g. `claude-code`. */
-  readonly agent_id: string;
-  /** Handle recorded in the log for this agent. */
+  /**
+   * Registry id of the harness, e.g. `claude-code`. Optional: the harness is the
+   * one the actor was hired with (ADR-0014). When given, it must match.
+   */
+  readonly harness?: string;
+  /** Handle of a seated actor; its harness and model come from its hire entry. */
   readonly actor: string;
-  /** Constituency to seat the agent in. */
-  readonly role: Role;
+  /** The actor's seat. Optional; when given, it must be the seat it holds. */
+  readonly role?: Role;
   /** The business — becomes the envelope prompt. */
   readonly task: string;
   /** ISO-8601 UTC. Supplied by the caller; the runner reads no clock. */
@@ -105,6 +108,30 @@ export type RunOutcome =
 /* Helpers                                                                     */
 /* -------------------------------------------------------------------------- */
 
+/**
+ * The harness's own version line (`<command> --version`), or null if it gives
+ * none within ten seconds. Never fatal: an unknown version is recorded as such.
+ */
+const harnessVersion = (command: string, spawnFn: typeof spawn): Promise<string | null> =>
+  new Promise((resolve) => {
+    let out = '';
+    let done = false;
+    const finish = (v: string | null): void => { if (!done) { done = true; resolve(v); } };
+    try {
+      const child = spawnFn(command, ['--version'], { shell: false, stdio: ['ignore', 'pipe', 'ignore'] });
+      const timer = setTimeout(() => { child.kill(); finish(null); }, 10_000);
+      child.stdout?.on('data', (c: Buffer) => { out += c.toString(); });
+      child.on('close', (code: number | null) => {
+        clearTimeout(timer);
+        const line = out.trim().split('\n')[0]?.trim() ?? '';
+        finish(code === 0 && line !== '' ? line.slice(0, 80) : null);
+      });
+      child.on('error', () => { clearTimeout(timer); finish(null); });
+    } catch {
+      finish(null);
+    }
+  });
+
 const readIf = async (path: string): Promise<string | null> => {
   try {
     return await readFile(path, 'utf8');
@@ -143,6 +170,34 @@ const dirtyFiles = async (dir: string, spawnFn: typeof spawn): Promise<string[]>
 const head = (dir: string, spawnFn: typeof spawn): Promise<string> =>
   git(dir, ['rev-parse', 'HEAD'], spawnFn);
 
+/** Every local branch and the commit it points to. */
+const branchTips = async (dir: string, spawnFn: typeof spawn): Promise<Map<string, string>> =>
+  new Map(
+    (await git(dir, ['for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads'], spawnFn))
+      .split('\n')
+      .filter((l) => l.includes(' '))
+      .map((l) => l.split(' ') as [string, string]),
+  );
+
+const changedBetween = async (
+  dir: string,
+  from: string,
+  to: string,
+  spawnFn: typeof spawn,
+): Promise<string[]> =>
+  (await git(dir, ['diff', '--name-only', `${from}..${to}`], spawnFn))
+    .split('\n')
+    .filter((l) => l.length > 0);
+
+/** What a turn changed: files, and the branches other than the current one it moved. */
+interface Touched {
+  readonly files: readonly string[];
+  /** Branches, other than the one checked out, that the turn created or moved. */
+  readonly branches: readonly string[];
+  /** Files changed on those branches. */
+  readonly branchFiles: readonly string[];
+}
+
 /**
  * Files the agent touched — committed *or* left in the tree.
  *
@@ -159,20 +214,39 @@ const filesTouched = async (
   dir: string,
   beforeHead: string,
   beforeDirty: readonly string[],
+  beforeTips: ReadonlyMap<string, string>,
   spawnFn: typeof spawn,
-): Promise<string[]> => {
+): Promise<Touched> => {
   const afterHead = await head(dir, spawnFn);
   const committed =
     afterHead !== '' && beforeHead !== '' && afterHead !== beforeHead
-      ? (await git(dir, ['diff', '--name-only', `${beforeHead}..${afterHead}`], spawnFn))
-          .split('\n')
-          .filter((l) => l.length > 0)
+      ? await changedBetween(dir, beforeHead, afterHead, spawnFn)
       : [];
 
   const afterDirty = await dirtyFiles(dir, spawnFn);
   const newlyDirty = afterDirty.filter((f) => !beforeDirty.includes(f));
 
-  return [...new Set([...committed, ...newlyDirty])];
+  // An agent may commit its work on another branch and switch back — a
+  // dogfood run did, reading "a motion is a pull request" as "make a branch".
+  // Comparing only the checked-out branch then recorded "files touched: none".
+  // So every branch is compared: one that is new, or that moved, holds work.
+  // A new branch is compared with where the turn started.
+  const branches: string[] = [];
+  const branchFiles: string[] = [];
+  for (const [name, tip] of await branchTips(dir, spawnFn)) {
+    const before = beforeTips.get(name);
+    if (tip === afterHead || before === tip) continue;
+    const from = before ?? beforeHead;
+    if (from === '') continue;
+    branches.push(name);
+    branchFiles.push(...(await changedBetween(dir, from, tip, spawnFn)));
+  }
+
+  return {
+    files: [...new Set([...committed, ...newlyDirty, ...branchFiles])],
+    branches,
+    branchFiles: [...new Set(branchFiles)],
+  };
 };
 
 /** Last N entries of the record, as context for a stateless agent. */
@@ -199,11 +273,6 @@ const recentRecord = (log: string, entries = 3): string => {
 export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
   const spawnFn = options.spawnFn ?? spawn;
 
-  const agent: AgentSpec | null = findAgent(options.agent_id);
-  if (agent === null) {
-    return { ok: false, reason: `unknown agent: ${options.agent_id}` };
-  }
-
   const stateRaw = await readIf(join(options.dir, 'STATE.json'));
   const state: SessionStateFile | null = stateRaw === null ? null : parseState(stateRaw);
   if (state === null) {
@@ -224,12 +293,38 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
   if (!parsed.ok) return { ok: false, reason: 'CHARTER.md does not parse' };
   const charter: Charter = parsed.charter;
 
+  // The actor must be seated, and runs on the harness and model it was hired with.
+  // Both live in the log, so nothing outside the record can swap the model.
+  const log = (await readIf(join(options.dir, 'LOG.md'))) ?? '';
+  const seat = seatOf(log, options.actor);
+  if (seat === null) {
+    return { ok: false, reason: `${options.actor} holds no seat — hire it first: politik actor hire --subject ${options.actor} --seat <ROLE> --harness <id> [--model <id>]` };
+  }
+  if (seat.harness === null) {
+    return { ok: false, reason: `${options.actor} was hired without a harness (a human seat) — hire an actor with --harness to give it turns` };
+  }
+  if (options.harness !== undefined && options.harness !== seat.harness) {
+    return { ok: false, reason: `${options.actor} was hired on ${seat.harness}, not ${options.harness}` };
+  }
+  if (options.role !== undefined && options.role !== seat.role) {
+    return { ok: false, reason: `${options.actor} holds the ${seat.role} seat, not ${options.role}` };
+  }
+  const role: Role = seat.role;
+  const agent: HarnessSpec | null = findHarness(seat.harness);
+  if (agent === null) {
+    return { ok: false, reason: `unknown harness: ${seat.harness}` };
+  }
+  if (seat.model !== null && agent.model_flag === undefined) {
+    return { ok: false, reason: `${agent.id} has no known model flag, so model ${seat.model} cannot be pinned` };
+  }
+
+
   // Slots available for this constituency, per the Charter.
   const slots = charter.constituencies
-    .filter((c) => c.role === options.role)
+    .filter((c) => c.role === role)
     .reduce((total, c) => total + c.slots, 0);
   if (slots === 0) {
-    return { ok: false, reason: `Charter seats no ${options.role} constituency` };
+    return { ok: false, reason: `Charter seats no ${role} constituency` };
   }
 
   // A received broadcast is authoritative over anything this process would
@@ -237,7 +332,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
   // inventing our own would let two peers disagree about how many seats remain.
   const envelopeSource = [
     `# [${state.session_guid}]`,
-    `## target-actor: ${options.role}`,
+    `## target-actor: ${role}`,
     `## slots-remaining: ${slots}`,
     `## protocol: ${charter.protocol}`,
     '## prompt: |',
@@ -245,33 +340,21 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     '',
   ].join('\n');
 
-  // Capability gate. The architecture is explicit that the engine "validates
-  // model compliance at session opening and refuses to spawn a mismatched model
-  // regardless of operator assignment" — so a mismatch is refused here, before
-  // an agent is spawned, not noticed afterwards.
-  const seat = charter.constituencies.find((c) => c.role === options.role);
-  const profileSource = await readIf(join(options.dir, 'actors', `${options.actor}.md`));
-  if (seat !== undefined && profileSource !== null) {
-    const profile = parseProfile(profileSource, options.actor);
-    if (profile !== null) {
-      const capability = checkCapability(profile, seat);
-      if (!capability.ok) {
-        const failures = capability.issues
-          .filter((i) => i.severity === 'fail')
-          .map((i) => i.message)
-          .join('; ');
-        return { ok: false, reason: `capability mismatch — ${failures}` };
-      }
-    }
+  // The engine "refuses to spawn a mismatched model regardless of operator
+  // assignment": the hire was checked against the Charter, and it is checked
+  // again here, before anything is spawned.
+  const allow = charter.constituencies.filter((c) => c.role === role).flatMap((c) => c.allow);
+  if (allow.length > 0 && !allow.some((a) => a.harness === agent.id && (a.model === null || a.model === seat.model))) {
+    return { ok: false, reason: `the Charter does not allow ${agent.id} + ${seat.model ?? HARNESS_DEFAULT_MODEL} in the ${role} seat` };
   }
 
   let envelope: Envelope;
   if (options.envelope !== undefined) {
     envelope = options.envelope;
-    if (envelope.target_actor !== options.role) {
+    if (envelope.target_actor !== role) {
       return {
         ok: false,
-        reason: `broadcast targets ${envelope.target_actor}, this agent stands for ${options.role}`,
+        reason: `broadcast targets ${envelope.target_actor}, this agent stands for ${role}`,
       };
     }
   } else {
@@ -293,7 +376,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
   const outcome = await standForElection(
     envelope,
     options.actor,
-    options.role,
+    role,
     election,
     options.now,
   );
@@ -314,14 +397,14 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     const prompt = composePrompt({
       envelope,
       actor: options.actor,
-      role: options.role,
+      role: role,
       // The role's own verbs, minus ESCALATE where the protocol allows no appeals.
       // A fixed READ/WRITE/ESCALATE list here told voting roles they could not vote.
       // A role the Charter gives a domain veto also holds VETO.
       verbs: options.verbs ?? [
-        ...(ROLE_VERBS[options.role] ?? ['READ'])
+        ...(ROLE_VERBS[role] ?? ['READ'])
           .filter((v) => v !== 'ESCALATE' || charter.session.escalation !== 'disabled'),
-        ...(charter.domain_veto.includes(options.role) && !(ROLE_VERBS[options.role] ?? []).includes('VETO')
+        ...(charter.domain_veto.includes(role) && !(ROLE_VERBS[role] ?? []).includes('VETO')
           ? (['VETO'] as const) : []),
       ],
       protocol: charter.protocol,
@@ -330,13 +413,16 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       escalation_enabled: charter.session.escalation !== 'disabled',
     });
 
+    // What actually ran is part of the record: the harness version, as the
+    // harness itself reports it, beside the model (ADR-0014).
+    const version = await harnessVersion(agent.command, spawnFn);
     const beforeHead = await head(options.dir, spawnFn);
     const beforeDirty = await dirtyFiles(options.dir, spawnFn);
+    const beforeTips = await branchTips(options.dir, spawnFn);
 
     const measure = options.measure !== false && agent.json_args !== undefined;
 
-    // Per-turn grants for harnesses that sandbox their own shell (agents.ts
-    // session_args): the session's git directory, which an enclosing repo may
+    // Per-turn grants for harnesses that sandbox their own shell (harnesses.ts    // session_args): the session's git directory, which an enclosing repo may
     // own, and where this CLI runs from, so the agent can act through it.
     const gitDir =
       (await git(options.dir, ['rev-parse', '--absolute-git-dir'], spawnFn)) ||
@@ -354,7 +440,11 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       // A path inside the CLI's own install is already covered by politikRoot.
       .filter((p) => p === politikRoot || !p.startsWith(`${politikRoot}/`));
     const sessionArgs = agent.session_args?.({ git_dir: gitDir, read_paths: readPaths }) ?? [];
-    const turnArgs = [...(measure ? (agent.json_args ?? []) : []), ...sessionArgs];
+    // The pinned model goes through the agent's own flag (ADR-0014).
+    const modelArgs = seat.model !== null && agent.model_flag !== undefined
+      ? [agent.model_flag, seat.model]
+      : [];
+    const turnArgs = [...(measure ? (agent.json_args ?? []) : []), ...modelArgs, ...sessionArgs];
     const sleepFn = options.sleepFn ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
     const policy = {
       auto_retry_max: charter.fault_handling.auto_retry_max,
@@ -384,7 +474,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
         faultRecord({
           at: options.now,
           actor: options.actor,
-          role: options.role,
+          role: role,
           action: `spawn ${agent.id}`,
           classification,
           ...(decision.retry ? { attempt: attempts, of: policy.auto_retry_max } : {}),
@@ -405,7 +495,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
 
     if (result.ok && attempts > 1) {
       faultEntries.push(
-        autoResolvedRecord(options.now, options.actor, options.role, attempts),
+        autoResolvedRecord(options.now, options.actor, role, attempts),
       );
     }
 
@@ -414,7 +504,8 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     const usage: Usage | null = measure ? parseUsage(agent.id, result.stdout) : null;
     const answer = (measure ? parseResultText(agent.id, result.stdout) : null) ?? result.stdout;
 
-    const touched = await filesTouched(options.dir, beforeHead, beforeDirty, spawnFn);
+    const changed = await filesTouched(options.dir, beforeHead, beforeDirty, beforeTips, spawnFn);
+    const touched = changed.files;
 
     // Files the RECORD agent owns exclusively (POLITIK-ARCHITECTURE.md
     // § File Sovereignty Rules). An actor writing to them is a Charter
@@ -433,10 +524,12 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     const logAfter = (await readIf(join(options.dir, 'LOG.md'))) ?? '';
     const logAppended =
       logAfter.startsWith(log) && !dirtyAfter.includes('LOG.md');
+    // A record file changed on another branch is a hand edit waiting to be
+    // merged: the CLI only ever writes the record on the checked-out branch.
     const violations = touched.filter(
       (f) =>
         OWNED_BY_RECORD.includes(f) &&
-        (dirtyAfter.includes(f) || (f === 'LOG.md' && !logAppended)),
+        (dirtyAfter.includes(f) || (f === 'LOG.md' && !logAppended) || changed.branchFiles.includes(f)),
     );
     // Entries the CLI appended during the turn — votes, votes — kept as
     // the base the turn's own entry is appended to.
@@ -480,6 +573,23 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       (f) => !OWNED_BY_RECORD.includes(f) && !f.startsWith('escalations/'),
     );
 
+    // Did the pinned model actually run? Only the agent's own report can say.
+    // An agent that reports no model leaves the pin unverified — never assumed.
+    const reported = usage === null ? [] : (usage.models ?? (usage.model === null ? [] : [usage.model]));
+    const modelCheck: 'verified' | 'unverified' | 'mismatch' | 'default' =
+      seat.model === null ? 'default'
+        : reported.length === 0 ? 'unverified'
+          : reported.includes(seat.model) ? 'verified'
+            : 'mismatch';
+    const modelField =
+      modelCheck === 'default'
+        ? `${HARNESS_DEFAULT_MODEL}${reported.length > 0 ? ` — ran ${reported.join(', ')}` : ''}`
+        : modelCheck === 'verified'
+          ? `${seat.model ?? ''} (verified)`
+          : modelCheck === 'unverified'
+            ? `${seat.model ?? ''} (unverified — ${agent.id} does not report its model)`
+            : `${seat.model ?? ''} pinned, but ${reported.join(', ')} ran`;
+
     const entry: RecordEntry = {
       // A turn that produced work tabled a motion. A turn that only read, or acted
       // through the CLI (a vote, an escalation), tabled nothing: recording it as
@@ -487,9 +597,11 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       type: !result.ok ? 'SESSION_FAULT' : producedWork ? 'MOTION_TABLED' : 'AGENT_TURN',
       at: options.now,
       actor: options.actor,
-      role: options.role,
+      role: role,
       fields: {
-        Agent: agent.id,
+        Harness: agent.id,
+        'Harness version': version ?? 'unknown — the harness gave no --version line',
+        Model: modelField,
         Outcome: result.timed_out
           ? 'TIMED OUT'
           : result.ok
@@ -497,6 +609,9 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
             : `exit ${String(result.exit_code)}`,
         'Elapsed ms': String(result.elapsed_ms),
         'Files touched': touched.length > 0 ? touched.join(', ') : 'none',
+        ...(changed.branches.length > 0
+          ? { 'Other branches': `${changed.branches.join(', ')} — work committed off the checked-out branch` }
+          : {}),
         ...(actsDuringTurn > 0
           ? { 'Acts during turn': `${String(actsDuringTurn)} recorded through the CLI` }
           : {}),
@@ -527,6 +642,24 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     for (const fault of faultEntries) record = appendEntry(record, fault);
     record = appendEntry(record, entry);
 
+    // A model other than the hired one did the turn. Its acts stand in the log,
+    // flagged by this entry; the turn itself counts as failed.
+    if (modelCheck === 'mismatch') {
+      record = appendEntry(record, {
+        type: 'MODEL_MISMATCH',
+        at: options.now,
+        actor: 'RECORD',
+        role: 'MEMBER',
+        fields: {
+          'Actor affected': options.actor,
+          Harness: agent.id,
+          Pinned: seat.model ?? '',
+          Ran: reported.join(', '),
+          Consequence: 'the turn counts as failed; acts recorded during it stand, flagged by this entry',
+        },
+      });
+    }
+
     // A breach suspends the session: logged immediately, escalated to the
     // Owner, paused pending a ruling (POLITIK-ARCHITECTURE.md § Hard
     // Containment Rule). The escalation flow already does exactly that, so
@@ -534,7 +667,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     if (!containment.contained) {
       record = appendEntry(
         record,
-        breachEntry(containment, options.now, options.actor, options.role),
+        breachEntry(containment, options.now, options.actor, role),
       );
     }
 
@@ -550,7 +683,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
         appendLedgerRow(ledger, {
           at: options.now,
           actor: options.actor,
-          role: options.role,
+          role: role,
           item: touched.length > 0 ? touched.join(' ') : entry.type,
           elapsed_ms: result.elapsed_ms,
           usage,
@@ -603,12 +736,20 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       };
     }
 
+    if (modelCheck === 'mismatch') {
+      return {
+        ok: false,
+        reason: `model mismatch — ${options.actor} was hired with ${seat.model ?? ''}, but ${reported.join(', ')} ran. Pin the full model id the agent reports, not an alias (matching is exact).`,
+        entry,
+      };
+    }
+
     return result.ok
       ? { ok: true, result, entry, files_touched: touched, ...(agentEscalated ? { suspended: true } : {}) }
       : { ok: false, reason: `agent failed: exit ${String(result.exit_code)}`, entry };
   } finally {
     // Always release, including on a throw — a lock held by a dead turn would
     // strand the constituency until the stale window expires.
-    await bowOut(envelope, options.actor, options.role, election);
+    await bowOut(envelope, options.actor, role, election);
   }
 };
