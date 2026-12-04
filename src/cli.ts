@@ -94,7 +94,7 @@ Usage
   politik scaffold [--dir <dir>] [--protocol parliamentary] [--quorum <n>] [--parent <dir>]
                    [--owner-confirmation required|off]
   politik doctor
-  politik pending [--dir <dir>] [--json]  # constitutional acts staged for the owner
+  politik pending [--dir <dir>] [--json]  # permanent acts staged for the owner
   politik confirm <id> [--dir <dir>]      # the owner, at a terminal: execute a staged act
   politik reject <id> [--dir <dir>]       # discard a staged act
   politik remote [<url>] [--as <handle>] [--off]   # share this session through a git remote
@@ -130,7 +130,7 @@ Usage
   politik motion link --motion <id> --pr <n> [--url <u>]
   politik ledger [--dir <dir>]
   politik status [--dir <dir>] [--json]
-  politik log [--dir <dir>]           # the record, in the protocol's vocabulary
+  politik log [--dir <dir>]               # every act so far, in order
   politik integrity [--dir <dir>]         # scan the record for bad-faith patterns
   politik close [--dir <dir>] --actor <handle> --role <ROLE> --trigger <TRIGGER>
   politik standings [--dir <dir>] [--by win-loss|survival]   # score a competitive protocol
@@ -146,11 +146,11 @@ Commands
   doctor      Probe this host: can it run a session, and with which agents?
   protocol    Lint a protocol manifest, or generate a new one.
   validate    Parse a CHARTER.md and run the session opening rules. Writes nothing.
-  init        Drop the Opening — create a session repo file set on disk.
-  run         Seat an agent, give it the business, record what it did.
-  vote    Call a vote, cast a vote, or tally the result.
-  enact      Enact a carried Motion. The vote decides; enact makes it law.
-  misconduct      File, check, or externally review a misconduct.
+  init        Open a session — seal the Charter and make the first commit.
+  run         Seat an agent, give it a task, record what it did.
+  vote        Open a vote, cast one, tally the result, or break a tie.
+  enact       Enact a carried motion. The vote decides; enact carries it out.
+  misconduct  Report the owner's misconduct, check its status, or record an outside ruling.
   escalate    Raise an escalation. Suspends the session.
   rule        Rule on an escalation as AUTHORITY. Resumes the session.
   challenge   A DELEGATE disputes an AUTHORITY action — recorded, attributable, non-binding.
@@ -159,11 +159,11 @@ Commands
   snapshot    Commit a STATE_SNAPSHOT so a new agent can continue the work.
   resume      Resume a STALE proceeding.
   conflict    Find or resolve Motions touching the same files. Routine, not a fault.
-  broadcast   Put business on the bus for peers to claim.
+  broadcast   Put a task on the bus for peers to claim.
   motion      Bind a Motion to a pull request so enacting it merges the pull request.
   ledger      Total the session's measured cost.
   status      Read STATE.json and summarise the proceeding.
-  close    Close a proceeding permanently and seal the record.
+  close       Close a session permanently and seal the log.
   standings   Score a competitive protocol from the record (win-loss or survival).
   pair        Pair the next round of MATCHes by format (swiss, round-robin, single-elim).
   match       Report a MATCH result, or list the bracket.
