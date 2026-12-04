@@ -9,40 +9,31 @@ framework, plus the Phase 2 reference implementation.
 
 **Attribution:** Steve Krisjanovs, Cordfuse
 
-**Current status: PHASES 2–7 COMPLETE + protocol mechanics, on `main`.** The
-framework runs, governs, and has been exercised live — Motions tabled by real
-agents, carried by Division, enacted by Assent, a simulated constitutional
-collapse. Protocols now genuinely **behave** differently (one shared engine,
-composable mechanics — ADR-0007) and **read** differently (vocabulary display).
-42 modules, 771 tests, CI green. Every command, all 12 protocols, the agent
-turn (`run`), and live SCM projection have been dogfooded end to end.
+**Current status: v0.6.0 in progress on `feat/v0.6.0`.** One plain vocabulary
+(ADR-0012) and six rule-defined protocols (ADR-0013), each verified with real
+agents (claude-code, codex-cli) and by a distinctness test that fails if any two
+protocols behave alike. Plan, engine audit, dogfood results and handoff:
+[`docs/plans/plain-vocabulary-and-protocol-cull.md`](docs/plans/plain-vocabulary-and-protocol-cull.md).
 **Released: v0.5.0 (2026-11-25)** — npm `@cordfuse/politik@0.5.0`, Zenodo
 10.5281/zenodo.24545671 (deposited by hand; concept DOI 10.5281/zenodo.19490358
 always resolves to the latest). Previous: v0.4.0 (2026-11-05),
 10.5281/zenodo.23990434.
 
-Architecture decisions are in [`docs/adr/`](docs/adr/). ADR-0001 (transport),
-ADR-0002 (CHARTER.md schema), ADR-0003 (STATE.json schema), ADR-0004 (motion
-enactment), ADR-0005 (Hansard format), ADR-0006 (protocol behavioral
-enforcement — `session.escalation`), ADR-0007 (protocol mechanics — composable
-`resolution`/`exit`/`termination` override points) and ADR-0008 (session storage —
-a session is a git-tracked *directory*; monorepo tree by default, standalone repo
-an opt-in mode; **fully built — monorepo placement, federation as local traversal
-(`politik registry`/`cascade`), and explicit mode (`init --standalone`)**) and
-ADR-0009 (the **MATCH primitive** + pairing — `politik pair`/`match`, unblocking
-Swiss/round-robin/single-elimination scoring) and ADR-0010 (the **operator
-interface** — bring your own harness via `politik new`; constitutional acts a
-harness requests are staged and confirmed by the Speaker at a terminal;
-provenance trailers; sealed instruction files) and ADR-0011 (**shared sessions** —
-`politik remote`/`join`/`sync`; every act fetches, fast-forwards, acts, pushes, and
-recomputes if overtaken; pending acts shared as refs; only the named seat confirms;
-optional signed confirmations) are all **Accepted**.
-`POLITIK-ARCHITECTURE.md` was amended only by ADR-0004, which added the `ASSENT`
-verb and the `CONFLICT` primitive.
+Architecture decisions are in [`docs/adr/`](docs/adr/), all **Accepted**:
+ADR-0001 (transport), ADR-0002 (CHARTER.md schema), ADR-0003 (STATE.json schema),
+ADR-0004 (motion enactment), ADR-0005 (record format), ADR-0006 (protocol
+behavioural enforcement), ADR-0007 (protocol mechanics — `resolution` / `exit` /
+`termination`), ADR-0008 (session storage — monorepo tree by default; `registry`,
+`cascade`, `init --standalone`), ADR-0009 (the MATCH primitive and pairing),
+ADR-0010 (operator interface — bring your own harness; permanent acts staged and
+confirmed by the owner at a terminal), ADR-0011 (shared sessions — `remote` /
+`join` / `sync`), ADR-0012 (one plain vocabulary) and ADR-0013 (rule-defined
+protocols). ADRs 0001–0011 keep their original wording as history.
+`POLITIK-ARCHITECTURE.md` is amended only by ADR, listed in its amendment log
+(ADR-0004, ADR-0012, ADR-0013).
 
-**Read [`docs/AUDIT.md`](docs/AUDIT.md) before trusting any capability claim in
-the other documents.** It records a full source-vs-docs scan. Every code finding
-is now closed; the remaining entries are documentation history.
+`docs/AUDIT.md` is a historical source-vs-docs scan; the v0.6.0 engine audit is
+in the plan above (§ Phase 1).
 
 Phase 1's only remaining item is the arXiv preprint. Phase 8 (public launch) has
 not started.
@@ -250,29 +241,34 @@ was about attention, not a build dependency.
 
 ### CANON — The Primitive Layer
 
-The engine speaks in canonical terms. Protocols translate them to industry vocabulary.
+The engine speaks one plain vocabulary, the same under every protocol (ADR-0012).
 
-- **Roles:** AUTHORITY (human only), DELEGATE, OPERATOR, MEMBER, OBSERVER
-- **Primitives:** SESSION, PROCEEDING, CHARTER, RECORD, MOTION, DIVISION, ESCALATION, SUSPENSION, QUORUM, CONFLICT, DEADLOCK
-- **Verbs:** READ, WRITE, VOTE, ASSENT, ESCALATE, PROMOTE, DEMOTE, HIRE, FIRE, SUSPEND, EXPEL, VETO, SPAWN, DISSOLVE, EXIT
-- **States:** CONVENED, SUSPENDED, PROROGUED, STALE, INVALID
+- **Roles:** AUTHORITY (the owner, human only), DELEGATE, OPERATOR, MEMBER, OBSERVER
+- **Primitives:** SESSION, PROCEEDING, CHARTER, RECORD, MOTION, BALLOT, MATCH, ESCALATION, SUSPENSION, QUORUM, CONFLICT, DEADLOCK
+- **Verbs:** READ, WRITE, VOTE, ENACT, ESCALATE, PROMOTE, DEMOTE, HIRE, FIRE, SUSPEND, EXPEL, VETO, SPAWN, DISSOLVE, EXIT
+- **States:** CONVENED, SUSPENDED, CLOSED, STALE, INVALID
 
 ### Protocols
 
-Protocols are vocabulary translation manifests on top of CANON, plus composable mechanics (ADR-0007). Parliamentary Democracy is the reference protocol and the default. **Twelve ship** in `protocols/` — curated from a design exploration of 52 shapes, plus Scrum / Agile as the research baseline — and anyone can compose their own (`politik protocol new`, `protocols/CONTRIBUTING.md`).
+A protocol is a set of rules the engine enforces — resolution, exit, termination,
+appeals, Charter lock, domain veto — with no vocabulary of its own (ADR-0013). Six
+ship: `majority-vote` (default), `unanimous-vote`, `single-decider`,
+`elimination-rounds`, `panel-review`, `adversarial-review`. A new one must behave
+differently from all of them (`tests/protocol-rules.test.ts`); see
+`protocols/CONTRIBUTING.md`.
 
 ### The Session Repo
 
-The git repository IS the Politik session — charter, record, state, and invite in one. GitHub features map directly to Politik primitives (PRs = Motions, Reviews = Divisions, Issues = Escalations, Actions = Clerk automation).
+The git repository IS the Politik session — charter, record, state, and invite in one. GitHub features map directly to Politik primitives (PRs = motions, reviews = votes, issues = escalations, merges = enactment).
 
 ---
 
 ## Reading This Repo
 
 - **POLITIK-ARCHITECTURE.md** — Lean core: CANON, session structure, broadcast envelope, chamber transport. Read this first.
-- **PROTOCOLS.md** — The twelve shipped protocols: vocabulary, mechanics, game structure.
+- **PROTOCOLS.md** — The six protocols and the rule settings they are built from.
 - **RUNTIME.md** — Session mechanics, escalation flows, cost model, governance tiers, fault handling.
-- **RESEARCH.md** — Human Flaw thesis, game theory analytical layer, publication strategy.
+- **RESEARCH.md** — The research question, hypotheses H1–H4 (Condorcet first), study design, prior work. The thesis changed in v0.6.0.
 - **EXECUTION.md** — Phases 0–11, Politik Tree hierarchical architecture.
 - **README.md** — Public-facing brief description with DOI.
 
@@ -283,35 +279,35 @@ GUIDs are always caller-supplied, which is what makes the logic deterministic
 and testable without a network):
 
 - **`canon.ts`** — CANON as types and frozen constants; drift is a compile error
-- **`charter.ts`** — CHARTER.md parser + Writ Drop validator (ADR-0002)
+- **`charter.ts`** — CHARTER.md parser + session-opening validator (ADR-0002)
 - **`state.ts`** — STATE.json schema and invariants (ADR-0003)
 - **`init.ts`** — session repo initializer; produces files, writes none
-- **`hansard.ts`** — append-only record writer (ADR-0005)
-- **`division.ts`** — Division, votes, tally, Assent, deadlock (ADR-0004)
+- **`log.ts`** — append-only session log writer (ADR-0005)
+- **`ballot.ts`** — votes, tally, resolution rules, removal votes, veto, enactment, deadlock (ADR-0004)
 - **`quorum.ts`** — runtime quorum + degraded-session override
-- **`escalation.ts`** — Point of Order: file, suspend, rule, resume
-- **`crisis.ts`** — constitutional capture, witness council, external review
-- **`actors.ts`** — HIRE/PROMOTE/DEMOTE/EXIT/VETO/SPAWN, Speaker order, disputed exit
-- **`capability.ts`** — the five actor dimensions; gates seating
+- **`escalation.ts`** — escalation: file, suspend, rule, resume
+- **`misconduct.ts`** — owner misconduct: reports, witness council, external review
+- **`actors.ts`** — HIRE/PROMOTE/DEMOTE/EXIT/VETO/SPAWN, exit policy, owner order, disputed exit
+- **`capability.ts`** — the three actor dimensions; gates seating
 - **`heartbeat.ts`** — staleness, STATE_SNAPSHOT, resume
-- **`prorogation.ts`** — termination conditions and the seal
+- **`closing.ts`** — termination conditions and the seal
 - **`envelope.ts`** — broadcast envelope parser + eligibility
 - **`tree.ts`** — Charter inheritance, cascade, quarantine, scope moves
-- **`protocol.ts`** / **`protocol-sdk.ts`** — vocabulary translation, lint, generate
+- **`protocol.ts`** / **`protocol-sdk.ts`** — protocol manifest parser, lint, generate
 - **`ledger.ts`** — measured cost per act; never an estimate dressed as one
 - **`conflict.ts`** — CONFLICT: two Motions touching the same lines; routine, not a fault
 - **`containment.ts`** — Hard Containment detection (not prevention): paths above the session
 - **`fault.ts`** — fault classification and PATH_A auto-retry policy
 - **`integrity.ts`** — bad-faith detector over the record; reports, never punishes
 - **`tournament.ts`** / **`standings.ts`** — the MATCH primitive, pairing, and scoring (ADR-0009)
-- **`templates/parliamentary.ts`** — protocol #1 templates and label taxonomy
+- **`templates/session.ts`** — Charter, role, agenda and harness-instruction templates; label taxonomy
 
 **I/O and integration** (everything that touches the world lives here):
 
 - **`runner.ts`** — the turn: elect → compose → spawn → capture → record
 - **`agents.ts`** / **`spawn.ts`** — agent registry and process lifecycle
 - **`election.ts`** / **`lockfs.ts`** — first-actor mutex; local scope only,
-  the Hansard commit is the global arbiter
+  the log commit is the global arbiter
 - **`git.ts`** — commits the record; uncommitted work does not exist
 - **`transport.ts`** — chamber bus; never authoritative
 - **`projection.ts`** — projects acts onto an SCM when one is configured
@@ -319,7 +315,7 @@ and testable without a network):
 - **`providers/github.ts`** — reference SCM provider, REST only
 - **`doctor.ts`** — host capability probe
 - **`federation.ts`** — the session hierarchy as local traversal: `registry`, `cascade` (ADR-0008)
-- **`operator.ts`** / **`pending.ts`** — who is driving the CLI, provenance, staged acts the Speaker confirms (ADR-0010)
+- **`operator.ts`** / **`pending.ts`** — who is driving the CLI, provenance, staged acts the owner confirms (ADR-0010)
 - **`remote.ts`** — shared sessions: fetch, fast-forward, act, push, recompute (ADR-0011)
 - **`cli.ts`** / **`bin/politik.js`** — the `politik` binary
 - **`index.ts`** — public entry point; re-exports every module above
@@ -327,12 +323,12 @@ and testable without a network):
 ### The CLI
 
 `version` · `new` · `doctor` · `scaffold` · `protocol list|lint|new` · `validate` ·
-`init` · `status` · `hansard` · `integrity` · `pending` · `confirm` · `reject` ·
+`init` · `status` · `log` · `integrity` · `pending` · `confirm` · `reject` ·
 `remote` · `join` · `sync` · `run` · `broadcast` · `motion link` ·
-`division call|vote|tally|break` · `assent` · `escalate` · `rule` · `challenge` ·
-`crisis file|check|review` ·
+`vote open|cast|tally|break` · `enact` · `escalate` · `rule` · `challenge` ·
+`misconduct report|status|rule` ·
 `actor hire|promote|demote|exit|veto|spawn|dispute|reinstate|list` · `heartbeat` ·
-`snapshot` · `resume` · `conflict check|resolve` · `ledger` · `prorogue` ·
+`snapshot` · `resume` · `conflict check|resolve` · `ledger` · `close` ·
 `pair` · `match report|list` · `standings` · `registry` · `cascade`
 
 ### Federation — the tree, at a glance
@@ -349,11 +345,11 @@ siblings. This is the GLOBAL layer the audit had listed as backlog.
 
 A session is a git repository — that is mandatory. An **SCM provider is
 optional**: pass `--repo owner/name` with `GH_TOKEN` and governance acts are
-additionally projected onto the platform (Motion → pull request, Division →
-review request, Escalation → issue, Assent → merge). Without one the session is
+additionally projected onto the platform (motion → pull request, vote →
+review request, escalation → issue, enactment → merge). Without one the session is
 complete and correct locally.
 
-A projection failure never invalidates a governance act. The Hansard is the
+A projection failure never invalidates a governance act. The log is the
 record; if a Motion carried and the merge failed, the Motion still carried and
 the gap is recorded.
 
