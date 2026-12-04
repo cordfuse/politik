@@ -243,7 +243,7 @@ export const projectEscalation = async (
   });
 };
 
-/** Notify the Speaker out of band. */
+/** Notify the owner out of band. */
 export const projectNotification = async (
   provider: ScmProvider | null,
   actor: string,

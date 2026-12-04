@@ -57,7 +57,7 @@ describe('the agent turn, end to end', { skip: platform() === 'win32' ? 'POSIX s
       const binDir = join(root, 'bin');
       const dir = join(root, 'sess');
       await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
-      await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--speaker', 'steve', '--dir', dir]);
+      await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
 
       // Install the shim as `claude` and put it first on PATH for the run.
       await mkdir(binDir, { recursive: true });

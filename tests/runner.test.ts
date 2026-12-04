@@ -19,7 +19,7 @@ const session = async (): Promise<string> => {
     charter_source: charterTemplate(),
     session_guid: 'run-test',
     now: '2026-04-08T14:00:00Z',
-    speaker: 'speaker',
+    owner: 'owner',
   });
   assert.ok(writ.ok);
   for (const file of writ.files) {

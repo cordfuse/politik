@@ -337,7 +337,7 @@ export const composePrompt = (context: PromptContext): string => {
     '',
     '- Commit your result. Uncommitted work does not exist.',
     '- Do not traverse above the working directory. Doing so is a Standing',
-    '  Orders violation, logged to the record and escalated to the Speaker.',
+    '  Orders violation, logged to the record and escalated to the owner.',
     '- **Do not write to LOG.md, STATE.json or LEDGER.md at all** — not even',
     '  to append. The RECORD agent owns them exclusively, and writing to them is',
     '  a Standing Orders violation. Your work is recorded for you; state your',

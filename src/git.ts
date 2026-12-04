@@ -49,7 +49,7 @@ const git = (
  * Deliberately narrow: only the files named are staged. A governance command
  * must never sweep up whatever else happens to be dirty in the working tree —
  * an actor's half-finished work is not part of the record of a vote, and
- * committing it under the Speaker's name would misattribute it.
+ * committing it under the owner's name would misattribute it.
  *
  * Silent no-ops rather than failures when the directory is not a git
  * repository: a session can legitimately be exercised outside git (tests,
@@ -110,7 +110,7 @@ export const commitRecord = async (
  * Two shapes, auto-detected (ADR-0008 — a session is a git-tracked *directory*,
  * standalone repo or subtree of one):
  *  - **Standalone**: the directory is not yet in a repo → `git init` it and land
- *    the writ drop, attributed to the Speaker.
+ *    the writ drop, attributed to the owner.
  *  - **Monorepo**: the directory already sits inside a repo (a parent tree, or a
  *    clone) → commit the writ drop *to that repo* rather than nesting a new one.
  *    Per-commit identity, so the enclosing repo's own config is untouched;
@@ -120,7 +120,7 @@ export const commitRecord = async (
  */
 export const initSessionRepo = async (
   dir: string,
-  speaker: string,
+  owner: string,
   guid: string,
   spawnFn: typeof spawn = spawn,
   opts: { readonly standalone?: boolean } = {},
@@ -133,13 +133,13 @@ export const initSessionRepo = async (
   if (isRepo.code === 0 && opts.standalone !== true) {
     // Monorepo: land the writ drop in the enclosing repo. `add .` stages only
     // this session's subtree; the per-commit identity attributes it to the
-    // Speaker without rewriting the parent repo's config. Exclude `*.tmp` — an
+    // Owner without rewriting the parent repo's config. Exclude `*.tmp` — an
     // atomic write interrupted mid-flight can orphan one, and it must never enter
     // the record.
     await git(dir, ['add', '.', ':(exclude)*.tmp', ':(exclude).politik/pending'], spawnFn);
     const commit = await git(
       dir,
-      ['-c', `user.name=${speaker}`, '-c', `user.email=${speaker}@politik.local`,
+      ['-c', `user.name=${owner}`, '-c', `user.email=${owner}@politik.local`,
         'commit', '-m', `writ drop: session ${guid}`],
       spawnFn,
     );
@@ -156,8 +156,8 @@ export const initSessionRepo = async (
   if ((await git(dir, ['init', '-q'], spawnFn)).code !== 0) {
     return { committed: false, sha: null, reason: 'git unavailable — local directory only' };
   }
-  await git(dir, ['config', 'user.name', speaker], spawnFn);
-  await git(dir, ['config', 'user.email', `${speaker}@politik.local`], spawnFn);
+  await git(dir, ['config', 'user.name', owner], spawnFn);
+  await git(dir, ['config', 'user.email', `${owner}@politik.local`], spawnFn);
   await git(dir, ['add', '-A', '.', ':(exclude)*.tmp', ':(exclude).politik/pending'], spawnFn);
   const commit = await git(dir, ['commit', '-m', `writ drop: session ${guid}`], spawnFn);
   if (commit.code !== 0) return { committed: false, sha: null, reason: 'repo initialized, nothing to commit' };

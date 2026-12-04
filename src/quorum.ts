@@ -24,7 +24,7 @@ import type { Role } from './canon.ts';
 /* -------------------------------------------------------------------------- */
 
 /**
- * A Speaker's explicit acknowledgement that the session proceeds with a
+ * An owner's explicit acknowledgement that the session proceeds with a
  * reduced cast. Always visible in the record — it cannot be hidden.
  */
 export interface QuorumOverride {

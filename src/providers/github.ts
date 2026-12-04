@@ -301,7 +301,7 @@ export class GitHubProvider implements ScmProvider {
    *
    * GitHub has no direct-message API, so this opens a labelled issue
    * @-mentioning the actor. GitHub's own notification settings turn that into
-   * the Speaker's email — which is the delivery path the architecture assumes
+   * the owner's email — which is the delivery path the architecture assumes
    * ("Receives Points of Order — SCM Issues + email").
    */
   async notify(actor: string, message: string): Promise<void> {

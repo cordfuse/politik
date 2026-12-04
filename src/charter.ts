@@ -77,7 +77,7 @@ export interface Endurance {
   readonly max_motions: number | null;
   readonly max_cost_usd: number | null;
   /**
-   * Spend at which the Speaker is warned, before the ceiling stops the session.
+   * Spend at which the owner is warned, before the ceiling stops the session.
    * The low-fuel light: a proceeding that dies at its ceiling with no warning
    * gives nobody the chance to extend the budget or wind down gracefully.
    */
@@ -99,10 +99,10 @@ export interface SessionBlock {
   readonly enact: Role;
   /**
    * ADR-0010: whether enact, rule and close requested by an AI harness or a
-   * script are staged for the Speaker's confirmation. Absent means 'off', so every
+   * script are staged for the owner's confirmation. Absent means 'off', so every
    * session convened before ADR-0010 behaves exactly as it did.
    */
-  readonly speaker_confirmation: 'required' | 'off';
+  readonly owner_confirmation: 'required' | 'off';
   /**
    * ADR-0011: whether a confirmed act's commit must be signed with the confirming
    * person's git signing key. Absent means 'off'.
@@ -150,7 +150,7 @@ export interface Constituency {
  * Constitutional-capture mitigations (RUNTIME.md § Constitutional Capture).
  *
  * These were implemented in `src/crisis.ts` but never parsed, so the YAML the
- * documentation shows was inert — a Speaker could declare a Witness Council and
+ * documentation shows was inert — an owner could declare a Witness Council and
  * get nothing. Parsed here so the declaration has effect.
  */
 export interface Governance {
@@ -361,7 +361,7 @@ export const parseCharter = (source: string): ParseResult => {
       // rule and let a bad enact silently open a session (AUDIT #8).
       enact: session['enact'] === undefined ? 'AUTHORITY' : (session['enact'] as Role),
       stale_action: session['stale_action'] === 'dissolve' ? 'dissolve' : 'suspend',
-      speaker_confirmation: session['speaker_confirmation'] === 'required' ? 'required' : 'off',
+      owner_confirmation: session['owner_confirmation'] === 'required' ? 'required' : 'off',
       signed_confirmations: session['signed_confirmations'] === 'required' ? 'required' : 'off',
       checkpoint_interval_hours: asNumberOrNull(session['checkpoint_interval_hours']),
       endurance: {
@@ -408,7 +408,7 @@ export const parseCharter = (source: string): ParseResult => {
       return {
         // RUNTIME.md's documented defaults. A Charter that says nothing gets
         // retry rather than an immediate escalation, because a rate limit is
-        // not something to wake a Speaker for.
+        // not something to wake an owner for.
         auto_retry_max: max !== null && max >= 0 ? max : 3,
         auto_retry_delay_minutes: delay !== null && delay >= 0 ? delay : 5,
       };
@@ -487,7 +487,7 @@ export const validateCharter = (
   if (requiredAuthority !== undefined && requiredAuthority < 1) {
     issues.push({
       field: 'minimum_cast.AUTHORITY',
-      message: 'may never be overridden to 0 — a session with no Speaker cannot proceed',
+      message: 'may never be overridden to 0 — a session with no Owner cannot proceed',
       rule: 4,
     });
   }
@@ -503,7 +503,7 @@ export const validateCharter = (
     if (c.role === 'AUTHORITY' && c.agent !== null) {
       issues.push({
         field: `constituencies[${i}].agent`,
-        message: `AUTHORITY is always human — this Charter seats the agent "${c.agent}" as Speaker`,
+        message: `AUTHORITY is always human — this Charter seats the agent "${c.agent}" as Owner`,
       });
     }
   }

@@ -53,7 +53,7 @@ const tighterCeiling = (parent: number | null, child: number | null): number | n
  * constraint does not fail to load; it runs under the parent's value, and the
  * attempt is reported so it can be recorded rather than silently corrected.
  *
- * Silent correction would be the worse failure: a Speaker would believe their
+ * Silent correction would be the worse failure: an owner would believe their
  * Charter was in force when it was not.
  */
 export const resolveInheritance = (parent: Charter, child: Charter): ResolvedCharter => {
@@ -271,7 +271,7 @@ export const checkCascade = (
  * Record a CASCADE_ALERT on the parent node.
  *
  * Warns; does not block. Future sessions chartering the flagged configuration
- * receive the warning at Writ Drop and the Speaker may still proceed — but the
+ * receive the warning at Writ Drop and the owner may still proceed — but the
  * risk is documented and attributed, which is the difference between an
  * informed decision and an unlucky one.
  */
@@ -290,7 +290,7 @@ export const cascadeEntry = (alert: CascadeAlert, at: string): RecordEntry => {
       Action: 'warn at Writ Drop for this configuration',
       Notify: 'AUTHORITY',
     },
-    body: `${alert.reason}. Sessions chartering this configuration will carry this warning. The Speaker may proceed; the risk is on the record.`,
+    body: `${alert.reason}. Sessions chartering this configuration will carry this warning. The owner may proceed; the risk is on the record.`,
   };
 };
 

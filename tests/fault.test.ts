@@ -148,6 +148,6 @@ describe('records', () => {
     const entry = autoResolvedRecord('2026-04-08T14:00:00Z', 'a', 'OPERATOR', 3);
     assert.equal(entry.type, 'FAULT_RESOLVED_AUTO');
     assert.match(entry.fields?.['Resolution'] ?? '', /attempt 3/);
-    assert.match(entry.fields?.['Speaker intervention'] ?? '', /none/);
+    assert.match(entry.fields?.['Owner intervention'] ?? '', /none/);
   });
 });

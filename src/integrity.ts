@@ -5,8 +5,8 @@
  * vices are not capability: they appear only in behaviour, over time. So this
  * module does not read a profile — it reads the immutable record for the vice
  * signatures RUNTIME.md § The Voluntold Problem spells out, and surfaces them to
- * the Speaker. It **detects and reports; it never punishes** — "the audit trail
- * is the deterrent". The one case it cannot catch is a bad-faith Speaker, and
+ * the owner. It **detects and reports; it never punishes** — "the audit trail
+ * is the deterrent". The one case it cannot catch is a bad-faith Owner, and
  * nothing can, except the record being visible to everyone who can read the repo.
  *
  * Pure by construction: a function of the record and nothing else, so the same

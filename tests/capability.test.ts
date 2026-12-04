@@ -195,7 +195,7 @@ describe('skill mismatch', () => {
     });
     assert.equal(entry.type, 'FAULT_ACTOR');
     assert.equal(entry.fields?.['Subtype'], 'SKILL_MISMATCH');
-    assert.match(entry.fields?.['Consequence'] ?? '', /escalated to the Speaker/);
+    assert.match(entry.fields?.['Consequence'] ?? '', /escalated to the owner/);
   });
 
   it('reports auto-demotion when the Charter permits it', () => {

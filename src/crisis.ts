@@ -1,13 +1,13 @@
 /**
  * Constitutional crisis — the failure mode where AUTHORITY is the corruptor.
  *
- * Every other defence in Politik routes to the Speaker: disputed exits,
- * promotion vetoes, hung votes, Points of Order. If the Speaker is the
+ * Every other defence in Politik routes to the owner: disputed exits,
+ * promotion vetoes, hung votes, Points of Order. If the owner is the
  * source of corruption, all of those route directly to the problem — the system
  * does not merely fail, it assists (RUNTIME.md § Constitutional Capture).
  *
  * There is no mechanism above AUTHORITY, by design. That is what makes the role
- * constitutional. So this module does not remove a Speaker; it cannot. What it
+ * constitutional. So this module does not remove an owner; it cannot. What it
  * does is make capture **visible, attributed and undeniable**, halt the session
  * so no further acts are taken under a captured constitution, and require a
  * human from outside the session to rule before anything resumes.
@@ -79,7 +79,7 @@ export interface FileCrisisInput {
   readonly role: Role;
   /** What AUTHORITY is alleged to have done. */
   readonly grounds: string;
-  /** The Speaker the filing is against. */
+  /** The owner the filing is against. */
   readonly against: string;
   readonly state: SessionStateFile;
   readonly witness?: WitnessCouncil | null;
@@ -92,7 +92,7 @@ export interface FileCrisisInput {
  *  - OPERATOR — needs a supermajority to trigger suspension
  *  - a designated witness role — triggers alone
  *
- * AUTHORITY may not file against itself. A Speaker declaring their own crisis
+ * AUTHORITY may not file against itself. An owner declaring their own crisis
  * would be a route to suspending a session at will while appearing to submit to
  * scrutiny, which is a capture technique rather than a defence against one.
  */
@@ -169,7 +169,7 @@ export interface CaptureCheck {
  * Has a supermajority — or a witness — declared capture?
  *
  * The threshold is computed against the OPERATOR bench as seated, which is the
- * uncomfortable part: a Speaker who has already expelled dissenting Ministers
+ * uncomfortable part: an owner who has already expelled dissenting Ministers
  * shrinks the denominator and makes the remaining bench easier to hold. The
  * Witness Council exists because of exactly that, and a witness filing bypasses
  * the count entirely.
@@ -301,7 +301,7 @@ export interface ExternalReviewInput {
   readonly at: string;
   /** The external reviewer — a human from outside this session. */
   readonly reviewer: string;
-  /** The Speaker the crisis was filed against. */
+  /** The owner the crisis was filed against. */
   readonly accused: string;
   readonly ruling: CrisisRuling;
   readonly reasons: string;
@@ -312,7 +312,7 @@ export interface ExternalReviewInput {
  * Resolve a constitutional crisis by external review.
  *
  * The one rule that makes this mechanism worth anything: **the accused may not
- * rule on their own crisis.** A Speaker who could dismiss the filings against
+ * rule on their own crisis.** An owner who could dismiss the filings against
  * themselves would convert the whole apparatus into a formality that launders
  * capture as due process.
  *

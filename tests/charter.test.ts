@@ -267,7 +267,7 @@ describe('rule 3 — minimum_cast shortfall', () => {
 });
 
 describe('the one hard constitutional rule — AUTHORITY is human', () => {
-  it('refuses a Charter seating an agent as Speaker', () => {
+  it('refuses a Charter seating an agent as Owner', () => {
     const charter = mutated(
       '  - role: AUTHORITY\n    slots: 1',
       '  - role: AUTHORITY\n    slots: 1\n    agent: claude-code',
@@ -288,7 +288,7 @@ describe('the one hard constitutional rule — AUTHORITY is human', () => {
     assert.ok(validateCharter(charter).valid);
   });
 
-  it('permits a human Speaker — no agent declared', () => {
+  it('permits a human Owner — no agent declared', () => {
     assert.ok(validateCharter(parseOk(REFERENCE)).valid);
   });
 });
@@ -343,9 +343,9 @@ describe('rule 6 — fast_forward requires quorum 1', () => {
 
 describe('rule 7 — enact names a CANON role', () => {
   it('rejects an enactment that is not a CANON role — no silent fallback (AUDIT #8)', () => {
-    const charter = mutated('enact: AUTHORITY', 'enact: SPEAKER');
+    const charter = mutated('enact: AUTHORITY', 'enact: OWNER');
     // The invalid value is preserved through parse, not coerced to AUTHORITY...
-    assert.equal(charter.session.enact, 'SPEAKER');
+    assert.equal(charter.session.enact, 'OWNER');
     // ...so Writ Drop rule 7 can actually reject it.
     const result = validateCharter(charter);
     assert.ok(!result.valid);

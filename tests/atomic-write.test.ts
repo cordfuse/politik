@@ -50,7 +50,7 @@ describe('record durability under a closed pipe', () => {
     try {
       const dir = join(root, 'session');
       await run(['scaffold', '--dir', dir, '--quorum', '1']);
-      await run(['init', '--charter', join(dir, 'CHARTER.md'), '--speaker', 'steve', '--dir', dir]);
+      await run(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
 
       // Repeat: each call writes the record, then does more work. Close the pipe
       // on the first byte of output every time to keep landing SIGPIPE mid-act.

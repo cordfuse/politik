@@ -55,7 +55,7 @@ describe('ADR conformance', () => {
   it('carries exactly the ADR-0003 suspension causes', () => {
     assert.deepEqual([...SUSPENSION_CAUSES], [
       'POINT_OF_ORDER',
-      'SPEAKER_ORDER',
+      'OWNER_ORDER',
       'DISPUTED_EXIT',
       'CONSTITUTIONAL_CRISIS',
       'DEADLOCK',
@@ -113,7 +113,7 @@ describe('role precedence', () => {
 
 describe('guards reject non-CANON input', () => {
   it('rejects unknown values', () => {
-    assert.ok(!isRole('SPEAKER'));
+    assert.ok(!isRole('OWNER'));
     assert.ok(!isVerb('MERGE'));
     assert.ok(!isState('CONVENED'));
     assert.ok(!isSuspensionCause('CONFLICT'));

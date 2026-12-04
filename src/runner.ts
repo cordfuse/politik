@@ -448,7 +448,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     // hosted session the point-of-order workflow catches the pushed file and
     // suspends; a local session has no such watcher, so the runner closes the
     // loop: a new file under escalations/ — a ruling excepted, since that is the
-    // Speaker's own reply — is an agent-filed Point of Order, and the sitting
+    // owner's own reply — is an agent-filed Point of Order, and the sitting
     // suspends pending a ruling exactly as the CLI `escalate` path does.
     const escalationFiles = touched.filter(
       (f) => f.startsWith('escalations/') && !f.slice('escalations/'.length).startsWith('ruling'),
@@ -490,7 +490,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
           : {}),
         ...(agentEscalated
           ? {
-              'Point of Order': `actor filed ${escalationFiles.join(', ')} — the sitting is suspended pending a Speaker ruling`,
+              'Point of Order': `actor filed ${escalationFiles.join(', ')} — the sitting is suspended pending an owner ruling`,
             }
           : {}),
         ...(escalationIgnored
@@ -511,7 +511,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     record = appendEntry(record, entry);
 
     // A breach suspends the sitting: logged immediately, escalated to the
-    // Speaker, paused pending a ruling (POLITIK-ARCHITECTURE.md § Hard
+    // Owner, paused pending a ruling (POLITIK-ARCHITECTURE.md § Hard
     // Containment Rule). The Point of Order flow already does exactly that, so
     // the breach reuses it rather than inventing a parallel path.
     if (!containment.contained) {
@@ -550,7 +550,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     // overwritten with the leftover broadcast slot count, which is a different
     // quantity entirely and made the figure meaningless.
     // The sitting suspends on a containment breach or an agent-filed Point of
-    // Order — both pause pending a Speaker ruling, and both carry the same
+    // Order — both pause pending an owner ruling, and both carry the same
     // POINT_OF_ORDER cause. A breach names no escalation file; an agent's Point
     // of Order does, so its path is recorded as the escalation reference.
     const suspend = !containment.contained || agentEscalated;
@@ -581,7 +581,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     if (!containment.contained) {
       return {
         ok: false,
-        reason: `containment breach — ${containment.breaches.map((b) => b.evidence).join(', ')}; the sitting is suspended pending a Speaker ruling`,
+        reason: `containment breach — ${containment.breaches.map((b) => b.evidence).join(', ')}; the sitting is suspended pending an owner ruling`,
         entry,
       };
     }

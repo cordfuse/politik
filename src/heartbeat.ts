@@ -232,7 +232,7 @@ export const lastSnapshot = (log: string): string | null => {
  * Resume a stale proceeding.
  *
  * Only STALE resumes this way. A SUSPENDED session was stopped by a decision —
- * a Point of Order, a Speaker order, a constitutional crisis — and each of
+ * a Point of Order, an owner order, a constitutional crisis — and each of
  * those has its own resolution path. Letting `resume` lift them would route
  * around the governance that stopped the session in the first place, which is
  * the single most dangerous shortcut this codebase could offer.

@@ -2,9 +2,9 @@
  * The operator interface (ADR-0010): who is driving the CLI, and what the record
  * should say about it.
  *
- * Politik does not choose a harness — the Speaker brings their own (Claude Code,
+ * Politik does not choose a harness — the owner brings their own (Claude Code,
  * Codex, agy, opencode, …). These helpers detect which one is running a command,
- * so a constitutional act can be staged for the Speaker's confirmation and every
+ * so a constitutional act can be staged for the owner's confirmation and every
  * commit can say how it was requested.
  *
  * Detection is best-effort by design. The backstop is the terminal: a command
@@ -56,11 +56,11 @@ export const requestedVia = (env: Env, interactive: boolean): string =>
  * Whether a person is plausibly typing at this process: a terminal on stdin and
  * no harness in the environment. Anything else is automated.
  */
-export const isSpeakerAtTerminal = (env: Env, interactive: boolean): boolean =>
+export const isOwnerAtTerminal = (env: Env, interactive: boolean): boolean =>
   interactive && detectHarness(env) === null;
 
-/** The trailer value recorded when a staged act was confirmed by the Speaker. */
-export const CONFIRMED_BY_SPEAKER = 'speaker-at-terminal';
+/** The trailer value recorded when a staged act was confirmed by the owner. */
+export const CONFIRMED_BY_OWNER = 'owner-at-terminal';
 
 /**
  * Git trailers appended to every governance commit.

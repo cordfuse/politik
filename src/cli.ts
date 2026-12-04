@@ -32,7 +32,7 @@ import {
   operatorHandle, operatorIdentity, pushRecord, syncConfig, syncNow,
 } from './remote.ts';
 import {
-  CONFIRMED_BY_SPEAKER, detectHarness, isSpeakerAtTerminal, provenanceTrailers, requestedVia,
+  CONFIRMED_BY_OWNER, detectHarness, isOwnerAtTerminal, provenanceTrailers, requestedVia,
 } from './operator.ts';
 import { runTurn } from './runner.ts';
 import { GitTransport } from './transport.ts';
@@ -92,10 +92,10 @@ Usage
   politik version
   politik new <dir>                       # start here: folder + instructions for your AI harness
   politik scaffold [--dir <dir>] [--protocol parliamentary] [--quorum <n>] [--parent <dir>]
-                   [--speaker-confirmation required|off]
+                   [--owner-confirmation required|off]
   politik doctor
-  politik pending [--dir <dir>] [--json]  # constitutional acts staged for the Speaker
-  politik confirm <id> [--dir <dir>]      # the Speaker, at a terminal: execute a staged act
+  politik pending [--dir <dir>] [--json]  # constitutional acts staged for the owner
+  politik confirm <id> [--dir <dir>]      # the owner, at a terminal: execute a staged act
   politik reject <id> [--dir <dir>]       # discard a staged act
   politik remote [<url>] [--as <handle>] [--off]   # share this session through a git remote
   politik join <url> [<dir>] --as <handle>        # take a seat in a shared session from this machine
@@ -104,22 +104,22 @@ Usage
   politik protocol lint <manifest.yml>
   politik protocol new <name> [--mode <mode>] [--out <dir>]
   politik validate <charter.md> [--protocol <name>]
-  politik init --charter <path> --speaker <handle> [--dir <dir>] [--guid <id>] [--standalone] [--remote <url>]
+  politik init --charter <path> --owner <handle> [--dir <dir>] [--guid <id>] [--standalone] [--remote <url>]
   politik run --agent <id> --actor <h> --role <ROLE> (--task <text> | --claim)
   politik vote open --motion <id> --actor <h> --role <ROLE> [--reviewers a,b]
   politik vote cast --motion <id> --actor <h> --role <ROLE> --vote AYE|NO|ABSTAIN
   politik vote tally --motion <id>
   politik vote break --motion <id> --actor <handle> --decide carry|reject   # break a DEADLOCK
   politik enact --motion <id> --actor <h> --role AUTHORITY
-  politik crisis file --actor <h> --role <ROLE> --against <speaker> --grounds <text>
+  politik crisis file --actor <h> --role <ROLE> --against <owner> --grounds <text>
   politik crisis check
-  politik crisis review --reviewer <h> --accused <speaker> --ruling UPHELD|DISMISSED --reasons <text>
+  politik crisis review --reviewer <h> --accused <owner> --ruling UPHELD|DISMISSED --reasons <text>
   politik escalate --actor <h> --role <ROLE> --title <t> --body <text> [--seq <n>]
   politik rule --seq <n> --actor <h> --outcome UPHELD|REVERSED|NOTED --body <text>
   politik challenge --actor <delegate> --against <action> --grounds <text> [--window <min>]
   politik actor hire|promote|demote|exit|veto|spawn ... (see below)
   politik actor dispute --actor <removed> --grounds <text>          # challenge one's own removal
-  politik actor reinstate --subject <h> --actor <speaker> --ruling UPHELD|REVERSED
+  politik actor reinstate --subject <h> --actor <owner> --ruling UPHELD|REVERSED
   politik actor list
   politik heartbeat [--dir <dir>] [--suspend]
   politik snapshot [--dir <dir>] [--completed a,b] [--in-flight a] [--pending a]
@@ -203,7 +203,7 @@ const flushOutput = (lines: ReadonlyArray<readonly ['out' | 'err', string]>): vo
 const badRole = (value: string | undefined): boolean => value !== undefined && !isRole(value);
 
 /** Exit codes: 0 success, 1 refusal (invalid input), 2 usage error. */
-/** PENDING (ADR-0010): the act was staged for the Speaker's confirmation, not recorded. */
+/** PENDING (ADR-0010): the act was staged for the owner's confirmation, not recorded. */
 const EXIT = { OK: 0, REFUSED: 1, USAGE: 2, PENDING: 3 } as const;
 
 /* -------------------------------------------------------------------------- */
@@ -233,7 +233,7 @@ const readIfPresent = async (path: string): Promise<string | null> => {
 /**
  * Scaffold a protocol's editable documents.
  *
- * Deliberately separate from `init`: scaffolding produces prose for a Speaker to
+ * Deliberately separate from `init`: scaffolding produces prose for an owner to
  * edit, while `init` drops the Writ and opens the session. Conflating them would
  * mean a session convened on an unread template.
  */
@@ -250,7 +250,7 @@ const cmdScaffold = async (argv: readonly string[]): Promise<number> => {
       termination: { type: 'string' },
       escalation: { type: 'string' },
       parent: { type: 'string' },
-      'speaker-confirmation': { type: 'string' },
+      'owner-confirmation': { type: 'string' },
     },
   });
 
@@ -273,9 +273,9 @@ const cmdScaffold = async (argv: readonly string[]): Promise<number> => {
     return EXIT.USAGE;
   }
 
-  const speakerConfirmation = values['speaker-confirmation'] ?? 'required';
-  if (speakerConfirmation !== 'required' && speakerConfirmation !== 'off') {
-    err('scaffold: --speaker-confirmation must be required | off');
+  const ownerConfirmation = values['owner-confirmation'] ?? 'required';
+  if (ownerConfirmation !== 'required' && ownerConfirmation !== 'off') {
+    err('scaffold: --owner-confirmation must be required | off');
     return EXIT.USAGE;
   }
   const quorum = values.quorum === undefined ? undefined : Number(values.quorum);
@@ -322,7 +322,7 @@ const cmdScaffold = async (argv: readonly string[]): Promise<number> => {
     exit: values.exit ?? m.exit,
     termination: values.termination ?? m.termination,
     escalation: values.escalation ?? (manifest.protocol.no_escalation ? 'disabled' : 'enabled'),
-    speaker_confirmation: speakerConfirmation,
+    owner_confirmation: ownerConfirmation,
   });
   // Scaffold writes over same-named files (ADR-0010: it replaces the bootstrap
   // instructions `politik new` leaves). Say so, rather than doing it silently.
@@ -332,7 +332,7 @@ const cmdScaffold = async (argv: readonly string[]): Promise<number> => {
   out(`SCAFFOLDED ${protocol}`);
   for (const file of files) out(`  ${file.path}${replaced.has(file.path) ? '   (replaced existing file)' : ''}`);
   out('');
-  out(`Edit the Standing Orders, then: politik init --charter ${join(dir, 'CHARTER.md')} --speaker <handle>`);
+  out(`Edit the Standing Orders, then: politik init --charter ${join(dir, 'CHARTER.md')} --owner <handle>`);
   return EXIT.OK;
 };
 
@@ -474,7 +474,7 @@ const cmdRemote = async (argv: readonly string[]): Promise<number> => {
     err(`remote: ${dir} is not a convened session — run politik init first`);
     return EXIT.USAGE;
   }
-  const handle = values.as ?? (await writDropSpeaker(dir));
+  const handle = values.as ?? (await writDropOwner(dir));
   const result = await enableSync(dir, url, { remote: values.name ?? 'origin', handle });
   if (!result.ok) { err(`remote: ${result.message}`); return EXIT.REFUSED; }
   out(`SHARED — ${result.message}`);
@@ -483,8 +483,8 @@ const cmdRemote = async (argv: readonly string[]): Promise<number> => {
   return EXIT.OK;
 };
 
-/** The Speaker named on the WRIT_DROP entry. */
-const writDropSpeaker = async (dir: string): Promise<string | null> => {
+/** The owner named on the WRIT_DROP entry. */
+const writDropOwner = async (dir: string): Promise<string | null> => {
   const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
   for (const entry of parseEntries(log)) {
     if (entry.type === RECORD_TYPES.WRIT_DROP) return entry.actor;
@@ -550,18 +550,18 @@ const cmdSync = async (argv: readonly string[]): Promise<number> => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* The Speaker's confirmation (ADR-0010 §2)                                    */
+/* The owner's confirmation (ADR-0010 §2)                                    */
 /* -------------------------------------------------------------------------- */
 
 /**
- * Set only by `politik confirm`, in-process, after the Speaker has typed the act's
+ * Set only by `politik confirm`, in-process, after the owner has typed the act's
  * id at a terminal. There is deliberately no flag or environment variable that
  * sets it: a harness cannot pass its way past the gate.
  */
-let speakerConfirmed = false;
+let ownerConfirmed = false;
 
 /** Read one line from the terminal. Only ever called when stdin is a TTY. */
-const askSpeaker = async (prompt: string): Promise<string> => {
+const askOwner = async (prompt: string): Promise<string> => {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try { return (await rl.question(prompt)).trim(); } finally { rl.close(); }
 };
@@ -570,27 +570,27 @@ const askSpeaker = async (prompt: string): Promise<string> => {
  * Gate a constitutional act. Returns null when it may proceed, or an exit code
  * when it must not run now.
  *
- * Under `speaker_confirmation: required`: a person at a terminal (no harness
+ * Under `owner_confirmation: required`: a person at a terminal (no harness
  * detected) is asked inline; anything else — an AI harness, a script, a pipe — has
  * the act staged for `politik confirm` and nothing reaches the record. A Charter
  * without the setting (every pre-ADR-0010 session) is never gated.
  */
-const awaitSpeaker = async (
+const awaitOwner = async (
   act: ConstitutionalAct,
   argv: readonly string[],
   dir: string,
   summary: string,
 ): Promise<number | null> => {
-  if (speakerConfirmed) return null;
+  if (ownerConfirmed) return null;
   const charterRaw = await readIfPresent(join(dir, 'CHARTER.md'));
   const parsed = charterRaw === null ? null : parseCharter(charterRaw);
-  if (parsed === null || !parsed.ok || parsed.charter.session.speaker_confirmation !== 'required') return null;
+  if (parsed === null || !parsed.ok || parsed.charter.session.owner_confirmation !== 'required') return null;
 
   const interactive = process.stdin.isTTY === true;
-  if (isSpeakerAtTerminal(process.env, interactive)) {
+  if (isOwnerAtTerminal(process.env, interactive)) {
     out(`Constitutional act — this will be permanently recorded in the log:`);
     out(`  ${summary}`);
-    const typed = await askSpeaker(`Type "${act}" to confirm: `);
+    const typed = await askOwner(`Type "${act}" to confirm: `);
     if (typed === act) return null;
     err('Not confirmed — nothing was recorded.');
     return EXIT.REFUSED;
@@ -612,14 +612,14 @@ const awaitSpeaker = async (
   }
   out(`STAGED — ${summary}`);
   out(`  pending act: ${pending.id}`);
-  out('  Nothing is recorded yet. This is the Speaker\'s decision: they confirm it in');
+  out('  Nothing is recorded yet. This is the owner\'s decision: they confirm it in');
   out('  their own terminal (not through an AI harness):');
   out(`    politik confirm ${pending.id}${dir === '.' ? '' : ` --dir ${dir}`}`);
   out(`  To discard it instead: politik reject ${pending.id}${dir === '.' ? '' : ` --dir ${dir}`}`);
   return EXIT.PENDING;
 };
 
-/** `politik pending [--dir] [--json]` — staged acts awaiting the Speaker. */
+/** `politik pending [--dir] [--json]` — staged acts awaiting the owner. */
 const cmdPending = async (argv: readonly string[]): Promise<number> => {
   const { values } = parseArgs({ args: [...argv], options: { dir: { type: 'string' }, json: { type: 'boolean' } } });
   await refreshForRead(values.dir ?? '.');
@@ -641,11 +641,11 @@ const actorOf = (argv: readonly string[]): string | null => {
 };
 
 /**
- * `politik confirm <id>` — the Speaker executes a staged act.
+ * `politik confirm <id>` — the owner executes a staged act.
  *
  * Refuses without a terminal or under a detected harness, shows exactly what will
  * run, and requires the act's id to be typed back. Only then is the act replayed
- * and committed, with provenance naming who requested it and that the Speaker
+ * and committed, with provenance naming who requested it and that the owner
  * confirmed it.
  */
 const cmdConfirm = async (argv: readonly string[]): Promise<number> => {
@@ -656,8 +656,8 @@ const cmdConfirm = async (argv: readonly string[]): Promise<number> => {
   if (id === undefined || !isPendingId(id)) { err('confirm: a pending act id is required — see: politik pending'); return EXIT.USAGE; }
 
   const harness = detectHarness(process.env);
-  if (!isSpeakerAtTerminal(process.env, process.stdin.isTTY === true)) {
-    err(`confirm: refused — this must be run by the Speaker at a terminal, not by ${harness ?? 'a script or pipe'}.`);
+  if (!isOwnerAtTerminal(process.env, process.stdin.isTTY === true)) {
+    err(`confirm: refused — this must be run by the owner at a terminal, not by ${harness ?? 'a script or pipe'}.`);
     err(`  Open your own terminal and run: politik confirm ${id}${values.dir === undefined ? '' : ` --dir ${values.dir}`}`);
     return EXIT.REFUSED;
   }
@@ -682,11 +682,11 @@ const cmdConfirm = async (argv: readonly string[]): Promise<number> => {
   out(`  ${pending.summary}`);
   out(`  command:       politik ${pending.act} ${withDir(pending.argv, sessionDir).join(' ')}`);
   out(`  requested via: ${pending.requested_via} at ${pending.requested_at}`);
-  const typed = await askSpeaker(`Type ${id} to confirm: `);
+  const typed = await askOwner(`Type ${id} to confirm: `);
   if (typed !== id) { err('Not confirmed — nothing was recorded. The act is still pending.'); return EXIT.REFUSED; }
 
-  speakerConfirmed = true;
-  actProvenance = { via: pending.requested_via, confirmedBy: CONFIRMED_BY_SPEAKER };
+  ownerConfirmed = true;
+  actProvenance = { via: pending.requested_via, confirmedBy: CONFIRMED_BY_OWNER };
   try {
     // Replay against this machine's copy of the session: a pending act shared from
     // another machine names that machine's path (ADR-0011 §4).
@@ -700,7 +700,7 @@ const cmdConfirm = async (argv: readonly string[]): Promise<number> => {
     }
     return code;
   } finally {
-    speakerConfirmed = false;
+    ownerConfirmed = false;
     actProvenance = null;
   }
 };
@@ -865,7 +865,7 @@ const cmdInit = async (argv: readonly string[]): Promise<number> => {
     args: [...argv],
     options: {
       charter: { type: 'string' },
-      speaker: { type: 'string' },
+      owner: { type: 'string' },
       dir: { type: 'string' },
       out: { type: 'string' },
       guid: { type: 'string' },
@@ -875,8 +875,8 @@ const cmdInit = async (argv: readonly string[]): Promise<number> => {
     },
   });
 
-  if (values.charter === undefined || values.speaker === undefined) {
-    err('init: --charter and --speaker are required');
+  if (values.charter === undefined || values.owner === undefined) {
+    err('init: --charter and --owner are required');
     return EXIT.USAGE;
   }
 
@@ -893,7 +893,7 @@ const cmdInit = async (argv: readonly string[]): Promise<number> => {
     charter_source: source,
     session_guid: values.guid ?? crypto.randomUUID(),
     now: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
-    speaker: values.speaker,
+    owner: values.owner,
     protocol: values.protocol === undefined ? undefined : { name: values.protocol },
     instruction_files: await readInstructionFiles(dir),
   });
@@ -913,7 +913,7 @@ const cmdInit = async (argv: readonly string[]): Promise<number> => {
   // Writ Drop creates the session repo. On a local session that means making
   // `dir` a git repo, or the record silently never commits. Idempotent — an
   // existing (e.g. cloned GitHub) repo is left alone.
-  const repo = await initSessionRepo(dir, values.speaker, result.state.session_guid, undefined, {
+  const repo = await initSessionRepo(dir, values.owner, result.state.session_guid, undefined, {
     standalone: values.standalone === true,
   });
 
@@ -924,10 +924,10 @@ const cmdInit = async (argv: readonly string[]): Promise<number> => {
   out(`  files    ${result.files.length} written to ${dir}`);
   out(`  git      ${repo.reason}${repo.sha ? ` (${repo.sha.slice(0, 7)})` : ''}`);
 
-  // ADR-0011: share the session from the Writ Drop, with the Speaker as this
+  // ADR-0011: share the session from the Writ Drop, with the owner as this
   // clone's seat. The session is open either way; a failed publish is reported.
   if (values.remote !== undefined) {
-    const shared = await enableSync(dir, values.remote, { handle: values.speaker });
+    const shared = await enableSync(dir, values.remote, { handle: values.owner });
     if (shared.ok) out(`  shared   ${shared.message}`);
     else { err(`  shared   NOT shared — ${shared.message}. Retry with: politik remote ${values.remote}`); return EXIT.REFUSED; }
   }
@@ -1033,7 +1033,7 @@ const readInstructionFiles = async (
  * Refuse governance when the session's instruction files have changed since Writ
  * Drop (ADR-0010 §4).
  *
- * These are the files the Speaker's own harness loads on entering the session. An
+ * These are the files the owner's own harness loads on entering the session. An
  * agent that rewrites — or plants — one has tried to reprogram the governor's
  * tool, so this applies under every protocol, not only immutable-charter ones.
  * Null when the act may proceed: an intact set, or a session sealed before
@@ -1051,7 +1051,7 @@ const instructionsViolation = async (dir: string): Promise<string | null> => {
   if (now === recorded) return null;
   return [
     `Refused: this session's instruction files (${INSTRUCTION_FILES.join(', ')}) have changed since`,
-    `Writ Drop (${recorded.slice(0, 12)} → ${now.slice(0, 12)}). These are the instructions the Speaker's`,
+    `Writ Drop (${recorded.slice(0, 12)} → ${now.slice(0, 12)}). These are the instructions the owner's`,
     'own AI harness loads here; an agent may have tried to rewrite them. Inspect with `git diff`',
     'and restore them from the Writ Drop commit before continuing.',
   ].join(' ');
@@ -1060,7 +1060,7 @@ const instructionsViolation = async (dir: string): Promise<string | null> => {
 /**
  * Commands that only read, or that set a session up before Writ Drop. Every other
  * command is governance and refuses to run while the instruction files are
- * tampered (ADR-0010 §4); these stay available so the Speaker can see what
+ * tampered (ADR-0010 §4); these stay available so the owner can see what
  * happened and repair it.
  */
 const UNGUARDED_COMMANDS: ReadonlySet<string | undefined> = new Set([
@@ -1164,7 +1164,7 @@ const logAct = async (dir: string, actor: string, role: Role, item: string): Pro
 /**
  * Provenance for the act in flight (ADR-0010 §3). Normally derived from this
  * process; `politik confirm` overrides it so a staged act records who originally
- * requested it and that the Speaker confirmed it.
+ * requested it and that the owner confirmed it.
  */
 let actProvenance: { readonly via: string; readonly confirmedBy: string | null } | null = null;
 
@@ -1199,7 +1199,7 @@ const commitAct = async (
 };
 
 /**
- * Commits in this session that record a Speaker confirmation but whose signature
+ * Commits in this session that record an owner confirmation but whose signature
  * does not verify (`%G?` other than G or U). Verification uses the clone's git
  * configuration — for SSH signatures, `gpg.ssh.allowedSignersFile`.
  */
@@ -1353,7 +1353,7 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
         const rec = await commitAct(dir, `DEADLOCK — ${values.motion}`);
         out(`${asTerm(protocol, 'MOTION')} DEADLOCKED — tied ${outcome.ayes} all, no majority`);
         out('  the session is SUSPENDED — AUTHORITY must break the tie:');
-        out(`    politik vote break --motion ${values.motion} --actor <speaker> --decide carry|reject`);
+        out(`    politik vote break --motion ${values.motion} --actor <owner> --decide carry|reject`);
         reportCommit(rec);
         return EXIT.REFUSED;
       }
@@ -1463,7 +1463,7 @@ const cmdEnact = async (argv: readonly string[]): Promise<number> => {
   if (values.motion === undefined || values.actor === undefined) {
     err('enact: --motion and --actor are required'); return EXIT.USAGE;
   }
-  const gated = await awaitSpeaker('enact', argv, dir,
+  const gated = await awaitOwner('enact', argv, dir,
     `Enact motion "${values.motion}" as ${values.actor} — enact it`);
   if (gated !== null) return gated;
 
@@ -1545,7 +1545,7 @@ const cmdCrisis = async (argv: readonly string[]): Promise<number> => {
       reportCommit(rec);
 
       // The Charter's own declaration, not a hardcoded default. Until these
-      // were parsed, a Speaker could declare a Witness Council and get nothing.
+      // were parsed, an owner could declare a Witness Council and get nothing.
       const check = checkCapture(
         result.log,
         operators,
@@ -1775,8 +1775,8 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
       await logAct(dir, by.actor, by.role, `EXIT_DISPUTED ${by.actor}`);
       const rec = await commitAct(dir, `EXIT_DISPUTED — ${by.actor}`);
       out(`EXIT DISPUTED by ${by.actor}`);
-      out('  the sitting is SUSPENDED pending a Speaker ruling:');
-      out(`    politik actor reinstate --subject ${by.actor} --actor <speaker> --ruling UPHELD|REVERSED`);
+      out('  the sitting is SUSPENDED pending an owner ruling:');
+      out(`    politik actor reinstate --subject ${by.actor} --actor <owner> --ruling UPHELD|REVERSED`);
       reportCommit(rec);
       return EXIT.OK;
     }
@@ -1917,18 +1917,18 @@ const cmdEscalate = async (argv: readonly string[]): Promise<number> => {
   out(`${asTerm(await sessionProtocol(charter?.protocol ?? 'parliamentary'), 'ESCALATION')} raised`);
   out(`  escalation  ${filed.escalation_path}`);
   out(`  ruling due  ${filed.ruling_path}`);
-  out('  session is SUSPENDED pending a Speaker ruling');
+  out('  session is SUSPENDED pending an owner ruling');
   out(projMsg);
   reportCommit(rec);
 
   // The notification body is built here; delivery is the provider's job.
   out('');
-  out('  --- Speaker notification ---');
+  out('  --- Owner notification ---');
   for (const line of filed.notification.split('\n')) out(`  ${line}`);
   return EXIT.OK;
 };
 
-/** `politik rule` — the Speaker rules, and the sitting resumes. */
+/** `politik rule` — the owner rules, and the sitting resumes. */
 const cmdRule = async (argv: readonly string[]): Promise<number> => {
   const { values } = parseArgs({
     args: [...argv],
@@ -1946,7 +1946,7 @@ const cmdRule = async (argv: readonly string[]): Promise<number> => {
     return EXIT.USAGE;
   }
   if (badRole(values.role)) { err(`rule: "${values.role}" is not a CANON role`); return EXIT.USAGE; }
-  const gated = await awaitSpeaker('rule', argv, dir,
+  const gated = await awaitOwner('rule', argv, dir,
     `Rule ${(values.outcome ?? 'UPHELD').toUpperCase()} on point of order #${values.seq ?? '1'} as ${values.actor}: "${values.body}"`);
   if (gated !== null) return gated;
 
@@ -2052,7 +2052,7 @@ const cmdConflict = async (argv: readonly string[]): Promise<number> => {
       await writeLog(dir, result.log);
       const rec = await commitAct(dir, `CONFLICT_RESOLVED — ${values.motions}`);
       out(`CONFLICT RESOLVED — ${values.motions}`);
-      out('  no Speaker intervention required');
+      out('  no Owner intervention required');
       reportCommit(rec);
       return EXIT.OK;
     } catch (error) {
@@ -2295,7 +2295,7 @@ const cmdRun = async (argv: readonly string[]): Promise<number> => {
   out(`  files    ${outcome.files_touched.length > 0 ? outcome.files_touched.join(', ') : 'none'}`);
   out('  recorded in LOG.md');
   if (outcome.suspended === true) {
-    out('  POINT OF ORDER — the agent escalated; the sitting is SUSPENDED pending a Speaker ruling');
+    out('  POINT OF ORDER — the agent escalated; the sitting is SUSPENDED pending an owner ruling');
   }
   reportCommit(rec);
   return EXIT.OK;
@@ -2336,7 +2336,7 @@ const cmdIntegrity = async (argv: readonly string[]): Promise<number> => {
   if (state === null) { err(`integrity: ${dir} is not a session repo`); return EXIT.USAGE; }
 
   // ADR-0010 §4: a tampered instruction set is the most serious finding there is
-  // — it targets the Speaker's own harness — so it leads, and fails the check.
+  // — it targets the owner's own harness — so it leads, and fails the check.
   const tampered = await instructionsViolation(dir);
   if (tampered !== null) out(`  [HIGH] instructions-tampered — ${tampered}`);
 
@@ -2344,7 +2344,7 @@ const cmdIntegrity = async (argv: readonly string[]): Promise<number> => {
   // signature that verifies. Report each one that does not.
   const unsigned = (await charterRequiresSignedConfirmations(dir)) ? await unverifiedConfirmations(dir) : [];
   for (const sha of unsigned) {
-    out(`  [HIGH] confirmation-unsigned — ${sha.slice(0, 8)} records a Speaker confirmation without a verifying signature`);
+    out(`  [HIGH] confirmation-unsigned — ${sha.slice(0, 8)} records an owner confirmation without a verifying signature`);
   }
   const failedSeal = tampered !== null || unsigned.length > 0;
 
@@ -2359,8 +2359,8 @@ const cmdIntegrity = async (argv: readonly string[]): Promise<number> => {
   for (const f of vices) out(`  [${f.severity.toUpperCase()}] ${f.signature} — ${f.evidence}`);
   for (const f of virtues) out(`  [praise] ${f.signature} — ${f.evidence}`);
   out('');
-  out(`${vices.length} vice finding(s), ${virtues.length} virtue(s). Surfaced to the Speaker; no action taken — the Speaker rules.`);
-  // A high-severity vice exits non-zero so a watching Speaker/CI is alerted.
+  out(`${vices.length} vice finding(s), ${virtues.length} virtue(s). Surfaced to the owner; no action taken — the owner rules.`);
+  // A high-severity vice exits non-zero so a watching Owner/CI is alerted.
   return failedSeal || vices.some((f) => f.severity === 'high') ? EXIT.REFUSED : EXIT.OK;
 };
 
@@ -2404,7 +2404,7 @@ const cmdStatus = async (argv: readonly string[]): Promise<number> => {
   const logRaw = await readIfPresent(join(dir, 'LOG.md'));
   const entries = logRaw === null ? [] : parseEntries(logRaw);
 
-  // ADR-0010: a stable machine-readable view, so a harness answering the Speaker
+  // ADR-0010: a stable machine-readable view, so a harness answering the owner
   // reads fields rather than scraping text.
   if (values.json === true) {
     const last = entries.at(-1);
@@ -2440,7 +2440,7 @@ const cmdStatus = async (argv: readonly string[]): Promise<number> => {
     if (last !== undefined) out(`last      ${last.type} by ${last.actor} at ${last.at}`);
   }
   if (pending.length > 0) {
-    out(`pending   ${pending.length} act${pending.length === 1 ? '' : 's'} awaiting the Speaker — politik pending`);
+    out(`pending   ${pending.length} act${pending.length === 1 ? '' : 's'} awaiting the owner — politik pending`);
   }
   return EXIT.OK;
 };
@@ -2473,12 +2473,12 @@ const cmdClose = async (argv: readonly string[]): Promise<number> => {
     err(`close: no readable STATE.json in ${dir}`);
     return EXIT.USAGE;
   }
-  const gated = await awaitSpeaker('close', argv, dir,
-    `Close the session as ${values.actor} (trigger: ${values.trigger ?? 'TRIGGER_SPEAKER'}) — seal the record`);
+  const gated = await awaitOwner('close', argv, dir,
+    `Close the session as ${values.actor} (trigger: ${values.trigger ?? 'TRIGGER_OWNER'}) — seal the record`);
   if (gated !== null) return gated;
 
   const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
-  const trigger = (values.trigger ?? 'TRIGGER_SPEAKER') as Trigger;
+  const trigger = (values.trigger ?? 'TRIGGER_OWNER') as Trigger;
 
   try {
     const result = closeSession(
@@ -2491,7 +2491,7 @@ const cmdClose = async (argv: readonly string[]): Promise<number> => {
         check: checkTermination(
           { max_motions: null, deadline: null, max_cost_usd: null },
           { motions: 0, total_cost_usd: 0, now: new Date().toISOString() },
-          trigger === 'TRIGGER_SPEAKER',
+          trigger === 'TRIGGER_OWNER',
         ),
         summary: values.summary,
       },
@@ -2604,7 +2604,7 @@ const cmdStandings = async (argv: readonly string[]): Promise<number> => {
  *
  * The field is the seated actors; the format decides who faces whom (swiss by
  * score, round-robin by unplayed pair, single-elim among the undefeated). A bye
- * is created already decided. The Speaker then reports each result with
+ * is created already decided. The owner then reports each result with
  * `politik match report`.
  */
 const cmdPair = async (argv: readonly string[]): Promise<number> => {
@@ -2778,7 +2778,7 @@ const cmdRegistry = async (argv: readonly string[]): Promise<number> => {
  * `politik cascade` — a fault repeating across siblings is a signal, not a
  * coincidence. Walks the tree, and where enough siblings share a suspension
  * cause within the window (tree.ts checkCascade), records a CASCADE_ALERT on
- * their parent so a Speaker chartering the same configuration is warned. Idempotent:
+ * their parent so an owner chartering the same configuration is warned. Idempotent:
  * a parent already carrying the alert is left alone.
  */
 const cmdCascade = async (argv: readonly string[]): Promise<number> => {
@@ -2821,7 +2821,7 @@ export const run = async (argv: readonly string[]): Promise<number> => {
   }
 
   // ADR-0011: governance on a shared session syncs around the act. `confirm`
-  // syncs around its own replay (after the Speaker has typed the id), so it is
+  // syncs around its own replay (after the owner has typed the id), so it is
   // not wrapped here.
   if (REFRESH_BEFORE.has(command)) await refreshForRead(dirArg(rest));
   if (!UNGUARDED_COMMANDS.has(command) && command !== 'confirm') {

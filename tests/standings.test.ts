@@ -13,7 +13,7 @@ const T = '2026-01-01T00:00:00Z';
 const at = (n: number) => `2026-01-0${n}T00:00:00Z`;
 
 const hired = (h: string, actor: string, role = 'MEMBER') =>
-  appendEntry(h, { type: 'ACTOR_HIRED', at: T, actor: 'speaker', role: role as never, fields: { 'Actor affected': actor, Role: role } });
+  appendEntry(h, { type: 'ACTOR_HIRED', at: T, actor: 'owner', role: role as never, fields: { 'Actor affected': actor, Role: role } });
 const vote = (h: string, actor: string, motion: string, v: string) =>
   appendEntry(h, { type: 'VOTE_CAST', at: T, actor, role: 'MEMBER', fields: { Motion: motion, Vote: v } });
 const outcome = (h: string, motion: string, carried: boolean) =>

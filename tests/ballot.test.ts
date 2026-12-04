@@ -45,7 +45,7 @@ const BASE = '# LOG\n\n---\n';
  * for any vote. Votes cannot be cast into a vote that was never called. */
 const withCall = (log: string, motion = 'motion-001'): string =>
   openBallot(
-    { motion, at: AT, actor: 'speaker', role: 'AUTHORITY', reviewers: [], state: CONVENED },
+    { motion, at: AT, actor: 'owner', role: 'AUTHORITY', reviewers: [], state: CONVENED },
     log,
   ).log;
 
@@ -69,7 +69,7 @@ describe('calling a vote', () => {
       {
         motion: 'motion-001',
         at: AT,
-        actor: 'speaker',
+        actor: 'owner',
         role: 'AUTHORITY',
         reviewers: ['alpha', 'bravo'],
         state: CONVENED,
@@ -214,7 +214,7 @@ describe('tallying', () => {
       2,
     );
     assert.equal(outcome.quorum_required, 2);
-    const result = recordOutcome(outcome, AT, 'speaker', 'AUTHORITY', BASE);
+    const result = recordOutcome(outcome, AT, 'owner', 'AUTHORITY', BASE);
     // A vote entry must be auditable on its own terms: a reader should not
     // have to recover the Charter as it stood to know what "met" meant.
     assert.equal(result.entry.fields?.['Quorum'], 'met (2 required)');
@@ -223,7 +223,7 @@ describe('tallying', () => {
   it('records the threshold even when quorum failed', () => {
     const outcome = tallyBallot(withVotes([{ actor: 'a', vote: 'AYE' }]), 'motion-001', 3);
     assert.equal(outcome.quorum_required, 3);
-    const result = recordOutcome(outcome, AT, 'speaker', 'AUTHORITY', BASE);
+    const result = recordOutcome(outcome, AT, 'owner', 'AUTHORITY', BASE);
     assert.equal(result.entry.fields?.['Quorum'], 'NOT MET (3 required)');
   });
 
@@ -233,7 +233,7 @@ describe('tallying', () => {
       'motion-001',
       2,
     );
-    const result = recordOutcome(outcome, AT, 'speaker', 'AUTHORITY', BASE);
+    const result = recordOutcome(outcome, AT, 'owner', 'AUTHORITY', BASE);
     assert.equal(result.entry.type, 'MOTION_CARRIED');
     assert.equal(result.entry.fields?.['Ayes'], '2');
   });
@@ -256,7 +256,7 @@ describe('Enactment — the vote decides, the enactment enacts', () => {
 
   it('enacts a carried Motion', () => {
     const result = enactMotion(
-      { ...base, actor: 'speaker', role: 'AUTHORITY', outcome: carried() },
+      { ...base, actor: 'owner', role: 'AUTHORITY', outcome: carried() },
       BASE,
     );
     assert.equal(result.entry.type, 'MOTION_ENACTED');
@@ -288,7 +288,7 @@ describe('Enactment — the vote decides, the enactment enacts', () => {
       2,
     );
     assert.throws(
-      () => enactMotion({ ...base, actor: 'speaker', role: 'AUTHORITY', outcome: rejected }, BASE),
+      () => enactMotion({ ...base, actor: 'owner', role: 'AUTHORITY', outcome: rejected }, BASE),
       /nothing to enact/,
     );
   });
@@ -297,7 +297,7 @@ describe('Enactment — the vote decides, the enactment enacts', () => {
     assert.throws(
       () =>
         enactMotion(
-          { ...base, actor: 'speaker', role: 'AUTHORITY', outcome: carried(), state: SUSPENDED },
+          { ...base, actor: 'owner', role: 'AUTHORITY', outcome: carried(), state: SUSPENDED },
           BASE,
         ),
       BallotError,
@@ -308,7 +308,7 @@ describe('Enactment — the vote decides, the enactment enacts', () => {
     assert.throws(
       () =>
         enactMotion(
-          { ...base, actor: 'speaker', role: 'AUTHORITY', outcome: carried(), veto_outstanding: true },
+          { ...base, actor: 'owner', role: 'AUTHORITY', outcome: carried(), veto_outstanding: true },
           BASE,
         ),
       /a veto stands against/,
@@ -317,14 +317,14 @@ describe('Enactment — the vote decides, the enactment enacts', () => {
 
   it('refuses to enact the same Motion twice', () => {
     const first = enactMotion(
-      { ...base, actor: 'speaker', role: 'AUTHORITY', outcome: carried() },
+      { ...base, actor: 'owner', role: 'AUTHORITY', outcome: carried() },
       BASE,
     );
     assert.ok(alreadyEnacted(first.log, 'motion-001'));
     assert.throws(
       () =>
         enactMotion(
-          { ...base, actor: 'speaker', role: 'AUTHORITY', outcome: carried() },
+          { ...base, actor: 'owner', role: 'AUTHORITY', outcome: carried() },
           first.log,
         ),
       /already received Enactment/,
@@ -365,7 +365,7 @@ describe('deadlock suspends rather than silently passing', () => {
     const votes = withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'NO' }]);
 
     it('carry casts an AYE, decides the Motion, and resumes', () => {
-      const r = breakDeadlock('motion-001', 'carry', AT, 'speaker', deadlockState, votes, 2);
+      const r = breakDeadlock('motion-001', 'carry', AT, 'owner', deadlockState, votes, 2);
       assert.equal(r.outcome.carried, true);
       assert.equal(r.state.state, 'CONVENED');
       assert.equal(r.state.suspension, null);
@@ -376,14 +376,14 @@ describe('deadlock suspends rather than silently passing', () => {
     });
 
     it('reject casts a NO and the Motion falls', () => {
-      const r = breakDeadlock('motion-001', 'reject', AT, 'speaker', deadlockState, votes, 2);
+      const r = breakDeadlock('motion-001', 'reject', AT, 'owner', deadlockState, votes, 2);
       assert.equal(r.outcome.carried, false);
       assert.equal(r.entries[0]?.fields?.['Vote'], 'NO');
       assert.equal(r.entries[1]?.type, 'MOTION_REJECTED');
     });
 
     it('refuses on a session that is not deadlocked', () => {
-      assert.throws(() => breakDeadlock('motion-001', 'carry', AT, 'speaker', CONVENED, votes, 2), BallotError);
+      assert.throws(() => breakDeadlock('motion-001', 'carry', AT, 'owner', CONVENED, votes, 2), BallotError);
     });
   });
 });
@@ -413,9 +413,9 @@ describe('a vote requires a vote to have been called', () => {
 });
 
 describe('exit: elimination culls the losing side (ADR-0007)', () => {
-  const speaker = { at: AT, actor: 'speaker', role: 'AUTHORITY' as const, state: CONVENED };
+  const owner = { at: AT, actor: 'owner', role: 'AUTHORITY' as const, state: CONVENED };
   const seated = (...names: string[]) =>
-    names.reduce((h, n) => hire({ ...speaker, subject: n, seat: 'MEMBER', reason: 'seated' }, h).log, BASE);
+    names.reduce((h, n) => hire({ ...owner, subject: n, seat: 'MEMBER', reason: 'seated' }, h).log, BASE);
   const ballot = (base: string, votes: readonly { actor: string; vote: 'AYE' | 'NO' | 'ABSTAIN' }[]) => {
     let h = withCall(base, 'm');
     for (const v of votes) {
@@ -543,7 +543,7 @@ describe('a decided vote is closed — one vote per Motion', () => {
   const decided = (() => {
     const voted = withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]);
     const outcome = tallyBallot(voted, 'motion-001', 2);
-    return recordOutcome(outcome, AT, 'speaker', 'AUTHORITY', voted).log;
+    return recordOutcome(outcome, AT, 'owner', 'AUTHORITY', voted).log;
   })();
 
   it('refuses a late vote once the outcome is on the record', () => {
@@ -562,7 +562,7 @@ describe('a decided vote is closed — one vote per Motion', () => {
     assert.throws(
       () =>
         openBallot(
-          { motion: 'motion-001', at: AT, actor: 'speaker', role: 'AUTHORITY', reviewers: [], state: CONVENED },
+          { motion: 'motion-001', at: AT, actor: 'owner', role: 'AUTHORITY', reviewers: [], state: CONVENED },
           decided,
         ),
       (error: unknown) => error instanceof BallotError && /already been called/.test(error.message),
@@ -574,7 +574,7 @@ describe('the full cycle on one record', () => {
   it('reads back as an ordered, attributed governance history', () => {
     let log = BASE;
     log = openBallot(
-      { motion: 'motion-001', at: AT, actor: 'speaker', role: 'AUTHORITY', reviewers: ['a', 'b'], state: CONVENED },
+      { motion: 'motion-001', at: AT, actor: 'owner', role: 'AUTHORITY', reviewers: ['a', 'b'], state: CONVENED },
       log,
     ).log;
     for (const actor of ['a', 'b']) {
@@ -584,9 +584,9 @@ describe('the full cycle on one record', () => {
       ).log;
     }
     const outcome = tallyBallot(log, 'motion-001', 2);
-    log = recordOutcome(outcome, AT, 'speaker', 'AUTHORITY', log).log;
+    log = recordOutcome(outcome, AT, 'owner', 'AUTHORITY', log).log;
     log = enactMotion(
-      { motion: 'motion-001', at: AT, actor: 'speaker', role: 'AUTHORITY', enact_role: 'AUTHORITY', outcome, state: CONVENED },
+      { motion: 'motion-001', at: AT, actor: 'owner', role: 'AUTHORITY', enact_role: 'AUTHORITY', outcome, state: CONVENED },
       log,
     ).log;
 

@@ -105,7 +105,7 @@ export class ConflictError extends Error {
  *
  * Any actor holding WRITE — which is the substance of the CANON entry, and the
  * reason a conflict is not a governance event. Requiring AUTHORITY would turn
- * every merge conflict into a Speaker interruption.
+ * every merge conflict into an owner interruption.
  */
 export const mayResolve = (verbs: readonly Verb[]): boolean => verbs.includes('WRITE');
 
@@ -184,7 +184,7 @@ export const resolveConflict = (
     fields: {
       Motions: input.motions.join(', '),
       'Resolved by': `${input.actor} (${input.role}) — holding WRITE`,
-      'Speaker intervention': 'none — a conflict is not a governance failure',
+      'Owner intervention': 'none — a conflict is not a governance failure',
     },
     body: input.resolution.trim(),
   };

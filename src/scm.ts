@@ -125,7 +125,7 @@ export interface ScmProvider {
   /** Close a milestone — used by the closing workflow. */
   closeMilestone(id: string): Promise<void>;
 
-  /** Notify an actor out of band. Speaker email notification rides this. */
+  /** Notify an actor out of band. Owner email notification rides this. */
   notify(actor: string, message: string): Promise<void>;
 
   /** Trigger provider-side automation — the Clerk. */

@@ -70,12 +70,12 @@ const HARNESS = { AI_AGENT: 'claude-code_test_agent' };
 interface World { readonly root: string; readonly remote: string; readonly a: string; readonly b: string }
 
 /**
- * A shared session: the Speaker (steve) convenes it on machine A and shares it
+ * A shared session: the owner (steve) convenes it on machine A and shares it
  * through a bare remote; ada joins from machine B.
  */
 const withWorld = async (
   fn: (w: World) => Promise<void>,
-  scaffoldExtra: readonly string[] = ['--speaker-confirmation', 'off'],
+  scaffoldExtra: readonly string[] = ['--owner-confirmation', 'off'],
 ): Promise<void> => {
   const root = await mkdtemp(join(tmpdir(), 'politik-shared-'));
   try {
@@ -84,7 +84,7 @@ const withWorld = async (
     const b = join(root, 'b');
     assert.equal((await git(root, ['init', '--quiet', '--bare', remote])).code, 0);
     assert.equal((await runBin(['scaffold', '--dir', a, '--quorum', '2', ...scaffoldExtra])).code, 0);
-    const init = await runBin(['init', '--charter', join(a, 'CHARTER.md'), '--speaker', 'steve', '--dir', a, '--remote', remote]);
+    const init = await runBin(['init', '--charter', join(a, 'CHARTER.md'), '--owner', 'steve', '--dir', a, '--remote', remote]);
     assert.equal(init.code, 0, init.err);
     assert.match(init.out, /shared\s+shared via origin/);
     const joined = await runBin(['join', remote, b, '--as', 'ada']);
@@ -136,8 +136,8 @@ describe('configuring and joining (ADR-0011 §1)', () => {
   it('a session that never configures a remote never touches the network', async () => {
     const root = await mkdtemp(join(tmpdir(), 'politik-shared-'));
     try {
-      await runBin(['scaffold', '--dir', root, '--quorum', '1', '--speaker-confirmation', 'off']);
-      await runBin(['init', '--charter', join(root, 'CHARTER.md'), '--speaker', 'steve', '--dir', root]);
+      await runBin(['scaffold', '--dir', root, '--quorum', '1', '--owner-confirmation', 'off']);
+      await runBin(['init', '--charter', join(root, 'CHARTER.md'), '--owner', 'steve', '--dir', root]);
       assert.equal((await call(root)).code, 0);
       assert.equal((await git(root, ['remote'])).out, '');
     } finally {
@@ -239,10 +239,10 @@ describe('shared pending acts and who may confirm (ADR-0011 §4)', () => {
       assert.equal(acts[0]?.requested_via, 'claude-code_test_agent');
       assert.doesNotMatch((await git(w.a, ['log', '--all', '--format=%s', '--', '.politik'])).out, /pending/);
       assert.equal((await git(w.a, ['status', '--porcelain'])).out, '');
-    }, ['--speaker-confirmation', 'required']);
+    }, ['--owner-confirmation', 'required']);
   });
 
-  it('only the seat the act names may confirm it; the Speaker confirms from their own machine', { skip: !hasScript }, async () => {
+  it('only the seat the act names may confirm it; the owner confirms from their own machine', { skip: !hasScript }, async () => {
     await withWorld(async (w) => {
       await carry(w);
       await runBin(['enact', '--dir', w.b, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);
@@ -257,14 +257,14 @@ describe('shared pending acts and who may confirm (ADR-0011 §4)', () => {
       const body = (await git(w.a, ['log', '-1', '--format=%B'])).out;
       assert.match(body, /^MOTION_ENACTED/);
       assert.match(body, /Politik-Requested-Via: claude-code_test_agent/);
-      assert.match(body, /Politik-Confirmed-By: speaker-at-terminal/);
+      assert.match(body, /Politik-Confirmed-By: owner-at-terminal/);
       assert.match(body, /Politik-Operator: /);
 
       // Shared: B sees the enactment and no longer sees the pending act.
       assert.equal((await runBin(['sync', '--dir', w.b])).code, 0);
       assert.match(await log(w.b), /MOTION_ENACTED/);
       assert.equal((JSON.parse((await runBin(['pending', '--dir', w.b, '--json'])).out) as unknown[]).length, 0);
-    }, ['--speaker-confirmation', 'required']);
+    }, ['--owner-confirmation', 'required']);
   });
 });
 
@@ -290,7 +290,7 @@ const run = (cmd: string, args: readonly string[], cwd: string): Promise<Result>
   });
 
 describe('signed confirmations (ADR-0011 §5)', () => {
-  /** A local session requiring both the Speaker's confirmation and a signature. */
+  /** A local session requiring both the owner's confirmation and a signature. */
   const withSignedSession = async (fn: (dir: string, root: string) => Promise<void>): Promise<void> => {
     const root = await mkdtemp(join(tmpdir(), 'politik-signed-'));
     try {
@@ -298,7 +298,7 @@ describe('signed confirmations (ADR-0011 §5)', () => {
       await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
       const charter = await readFile(join(dir, 'CHARTER.md'), 'utf8');
       await writeFile(join(dir, 'CHARTER.md'), charter.replace(/signed_confirmations: off/, 'signed_confirmations: required'));
-      assert.equal((await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--speaker', 'steve', '--dir', dir])).code, 0);
+      assert.equal((await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir])).code, 0);
       for (const args of [
         ['vote', 'open', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'],
         ['vote', 'cast', '--dir', dir, '--motion', 'm1', '--actor', 'ada', '--role', 'MEMBER', '--vote', 'AYE'],

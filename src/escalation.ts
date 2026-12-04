@@ -5,9 +5,9 @@
  *
  *     Agent hits a decision requiring human judgement
  *       -> commits escalation to escalations/[timestamp].md
- *       -> Speaker notified
+ *       -> Owner notified
  *       -> session pauses
- *       -> Speaker commits ruling
+ *       -> Owner commits ruling
  *       -> session resumes
  *       -> ruling recorded permanently in record
  *
@@ -55,13 +55,13 @@ export interface EscalationInput {
 
 export interface EscalationResult {
   readonly escalation_path: string;
-  /** Where the Speaker must commit their ruling. */
+  /** Where the owner must commit their ruling. */
   readonly ruling_path: string;
   /** SUSPENDED, cause POINT_OF_ORDER. */
   readonly state: SessionStateFile;
   readonly files: readonly FileWrite[];
   readonly log_entry: RecordEntry;
-  /** Message body for the Speaker notification. The caller delivers it. */
+  /** Message body for the owner notification. The caller delivers it. */
   readonly notification: string;
 }
 
@@ -146,7 +146,7 @@ export const fileEscalation = (
     fields: {
       Escalation: escalation_path,
       'Ruling expected': ruling_path,
-      'Session status': 'SUSPENDED — awaiting Speaker ruling',
+      'Session status': 'SUSPENDED — awaiting Owner ruling',
     },
     body: input.title,
   };
@@ -183,7 +183,7 @@ export type RulingOutcome = 'UPHELD' | 'REVERSED' | 'NOTED';
 export interface RulingInput {
   readonly sequence: number;
   readonly at: string;
-  /** The Speaker. Only AUTHORITY may rule. */
+  /** The owner. Only AUTHORITY may rule. */
   readonly actor: string;
   readonly role: Role;
   readonly outcome: RulingOutcome;
@@ -210,11 +210,11 @@ export interface RulingResult {
 }
 
 /**
- * Commit a Speaker's ruling and resume the session.
+ * Commit an owner's ruling and resume the session.
  *
  * Two constitutional constraints are enforced rather than assumed:
  *  - Only AUTHORITY may rule. A Point of Order exists precisely because a
- *    machine could not make the call; letting a non-Speaker resolve it would
+ *    machine could not make the call; letting a non-Owner resolve it would
  *    defeat the mechanism.
  *  - The session must actually be suspended for a Point of Order. Resuming a
  *    session suspended by a *different* cause would silently discard that cause.

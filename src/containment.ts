@@ -6,7 +6,7 @@
  *     Agents MAY NEVER traverse above CWD.
  *     Reading ../anything = Standing Orders violation
  *     Logged to record immediately
- *     Escalated to Speaker automatically
+ *     Escalated to Owner automatically
  *     Session paused pending ruling
  *
  * ## What this module is, and what it is not
@@ -132,9 +132,9 @@ export const checkContainment = (
  * Record a containment breach.
  *
  * The spec is unambiguous about the consequence: logged immediately, escalated
- * to the Speaker, session paused pending a ruling. That is the Point of Order
+ * to the owner, session paused pending a ruling. That is the Point of Order
  * flow, so the breach reuses it rather than inventing a parallel path — the
- * Speaker rules, and `politik rule` resumes.
+ * Owner rules, and `politik rule` resumes.
  */
 export const breachEntry = (
   check: ContainmentCheck,
@@ -149,10 +149,10 @@ export const breachEntry = (
   fields: {
     Breaches: String(check.breaches.length),
     Evidence: check.breaches.map((b) => `${b.kind}: ${b.evidence}`).join('; '),
-    'Session status': 'SUSPENDED — escalated to the Speaker pending a ruling',
+    'Session status': 'SUSPENDED — escalated to the owner pending a ruling',
     Note: 'detection, not prevention — a spawned process runs with the operating system\'s permissions',
   },
   body:
     'An actor reached above the session directory. Standing Orders forbid it. ' +
-    'The sitting is suspended until the Speaker rules.',
+    'The sitting is suspended until the owner rules.',
 });

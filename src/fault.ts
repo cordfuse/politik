@@ -19,7 +19,7 @@
  * The signals here are heuristics over vendor error text, and they will drift.
  * That is acceptable because of which way they fail: an unrecognised fault
  * classifies as `FAULT_AMBIGUOUS`, which does **not** penalise the actor and
- * routes to a human. The cost of being wrong is a Speaker reading an error
+ * routes to a human. The cost of being wrong is an owner reading an error
  * message; the cost of guessing confidently would be blaming an actor for an
  * outage.
  *
@@ -128,7 +128,7 @@ export const classify = (result: SpawnResult): Classification => {
     fault_type: 'FAULT_AMBIGUOUS',
     path: 'PATH_B',
     actor_penalised: false,
-    detail: 'cannot determine — escalated to the Speaker for a ruling',
+    detail: 'cannot determine — escalated to the owner for a ruling',
   };
 };
 
@@ -236,6 +236,6 @@ export const autoResolvedRecord = (
   fields: {
     Resolution: `succeeded on attempt ${attempts}`,
     'Actor record': 'no penalty — the fault was transient',
-    'Speaker intervention': 'none required',
+    'Owner intervention': 'none required',
   },
 });

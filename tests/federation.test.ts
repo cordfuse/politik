@@ -133,9 +133,9 @@ describe('discoverTree — real discovery over a session tree', () => {
     const root = await mkdtemp(join(tmpdir(), 'politik-fed-'));
     try {
       await runBin(['scaffold', '--dir', join(root, 'org'), '--quorum', '1']);
-      await runBin(['init', '--charter', join(root, 'org', 'CHARTER.md'), '--speaker', 'steve', '--dir', join(root, 'org')]);
+      await runBin(['init', '--charter', join(root, 'org', 'CHARTER.md'), '--owner', 'steve', '--dir', join(root, 'org')]);
       await runBin(['scaffold', '--dir', join(root, 'org', 'team'), '--quorum', '1', '--parent', join(root, 'org')]);
-      await runBin(['init', '--charter', join(root, 'org', 'team', 'CHARTER.md'), '--speaker', 'steve', '--dir', join(root, 'org', 'team')]);
+      await runBin(['init', '--charter', join(root, 'org', 'team', 'CHARTER.md'), '--owner', 'steve', '--dir', join(root, 'org', 'team')]);
 
       const tree = await discoverTree(root);
       assert.equal(tree.length, 2);

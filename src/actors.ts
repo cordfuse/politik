@@ -34,7 +34,7 @@ export const EXIT_TYPES = [
   'EXIT_VOLUNTARY_STRATEGIC',
   'EXIT_VOLUNTARY_COERCED',
   'EXIT_DARWINIST',
-  'EXIT_SPEAKER',
+  'EXIT_OWNER',
   'EXIT_DISPUTED',
 ] as const;
 
@@ -174,7 +174,7 @@ export const hire = (input: HireInput, log: string): {
   }
   if (input.seat === 'AUTHORITY') {
     throw new ActorError(
-      'AUTHORITY cannot be granted by HIRE — the Speaker is constitutional, not appointed',
+      'AUTHORITY cannot be granted by HIRE — the owner is constitutional, not appointed',
     );
   }
   if (seatOf(log, input.subject) !== null) {
@@ -335,7 +335,7 @@ export const exitActor = (input: ExitInput, log: string): {
  * exit: elimination). A Battle Royale culls the losing side of a vote; the
  * cull is EXIT_DARWINIST and final, so it does not pass through the guarded
  * exit() path — no actor is declaring it and there is nothing to appeal.
- * AUTHORITY is never culled: the Speaker holds no seat in the register, so a
+ * AUTHORITY is never culled: the owner holds no seat in the register, so a
  * caller can never reach this with one.
  */
 export const darwinistExit = (subject: string, seat: Role, at: string): RecordEntry => ({
@@ -454,18 +454,18 @@ export const spawnChild = (input: SpawnInput, log: string): {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Speaker order                                                               */
+/* Owner order                                                               */
 /* -------------------------------------------------------------------------- */
 
 /**
- * Suspend the sitting by Speaker order.
+ * Suspend the sitting by Owner order.
  *
  * The plainest of the suspension causes and, until now, unreachable: AUTHORITY
  * halting proceedings for a stated reason. Distinct from a Point of Order (an
- * actor asks) and from staleness (nobody acted) — here the Speaker decides, and
+ * actor asks) and from staleness (nobody acted) — here the owner decides, and
  * the record should say so rather than borrowing another cause's label.
  */
-export const speakerOrder = (
+export const ownerOrder = (
   at: string,
   actor: string,
   role: Role,
@@ -484,18 +484,18 @@ export const speakerOrder = (
     throw new ActorError(`the session is already ${state.state}`);
   }
   if (reason.trim() === '') {
-    throw new ActorError('a Speaker order must state its reason');
+    throw new ActorError('an owner order must state its reason');
   }
 
   const entry: RecordEntry = {
-    type: 'SPEAKER_ORDER',
+    type: 'OWNER_ORDER',
     at,
     actor,
     role,
     fields: {
       Reason: reason,
-      'Session status': 'SUSPENDED — by order of the Speaker',
-      Resolution: 'the Speaker resumes the sitting',
+      'Session status': 'SUSPENDED — by order of the owner',
+      Resolution: 'the owner resumes the sitting',
     },
   };
 
@@ -510,7 +510,7 @@ export const speakerOrder = (
       log_head: state.log_head,
       updated_at: at,
       suspension: {
-        cause: 'SPEAKER_ORDER',
+        cause: 'OWNER_ORDER',
         since: at,
         record_ref: 'LOG.md',
         escalation_ref: null,
@@ -527,7 +527,7 @@ export const speakerOrder = (
  * Dispute one's own removal.
  *
  * RUNTIME.md § Actor Elimination: an actor may challenge their removal, and the
- * challenge suspends the sitting pending a Speaker ruling. Only the removed
+ * challenge suspends the sitting pending an owner ruling. Only the removed
  * actor may file — a third party disputing on someone's behalf would be the
  * mirror image of the voluntold problem, manufacturing a grievance the actor
  * never raised.
@@ -567,7 +567,7 @@ export const disputeExit = (
       'Removed by': removal.actor,
       'Original exit type': removal.fields['Exit type'] ?? 'unknown',
       Grounds: grounds,
-      'Session status': 'SUSPENDED — awaiting a Speaker ruling on the removal',
+      'Session status': 'SUSPENDED — awaiting an owner ruling on the removal',
     },
   };
 

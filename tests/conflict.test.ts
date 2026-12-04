@@ -136,7 +136,7 @@ describe('standing to resolve', () => {
     assert.ok(!mayResolve([]));
   });
 
-  it('does not require AUTHORITY — that would make every merge a Speaker interruption', () => {
+  it('does not require AUTHORITY — that would make every merge an owner interruption', () => {
     const result = resolveConflict(
       {
         at: AT,
@@ -149,7 +149,7 @@ describe('standing to resolve', () => {
       BASE,
     );
     assert.equal(result.entry.type, 'CONFLICT_RESOLVED');
-    assert.match(result.entry.fields?.['Speaker intervention'] ?? '', /none/);
+    assert.match(result.entry.fields?.['Owner intervention'] ?? '', /none/);
   });
 
   it('refuses to name a resolver who could not have done the work', () => {

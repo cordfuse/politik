@@ -227,7 +227,7 @@ export interface MismatchInput {
  * Fires when record performance reveals a mismatch that Writ Drop did not
  * catch — output in an excluded domain, or repeated failure on required domain
  * work. Consequence depends on the Charter: auto-demote where permitted,
- * otherwise escalate to the Speaker.
+ * otherwise escalate to the owner.
  *
  * The record is permanent either way. Future sessions plan against it, which is
  * the point of keeping actor performance history at all.
@@ -245,7 +245,7 @@ export const skillMismatch = (input: MismatchInput): RecordEntry => ({
     Observed: input.observed,
     Consequence: input.auto_demotion
       ? 'auto-demotion (permitted by Charter)'
-      : 'escalated to the Speaker — auto_demotion is false',
+      : 'escalated to the owner — auto_demotion is false',
     Record: 'permanent — future sessions plan against this',
   },
 });

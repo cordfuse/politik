@@ -32,9 +32,9 @@ const run = (args: readonly string[]): Promise<number> =>
   });
 
 const convene = async (dir: string, protocol: string): Promise<void> => {
-  // Scripted acts below; the Speaker-confirmation gate (ADR-0010) is covered in operator-interface.test.ts.
-  await run(['scaffold', '--dir', dir, '--protocol', protocol, '--quorum', '2', '--speaker-confirmation', 'off']);
-  await run(['init', '--charter', join(dir, 'CHARTER.md'), '--speaker', 'steve', '--dir', dir]);
+  // Scripted acts below; the owner-confirmation gate (ADR-0010) is covered in operator-interface.test.ts.
+  await run(['scaffold', '--dir', dir, '--protocol', protocol, '--quorum', '2', '--owner-confirmation', 'off']);
+  await run(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
 };
 
 describe('immutable Charter enforcement', () => {

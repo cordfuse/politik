@@ -206,9 +206,9 @@ describe('Parliamentary templates', () => {
     }
   });
 
-  it('states that the Speaker must be human', () => {
-    const speaker = roleTemplates(parliamentaryProtocol).find((f) => f.path.endsWith('speaker.md'));
-    assert.match(speaker?.content ?? '', /Always human/);
+  it('states that the owner must be human', () => {
+    const owner = roleTemplates(parliamentaryProtocol).find((f) => f.path.endsWith('owner.md'));
+    assert.match(owner?.content ?? '', /Always human/);
   });
 
   it('bundles Charter, Order Paper and roles', () => {
@@ -232,7 +232,7 @@ describe('per-protocol scaffold templates', () => {
     assert.match(crown.content, /`AUTHORITY`/);
     assert.match(crown.content, /Protocol:\*\* monarchy/);
     // and none of the parliamentary filenames leak in
-    assert.ok(!files.some((f) => f.path === 'roles/speaker.md'));
+    assert.ok(!files.some((f) => f.path === 'roles/owner.md'));
     assert.ok(!files.some((f) => f.path === 'roles/minister.md'));
   });
 
@@ -249,7 +249,7 @@ describe('per-protocol scaffold templates', () => {
 
   it('parliamentary keeps its hand-written role prose', () => {
     const files = roleTemplates(parliamentaryProtocol);
-    assert.ok(files.some((f) => f.path === 'roles/speaker.md'));
+    assert.ok(files.some((f) => f.path === 'roles/owner.md'));
   });
 });
 

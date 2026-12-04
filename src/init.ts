@@ -1,7 +1,7 @@
 /**
  * Session repo initializer — the Writ Drop.
  *
- * The Speaker drops the Writ; this module produces the initial file set that
+ * The owner drops the Writ; this module produces the initial file set that
  * makes a git repository a Politik session. It is pure: it returns files to be
  * written, and performs no I/O itself. The caller commits them through an
  * ScmProvider, so the same initializer serves GitHub, a local scratch repo, or
@@ -33,14 +33,14 @@ import { createState, serializeState, type SessionStateFile } from './state.ts';
 /* -------------------------------------------------------------------------- */
 
 export interface WritDropInput {
-  /** Raw CHARTER.md source, as authored by the Speaker. */
+  /** Raw CHARTER.md source, as authored by the owner. */
   readonly charter_source: string;
   /** Stable session identifier. Supplied by the caller — this module is pure. */
   readonly session_guid: string;
   /** ISO-8601 UTC timestamp for the Writ. Supplied by the caller. */
   readonly now: string;
   /** Human handle of the AUTHORITY dropping the Writ. */
-  readonly speaker: string;
+  readonly owner: string;
   /** Resolved protocol, when available. Enables ADR-0002 rules 2 and 5. */
   readonly protocol?: ProtocolContext;
   /**
@@ -77,7 +77,7 @@ const writ = (input: WritDropInput, charter: Charter | null, guid: string): stri
     '',
     `- **Session GUID:** ${guid}`,
     `- **Protocol:** ${charter?.protocol ?? 'unresolved'}`,
-    `- **Dropped by:** ${input.speaker} (AUTHORITY)`,
+    `- **Dropped by:** ${input.owner} (AUTHORITY)`,
     `- **Dropped at:** ${input.now}`,
     `- **Inherits from:** ${charter?.inherits_from ?? 'none (root node)'}`,
     '',
@@ -99,7 +99,7 @@ const log = (input: WritDropInput, guid: string): string =>
   appendEntry(LOG_PREAMBLE, {
     type: RECORD_TYPES.WRIT_DROP,
     at: input.now,
-    actor: input.speaker,
+    actor: input.owner,
     role: 'AUTHORITY',
     fields: {
       'Charter SHA256': charterFingerprint(input.charter_source),
@@ -118,7 +118,7 @@ const invalidLog = (
   appendEntry(LOG_PREAMBLE, {
     type: RECORD_TYPES.SESSION_INVALID,
     at: input.now,
-    actor: input.speaker,
+    actor: input.owner,
     role: 'AUTHORITY',
     body: [
       `Writ Drop failed validation. Session ${guid} never opened.`,
@@ -148,13 +148,13 @@ const ledger = (charter: Charter): string =>
 const keep = (purpose: string): string => `${purpose}\n`;
 
 /**
- * Speaker notification workflow, per RUNTIME.md § Point of Order Workflow.
+ * Owner notification workflow, per RUNTIME.md § Point of Order Workflow.
  *
  * Written into the session repo — this is the Clerk automation the escalation
- * flow depends on: a push under `escalations/` emails the Speaker and tells
+ * flow depends on: a push under `escalations/` emails the owner and tells
  * them where to commit their ruling.
  *
- * The path filter deliberately excludes rulings. A ruling is the Speaker's
+ * The path filter deliberately excludes rulings. A ruling is the owner's
  * answer; notifying them of their own reply would loop.
  *
  * Requires three repository secrets. Absent them the workflow fails loudly
@@ -162,9 +162,9 @@ const keep = (purpose: string): string => `${purpose}\n`;
  * is the failure mode this whole flow exists to prevent.
  */
 const pointOfOrderWorkflow = (): string =>
-  `name: Point of Order — Speaker Notification
+  `name: Point of Order — Owner Notification
 
-# Requires repository secrets: MAIL_USERNAME, MAIL_PASSWORD, SPEAKER_EMAIL
+# Requires repository secrets: MAIL_USERNAME, MAIL_PASSWORD, OWNER_EMAIL
 # See RUNTIME.md § POINT OF ORDER — ESCALATION FLOW
 
 on:
@@ -173,7 +173,7 @@ on:
       - 'escalations/[0-9]*.md'
 
 jobs:
-  notify-speaker:
+  notify-owner:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -189,14 +189,14 @@ jobs:
             echo "POLITIK_EOF"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Email Speaker
+      - name: Email Owner
         uses: dawidd6/action-send-mail@v3
         with:
           server_address: smtp.gmail.com
           server_port: 465
           username: \${{ secrets.MAIL_USERNAME }}
           password: \${{ secrets.MAIL_PASSWORD }}
-          to: \${{ secrets.SPEAKER_EMAIL }}
+          to: \${{ secrets.OWNER_EMAIL }}
           from: Politik Clerk
           subject: "Point of Order — \${{ github.repository }}"
           body: |
@@ -279,7 +279,7 @@ jobs:
  * Ruling workflow — resume on a committed ruling.
  *
  * RUNTIME.md § Point of Order: "GitHub Actions detects ruling commit → session
- * resumes". A Speaker who commits \`escalations/ruling-NNN.md\` directly, rather
+ * resumes". An owner who commits \`escalations/ruling-NNN.md\` directly, rather
  * than through the CLI, should not also have to remember to resume the sitting.
  *
  * The path filter matches only rulings. Matching the whole \`escalations/\`
@@ -319,7 +319,7 @@ jobs:
           CAUSE=$(node -e "const s=JSON.parse(require('fs').readFileSync('STATE.json','utf8'));console.log(s.suspension?.cause ?? '')")
 
           # Only a Point of Order resumes this way. A constitutional crisis
-          # requires external review, and a Speaker order is the Speaker's to
+          # requires external review, and an owner order is the owner's to
           # lift — resuming around either would route past the governance that
           # stopped the session.
           if [ "$STATE" = "SUSPENDED" ] && [ "$CAUSE" = "POINT_OF_ORDER" ]; then

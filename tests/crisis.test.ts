@@ -35,8 +35,8 @@ const file = (
       at: AT,
       actor,
       role,
-      grounds: 'Speaker overrode a carried vote.',
-      against: 'corrupt-speaker',
+      grounds: 'Owner overrode a carried vote.',
+      against: 'corrupt-owner',
       state: CONVENED,
       witness,
     },
@@ -49,9 +49,9 @@ describe('standing to file', () => {
   });
 
   it('refuses AUTHORITY filing against itself', () => {
-    // Otherwise a Speaker could suspend at will while appearing to submit to
+    // Otherwise an owner could suspend at will while appearing to submit to
     // scrutiny — a capture technique, not a defence against one.
-    assert.throws(() => file(BASE, 'speaker', 'AUTHORITY'), /may not file .* against itself/);
+    assert.throws(() => file(BASE, 'owner', 'AUTHORITY'), /may not file .* against itself/);
   });
 
   it('refuses a MEMBER', () => {
@@ -165,7 +165,7 @@ describe('suspension', () => {
     assert.throws(
       () =>
         closeSession(
-          { at: AT, actor: 'corrupt-speaker', role: 'AUTHORITY', trigger: 'TRIGGER_SPEAKER', state: suspended.state },
+          { at: AT, actor: 'corrupt-owner', role: 'AUTHORITY', trigger: 'TRIGGER_OWNER', state: suspended.state },
           suspended.log,
         ),
       /cannot be closed/,
@@ -182,7 +182,7 @@ describe('external review', () => {
 
   const base = {
     at: AT,
-    accused: 'corrupt-speaker',
+    accused: 'corrupt-owner',
     reasons: 'The filings are made out on the record.',
   } as const;
 
@@ -191,7 +191,7 @@ describe('external review', () => {
     assert.throws(
       () =>
         externalReview(
-          { ...base, reviewer: 'corrupt-speaker', ruling: 'DISMISSED', state: s.state },
+          { ...base, reviewer: 'corrupt-owner', ruling: 'DISMISSED', state: s.state },
           s.log,
         ),
       /subject of this crisis and may not rule on it/,

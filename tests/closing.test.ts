@@ -54,7 +54,7 @@ describe('no ceilings configured', () => {
   it('still terminates on DISSOLVE', () => {
     const check = checkTermination(NONE, totals(), true);
     assert.ok(check.terminate);
-    assert.equal(check.trigger, 'TRIGGER_SPEAKER');
+    assert.equal(check.trigger, 'TRIGGER_OWNER');
   });
 
   it('reports unconfigured conditions as such', () => {
@@ -83,8 +83,8 @@ describe('individual triggers', () => {
     assert.equal(checkTermination(ALL, totals({ total_cost_usd: 5 })).trigger, 'TRIGGER_COST');
   });
 
-  it('fires TRIGGER_SPEAKER on DISSOLVE', () => {
-    assert.equal(checkTermination(ALL, totals(), true).trigger, 'TRIGGER_SPEAKER');
+  it('fires TRIGGER_OWNER on DISSOLVE', () => {
+    assert.equal(checkTermination(ALL, totals(), true).trigger, 'TRIGGER_OWNER');
   });
 });
 
@@ -149,7 +149,7 @@ describe('closing', () => {
     assert.equal(entry?.fields['Trigger'], 'TRIGGER_TURNS');
     assert.match(entry?.fields['TRIGGER_TURNS'] ?? '', /^FIRED/);
     assert.match(entry?.fields['TRIGGER_COST'] ?? '', /^not met/);
-    assert.match(entry?.fields['TRIGGER_SPEAKER'] ?? '', /^not met/);
+    assert.match(entry?.fields['TRIGGER_OWNER'] ?? '', /^not met/);
   });
 
   it('writes a summary for the parent layer', () => {
@@ -179,7 +179,7 @@ describe('constraints', () => {
   const base = {
     at: '2026-04-09T21:12:00Z',
     actor: 'agent',
-    trigger: 'TRIGGER_SPEAKER',
+    trigger: 'TRIGGER_OWNER',
     state: CONVENED,
   } as const;
 
@@ -258,11 +258,11 @@ describe('constraints', () => {
 describe('sealed record', () => {
   it('preserves prior entries through closing', () => {
     const withEntry = closeSession(
-      { at: '2026-04-09T21:12:00Z', actor: 'speaker', role: 'AUTHORITY', trigger: 'TRIGGER_SPEAKER', state: CONVENED },
+      { at: '2026-04-09T21:12:00Z', actor: 'owner', role: 'AUTHORITY', trigger: 'TRIGGER_OWNER', state: CONVENED },
       LOG,
     );
     const again = closeSession(
-      { at: '2026-04-09T21:13:00Z', actor: 'speaker', role: 'AUTHORITY', trigger: 'TRIGGER_SPEAKER', state: CONVENED },
+      { at: '2026-04-09T21:13:00Z', actor: 'owner', role: 'AUTHORITY', trigger: 'TRIGGER_OWNER', state: CONVENED },
       withEntry.log,
     );
     assert.equal(parseEntries(again.log).length, 2);

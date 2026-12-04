@@ -141,13 +141,13 @@ describe('resume', () => {
   const staleState = createState({ ...CONVENED, state: 'STALE', updated_at: '2026-04-08T20:00:00Z' });
 
   it('brings a STALE proceeding back to CONVENED', () => {
-    const result = resume('2026-04-08T21:00:00Z', 'speaker', staleState, BASE);
+    const result = resume('2026-04-08T21:00:00Z', 'owner', staleState, BASE);
     assert.equal(result.state.state, 'CONVENED');
     assert.equal(result.entry.type, 'SESSION_RESUMED');
   });
 
   it('refuses to resume a SUSPENDED proceeding — that would route around governance', () => {
-    for (const cause of ['POINT_OF_ORDER', 'CONSTITUTIONAL_CRISIS', 'SPEAKER_ORDER'] as const) {
+    for (const cause of ['POINT_OF_ORDER', 'CONSTITUTIONAL_CRISIS', 'OWNER_ORDER'] as const) {
       const suspended = createState({
         ...CONVENED,
         state: 'SUSPENDED',
@@ -155,7 +155,7 @@ describe('resume', () => {
         suspension: { cause, since: '2026-04-08T20:00:00Z', record_ref: null, escalation_ref: null },
       });
       assert.throws(
-        () => resume('2026-04-08T21:00:00Z', 'speaker', suspended, BASE),
+        () => resume('2026-04-08T21:00:00Z', 'owner', suspended, BASE),
         /do not resume around it/,
         `${cause} must not be resumable`,
       );
@@ -164,7 +164,7 @@ describe('resume', () => {
 
   it('refuses to resume a CLOSED proceeding', () => {
     const done = createState({ ...CONVENED, state: 'CLOSED', updated_at: '2026-04-08T20:00:00Z' });
-    assert.throws(() => resume('2026-04-08T21:00:00Z', 'speaker', done, BASE), HeartbeatError);
+    assert.throws(() => resume('2026-04-08T21:00:00Z', 'owner', done, BASE), HeartbeatError);
   });
 
   it('names the snapshot as the resumption point when one exists', () => {
@@ -174,7 +174,7 @@ describe('resume', () => {
       CONVENED,
       BASE,
     ).log;
-    const result = resume('2026-04-08T21:00:00Z', 'speaker', staleState, h);
+    const result = resume('2026-04-08T21:00:00Z', 'owner', staleState, h);
     assert.match(result.entry.fields?.['Resumed from'] ?? '', /STATE_SNAPSHOT/);
   });
 });

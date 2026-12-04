@@ -16,10 +16,10 @@ const CONVENED = createState({
 });
 const AT = '2026-04-08T15:00:00Z';
 const BASE = '# LOG\n\n---\n';
-const speaker = { at: AT, actor: 'steve', role: 'AUTHORITY' as const, state: CONVENED };
+const owner = { at: AT, actor: 'steve', role: 'AUTHORITY' as const, state: CONVENED };
 
 const seat = (h: string, who: string, role: 'OPERATOR' | 'MEMBER') =>
-  hire({ ...speaker, subject: who, seat: role, reason: 'seated' }, h).log;
+  hire({ ...owner, subject: who, seat: role, reason: 'seated' }, h).log;
 const openvote = (h: string, motion: string) =>
   openBallot({ motion, at: AT, actor: 'steve', role: 'AUTHORITY', reviewers: [], state: CONVENED }, h).log;
 const selfExit = (h: string, who: string, type: ExitType, reason: string) =>

@@ -116,7 +116,7 @@ describe('prompt injection format', () => {
     verbs: ['READ', 'WRITE', 'VOTE'],
     protocol: 'parliamentary',
     standing_orders: 'Destructive migrations require a vote.',
-    log_excerpt: '## 2026-04-08T14:00:00Z — WRIT_DROP\n\n**Actor:** speaker (AUTHORITY)',
+    log_excerpt: '## 2026-04-08T14:00:00Z — WRIT_DROP\n\n**Actor:** owner (AUTHORITY)',
   });
 
   it('names the role, protocol and session', () => {

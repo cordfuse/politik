@@ -74,10 +74,10 @@ describe('filing a Point of Order', () => {
     const entry = lastEntry(FILED.log);
     assert.equal(entry?.type, 'POINT_OF_ORDER');
     assert.equal(entry?.actor, 'MEMBER-1');
-    assert.equal(entry?.fields['Session status'], 'SUSPENDED — awaiting Speaker ruling');
+    assert.equal(entry?.fields['Session status'], 'SUSPENDED — awaiting Owner ruling');
   });
 
-  it('builds a Speaker notification naming the ruling path', () => {
+  it('builds an owner notification naming the ruling path', () => {
     assert.match(FILED.notification, /A Point of Order has been raised/);
     assert.match(FILED.notification, /escalations\/ruling-001\.md/);
     assert.match(FILED.notification, /Session is paused/);
@@ -89,7 +89,7 @@ describe('ruling', () => {
     {
       sequence: 1,
       at: '2026-04-08T15:00:00Z',
-      actor: 'speaker',
+      actor: 'owner',
       role: 'AUTHORITY',
       outcome: 'UPHELD',
       body: 'Destructive migrations require a vote. Charter amended next session.',
@@ -102,7 +102,7 @@ describe('ruling', () => {
   it('writes the ruling file', () => {
     assert.equal(ruling.ruling_path, 'escalations/ruling-001.md');
     assert.match(ruling.files[0]?.content ?? '', /# RULING 001 — UPHELD/);
-    assert.match(ruling.files[0]?.content ?? '', /\*\*Ruled by:\*\* speaker \(AUTHORITY\)/);
+    assert.match(ruling.files[0]?.content ?? '', /\*\*Ruled by:\*\* owner \(AUTHORITY\)/);
   });
 
   it('resumes the session', () => {
@@ -127,7 +127,7 @@ describe('ruling', () => {
         {
           sequence: 2,
           at: '2026-04-08T15:00:00Z',
-          actor: 'speaker',
+          actor: 'owner',
           role: 'AUTHORITY',
           outcome,
           body: 'x',

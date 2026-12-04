@@ -11,7 +11,7 @@
  *     TERMINATE if (motions   >= max_motions)   -> TRIGGER_TURNS
  *              OR (now        >= deadline)      -> TRIGGER_DEADLINE
  *              OR (total_cost >= max_cost_usd)  -> TRIGGER_COST
- *              OR (AUTHORITY issues DISSOLVE)   -> TRIGGER_SPEAKER
+ *              OR (AUTHORITY issues DISSOLVE)   -> TRIGGER_OWNER
  *
  * The SESSION_TIMEOUT record "always names which condition triggered and the
  * state of all other conditions at that moment", so this module evaluates every
@@ -34,7 +34,7 @@ export const TRIGGERS = [
   'TRIGGER_TURNS',
   'TRIGGER_DEADLINE',
   'TRIGGER_COST',
-  'TRIGGER_SPEAKER',
+  'TRIGGER_OWNER',
   'TRIGGER_LAST_STANDING',
   'TRIGGER_VERDICT',
 ] as const;
@@ -62,7 +62,7 @@ export const isTerminationPolicy = (v: unknown): v is TerminationPolicy =>
 
 /**
  * Is the field down to a single survivor? Reads the seat register — AUTHORITY
- * holds no seat, so a lone Speaker never counts as the winner. Caller should
+ * holds no seat, so a lone Owner never counts as the winner. Caller should
  * only consult this after an elimination actually occurred, so an as-yet-unseated
  * fresh session is not mistaken for a finished one.
  */
@@ -78,7 +78,7 @@ export interface Ceilings {
   readonly max_motions: number | null;
   readonly deadline: string | null;
   readonly max_cost_usd: number | null;
-  /** Speaker is warned before the cost ceiling — the low-fuel light. */
+  /** Owner is warned before the cost ceiling — the low-fuel light. */
   readonly cost_warning_usd?: number | null;
 }
 
@@ -167,7 +167,7 @@ export const checkTermination = (
   });
 
   conditions.push({
-    trigger: 'TRIGGER_SPEAKER',
+    trigger: 'TRIGGER_OWNER',
     configured: true,
     fired: dissolve,
     detail: dissolve ? 'DISSOLVE issued by AUTHORITY' : 'no DISSOLVE issued',
@@ -224,7 +224,7 @@ export interface CloseResult {
  * Close a proceeding.
  *
  * Constraints enforced:
- *  - A TRIGGER_SPEAKER closing requires AUTHORITY. DISSOLVE is an
+ *  - A TRIGGER_OWNER closing requires AUTHORITY. DISSOLVE is an
  *    AUTHORITY verb; the automatic triggers are the engine's and need no actor
  *    authority.
  *  - An already-closed session cannot be closed twice — the record is
@@ -241,7 +241,7 @@ export const closeSession = (
   if (input.state.state === 'CLOSED') {
     throw new CloseError('session is already closed — the record is sealed');
   }
-  if (input.trigger === 'TRIGGER_SPEAKER' && input.role !== 'AUTHORITY') {
+  if (input.trigger === 'TRIGGER_OWNER' && input.role !== 'AUTHORITY') {
     throw new CloseError(
       `DISSOLVE is an AUTHORITY verb — ${input.actor} is ${input.role}`,
     );

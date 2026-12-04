@@ -6,7 +6,7 @@ import {
   challengeAction,
   disputeExit,
   resolveDispute,
-  speakerOrder,
+  ownerOrder,
   EXIT_TYPES,
   demote,
   exitActor,
@@ -38,10 +38,10 @@ const SUSPENDED = createState({
 
 const AT = '2026-04-08T15:00:00Z';
 const BASE = '# LOG\n\n---\n';
-const speaker = { at: AT, actor: 'speaker', role: 'AUTHORITY', state: CONVENED } as const;
+const owner = { at: AT, actor: 'owner', role: 'AUTHORITY', state: CONVENED } as const;
 
 const seated = (): string =>
-  hire({ ...speaker, subject: 'alpha', seat: 'OPERATOR', reason: 'seated' }, BASE).log;
+  hire({ ...owner, subject: 'alpha', seat: 'OPERATOR', reason: 'seated' }, BASE).log;
 
 describe('HIRE', () => {
   it('seats an actor', () => {
@@ -51,35 +51,35 @@ describe('HIRE', () => {
 
   it('refuses a non-AUTHORITY actor', () => {
     assert.throws(
-      () => hire({ ...speaker, actor: 'alpha', role: 'OPERATOR', subject: 'x', seat: 'MEMBER', reason: 'r' }, BASE),
+      () => hire({ ...owner, actor: 'alpha', role: 'OPERATOR', subject: 'x', seat: 'MEMBER', reason: 'r' }, BASE),
       /AUTHORITY power/,
     );
   });
 
-  it('refuses to grant AUTHORITY — the Speaker is constitutional, not appointed', () => {
+  it('refuses to grant AUTHORITY — the owner is constitutional, not appointed', () => {
     assert.throws(
-      () => hire({ ...speaker, subject: 'x', seat: 'AUTHORITY', reason: 'r' }, BASE),
+      () => hire({ ...owner, subject: 'x', seat: 'AUTHORITY', reason: 'r' }, BASE),
       /cannot be granted by HIRE/,
     );
   });
 
   it('refuses to double-seat an actor', () => {
     assert.throws(
-      () => hire({ ...speaker, subject: 'alpha', seat: 'MEMBER', reason: 'r' }, seated()),
+      () => hire({ ...owner, subject: 'alpha', seat: 'MEMBER', reason: 'r' }, seated()),
       /already holds a seat/,
     );
   });
 
   it('refuses while suspended', () => {
     assert.throws(
-      () => hire({ ...speaker, state: SUSPENDED, subject: 'x', seat: 'MEMBER', reason: 'r' }, BASE),
+      () => hire({ ...owner, state: SUSPENDED, subject: 'x', seat: 'MEMBER', reason: 'r' }, BASE),
       ActorError,
     );
   });
 
   it('refuses a seat that is not a CANON role', () => {
     assert.throws(
-      () => hire({ ...speaker, subject: 'x', seat: 'WIZARD' as never, reason: 'r' }, BASE),
+      () => hire({ ...owner, subject: 'x', seat: 'WIZARD' as never, reason: 'r' }, BASE),
       (error: unknown) => error instanceof ActorError && /not a CANON role/.test(error.message),
       'a non-CANON seat must never reach the immutable record',
     );
@@ -88,47 +88,47 @@ describe('HIRE', () => {
 
 describe('PROMOTE and DEMOTE', () => {
   it('promotes upward and the roster reflects it', () => {
-    const h = hire({ ...speaker, subject: 'back', seat: 'MEMBER', reason: 'r' }, BASE).log;
-    const promoted = promote({ ...speaker, subject: 'back', to: 'OPERATOR', reason: 'earned' }, h).log;
+    const h = hire({ ...owner, subject: 'back', seat: 'MEMBER', reason: 'r' }, BASE).log;
+    const promoted = promote({ ...owner, subject: 'back', to: 'OPERATOR', reason: 'earned' }, h).log;
     assert.equal(seatOf(promoted, 'back')?.role, 'OPERATOR');
   });
 
   it('demotes downward', () => {
-    const demoted = demote({ ...speaker, subject: 'alpha', to: 'MEMBER', reason: 'scope' }, seated()).log;
+    const demoted = demote({ ...owner, subject: 'alpha', to: 'MEMBER', reason: 'scope' }, seated()).log;
     assert.equal(seatOf(demoted, 'alpha')?.role, 'MEMBER');
   });
 
   it('refuses a PROMOTE that is really a demotion', () => {
     assert.throws(
-      () => promote({ ...speaker, subject: 'alpha', to: 'MEMBER', reason: 'r' }, seated()),
+      () => promote({ ...owner, subject: 'alpha', to: 'MEMBER', reason: 'r' }, seated()),
       /that is a DEMOTE/,
     );
   });
 
   it('refuses a DEMOTE that is really a promotion', () => {
     assert.throws(
-      () => demote({ ...speaker, subject: 'alpha', to: 'DELEGATE', reason: 'r' }, seated()),
+      () => demote({ ...owner, subject: 'alpha', to: 'DELEGATE', reason: 'r' }, seated()),
       /that is a PROMOTE/,
     );
   });
 
   it('refuses promotion into AUTHORITY', () => {
     assert.throws(
-      () => promote({ ...speaker, subject: 'alpha', to: 'AUTHORITY', reason: 'r' }, seated()),
+      () => promote({ ...owner, subject: 'alpha', to: 'AUTHORITY', reason: 'r' }, seated()),
       /may be promoted into AUTHORITY/,
     );
   });
 
   it('refuses a destination that is not a CANON role', () => {
     assert.throws(
-      () => promote({ ...speaker, subject: 'alpha', to: 'WIZARD' as never, reason: 'r' }, seated()),
+      () => promote({ ...owner, subject: 'alpha', to: 'WIZARD' as never, reason: 'r' }, seated()),
       (error: unknown) => error instanceof ActorError && /not a CANON role/.test(error.message),
     );
   });
 
   it('refuses to move an actor holding no seat', () => {
     assert.throws(
-      () => promote({ ...speaker, subject: 'ghost', to: 'OPERATOR', reason: 'r' }, BASE),
+      () => promote({ ...owner, subject: 'ghost', to: 'OPERATOR', reason: 'r' }, BASE),
       /holds no seat/,
     );
   });
@@ -141,7 +141,7 @@ describe('EXIT', () => {
 
   it('removes the actor from the roster', () => {
     const h = exitActor(
-      { ...speaker, subject: 'alpha', exit_type: 'EXIT_PERFORMANCE', reason: 'missed criteria' },
+      { ...owner, subject: 'alpha', exit_type: 'EXIT_PERFORMANCE', reason: 'missed criteria' },
       seated(),
     ).log;
     assert.equal(seatOf(h, 'alpha'), null);
@@ -153,7 +153,7 @@ describe('EXIT', () => {
     // an expulsion while generating none of the evidence one would leave.
     for (const type of EXIT_TYPES.filter(isVoluntary)) {
       assert.throws(
-        () => exitActor({ ...speaker, subject: 'alpha', exit_type: type, reason: 'he agreed' }, seated()),
+        () => exitActor({ ...owner, subject: 'alpha', exit_type: type, reason: 'he agreed' }, seated()),
         /only be declared by the actor leaving/,
         `${type} must be self-declared`,
       );
@@ -185,7 +185,7 @@ describe('EXIT', () => {
 
   it('refuses an exit with no stated reason', () => {
     assert.throws(
-      () => exitActor({ ...speaker, subject: 'alpha', exit_type: 'EXIT_PERFORMANCE', reason: '  ' }, seated()),
+      () => exitActor({ ...owner, subject: 'alpha', exit_type: 'EXIT_PERFORMANCE', reason: '  ' }, seated()),
       /must state its reason/,
     );
   });
@@ -206,17 +206,17 @@ describe('EXIT', () => {
 
   it('records who declared the exit', () => {
     const result = exitActor(
-      { ...speaker, subject: 'alpha', exit_type: 'EXIT_PROTOCOL', reason: 'violated Standing Orders' },
+      { ...owner, subject: 'alpha', exit_type: 'EXIT_PROTOCOL', reason: 'violated Standing Orders' },
       seated(),
     );
-    assert.match(result.entry.fields?.['Declared'] ?? '', /speaker \(AUTHORITY\)/);
+    assert.match(result.entry.fields?.['Declared'] ?? '', /owner \(AUTHORITY\)/);
     assert.equal(result.entry.fields?.['Exit type'], 'EXIT_PROTOCOL');
   });
 });
 
 describe('VETO', () => {
   it('lets AUTHORITY veto constitutionally', () => {
-    const result = veto({ ...speaker, motion: 'm1', reason: 'irreversible', domain_veto: [] }, BASE);
+    const result = veto({ ...owner, motion: 'm1', reason: 'irreversible', domain_veto: [] }, BASE);
     assert.match(result.entry.fields?.['Basis'] ?? '', /constitutional/);
     assert.ok(vetoOutstanding(result.log, 'm1'));
   });
@@ -238,20 +238,20 @@ describe('VETO', () => {
 
   it('requires stated grounds', () => {
     assert.throws(
-      () => veto({ ...speaker, motion: 'm1', reason: '  ', domain_veto: [] }, BASE),
+      () => veto({ ...owner, motion: 'm1', reason: '  ', domain_veto: [] }, BASE),
       /must state its grounds/,
     );
   });
 
   it('reports no outstanding veto against an unvetoed Motion', () => {
-    const h = veto({ ...speaker, motion: 'm1', reason: 'r', domain_veto: [] }, BASE).log;
+    const h = veto({ ...owner, motion: 'm1', reason: 'r', domain_veto: [] }, BASE).log;
     assert.ok(!vetoOutstanding(h, 'm2'));
   });
 });
 
 describe('SPAWN', () => {
   it('records a referral to committee', () => {
-    const result = spawnChild({ ...speaker, child: 'politik-cttee-1', mandate: 'Examine the schema question.' }, BASE);
+    const result = spawnChild({ ...owner, child: 'politik-cttee-1', mandate: 'Examine the schema question.' }, BASE);
     assert.equal(result.entry.type, 'COMMITTEE_SPAWNED');
     assert.equal(result.entry.fields?.['Parent'], 'actors');
   });
@@ -266,33 +266,33 @@ describe('SPAWN', () => {
   });
 
   it('requires a mandate', () => {
-    assert.throws(() => spawnChild({ ...speaker, child: 'c', mandate: ' ' }, BASE), /must state the committee mandate/);
+    assert.throws(() => spawnChild({ ...owner, child: 'c', mandate: ' ' }, BASE), /must state the committee mandate/);
   });
 });
 
-describe('Speaker order — the plainest suspension', () => {
-  it('suspends with cause SPEAKER_ORDER', () => {
-    const result = speakerOrder(AT, 'speaker', 'AUTHORITY', 'Recess.', CONVENED, BASE);
+describe('Owner order — the plainest suspension', () => {
+  it('suspends with cause OWNER_ORDER', () => {
+    const result = ownerOrder(AT, 'owner', 'AUTHORITY', 'Recess.', CONVENED, BASE);
     assert.equal(result.state.state, 'SUSPENDED');
-    assert.equal(result.state.suspension?.cause, 'SPEAKER_ORDER');
+    assert.equal(result.state.suspension?.cause, 'OWNER_ORDER');
   });
 
   it('refuses anyone but AUTHORITY', () => {
     assert.throws(
-      () => speakerOrder(AT, 'alpha', 'OPERATOR', 'r', CONVENED, BASE),
+      () => ownerOrder(AT, 'alpha', 'OPERATOR', 'r', CONVENED, BASE),
       /only AUTHORITY may suspend/,
     );
   });
 
   it('requires a stated reason', () => {
-    assert.throws(() => speakerOrder(AT, 'speaker', 'AUTHORITY', '  ', CONVENED, BASE), ActorError);
+    assert.throws(() => ownerOrder(AT, 'owner', 'AUTHORITY', '  ', CONVENED, BASE), ActorError);
   });
 });
 
 describe('disputed exit', () => {
   const removed = () =>
     exitActor(
-      { ...speaker, subject: 'alpha', exit_type: 'EXIT_PROTOCOL', reason: 'alleged violation' },
+      { ...owner, subject: 'alpha', exit_type: 'EXIT_PROTOCOL', reason: 'alleged violation' },
       seated(),
     ).log;
 
@@ -300,7 +300,7 @@ describe('disputed exit', () => {
     const result = disputeExit(AT, 'alpha', 'The violation is not in the record.', CONVENED, removed());
     assert.equal(result.state.suspension?.cause, 'DISPUTED_EXIT');
     assert.equal(result.entry.type, 'EXIT_DISPUTED');
-    assert.equal(result.entry.fields?.['Removed by'], 'speaker');
+    assert.equal(result.entry.fields?.['Removed by'], 'owner');
   });
 
   it('refuses a dispute from an actor with no recorded exit', () => {
@@ -326,7 +326,7 @@ describe('disputed exit', () => {
 
     it('UPHELD reinstates the actor to their seat and resumes', () => {
       const d = filed();
-      const r = resolveDispute(AT, 'speaker', 'UPHELD', 'alpha', d.state, d.log);
+      const r = resolveDispute(AT, 'owner', 'UPHELD', 'alpha', d.state, d.log);
       assert.equal(r.reinstated, true);
       assert.equal(r.state.state, 'CONVENED');
       assert.equal(r.state.suspension, null);
@@ -338,7 +338,7 @@ describe('disputed exit', () => {
 
     it('REVERSED lets the removal stand and resumes', () => {
       const d = filed();
-      const r = resolveDispute(AT, 'speaker', 'REVERSED', 'alpha', d.state, d.log);
+      const r = resolveDispute(AT, 'owner', 'REVERSED', 'alpha', d.state, d.log);
       assert.equal(r.reinstated, false);
       assert.equal(r.state.state, 'CONVENED');
       assert.equal(r.entries.length, 1);
@@ -346,7 +346,7 @@ describe('disputed exit', () => {
     });
 
     it('refuses when the session is not under a disputed exit', () => {
-      assert.throws(() => resolveDispute(AT, 'speaker', 'UPHELD', 'alpha', CONVENED, removed()), ActorError);
+      assert.throws(() => resolveDispute(AT, 'owner', 'UPHELD', 'alpha', CONVENED, removed()), ActorError);
     });
   });
 });

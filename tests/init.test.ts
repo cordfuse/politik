@@ -41,7 +41,7 @@ const INPUT: WritDropInput = {
   charter_source: CHARTER,
   session_guid: '0f9c1b3e-0000-4000-8000-000000000000',
   now: '2026-04-08T14:02:11Z',
-  speaker: 'speaker-handle',
+  owner: 'owner-handle',
   protocol: { name: 'parliamentary' },
 };
 
@@ -62,12 +62,12 @@ describe('Writ Drop — success', () => {
     }
   });
 
-  it('installs the Speaker notification workflow', () => {
+  it('installs the owner notification workflow', () => {
     const workflow = files.get('.github/workflows/point-of-order.yml');
     assert.ok(workflow, 'point-of-order workflow missing');
     assert.match(workflow, /name: Point of Order/);
     assert.match(workflow, /escalations\/\[0-9\]\*\.md/);
-    assert.match(workflow, /secrets\.SPEAKER_EMAIL/);
+    assert.match(workflow, /secrets\.OWNER_EMAIL/);
   });
 
   it('excludes rulings from the notification trigger', () => {
@@ -80,7 +80,7 @@ describe('Writ Drop — success', () => {
     const parsed = parseYaml(workflow) as Record<string, unknown>;
     assert.ok(parsed['jobs'], 'workflow has no jobs');
     const jobs = parsed['jobs'] as Record<string, { steps: unknown[] }>;
-    assert.equal(jobs['notify-speaker']?.steps.length, 3);
+    assert.equal(jobs['notify-owner']?.steps.length, 3);
   });
 
   it('installs the scheduled heartbeat workflow', () => {
@@ -99,7 +99,7 @@ describe('Writ Drop — success', () => {
     assert.ok(!/paths:\s*\n\s*- 'escalations\/\*/.test(wf));
   });
 
-  it('resumes only a Point of Order — never a crisis or a Speaker order', () => {
+  it('resumes only a Point of Order — never a crisis or an owner order', () => {
     const wf = files.get('.github/workflows/ruling.yml') ?? '';
     assert.match(wf, /CAUSE" = "POINT_OF_ORDER"/);
   });
@@ -134,7 +134,7 @@ describe('Writ Drop — success', () => {
   it('records the Writ Drop in the record, attributed', () => {
     const record = files.get('LOG.md') ?? '';
     assert.match(record, /WRIT_DROP/);
-    assert.match(record, /speaker-handle \(AUTHORITY\)/);
+    assert.match(record, /owner-handle \(AUTHORITY\)/);
     assert.match(record, /2026-04-08T14:02:11Z/);
   });
 
@@ -178,7 +178,7 @@ describe('Writ Drop — refusal', () => {
     assert.ok(result.issues.some((i) => i.rule === 3));
   });
 
-  it('refuses a Charter that removes the Speaker (rule 4)', () => {
+  it('refuses a Charter that removes the owner (rule 4)', () => {
     const result = dropWrit({
       ...INPUT,
       charter_source: CHARTER.replace('  AUTHORITY: 1', '  AUTHORITY: 0'),

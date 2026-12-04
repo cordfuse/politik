@@ -9,7 +9,7 @@ describe('path containment', () => {
   it('accepts paths inside the session', () => {
     assert.ok(isInside(SESSION, 'motions/motion-001.md'));
     assert.ok(isInside(SESSION, './LOG.md'));
-    assert.ok(isInside(SESSION, '/tmp/session/roles/speaker.md'));
+    assert.ok(isInside(SESSION, '/tmp/session/roles/owner.md'));
   });
 
   it('rejects a path above the session', () => {
@@ -95,11 +95,11 @@ describe('checking a turn', () => {
 describe('the breach record', () => {
   const check = checkContainment(SESSION, ['../secrets.env'], '');
 
-  it('suspends and escalates to the Speaker', () => {
+  it('suspends and escalates to the owner', () => {
     const entry = breachEntry(check, '2026-04-08T14:00:00Z', 'minister-alpha', 'OPERATOR');
     assert.equal(entry.type, 'CONTAINMENT_BREACH');
     assert.match(entry.fields?.['Session status'] ?? '', /SUSPENDED/);
-    assert.match(entry.fields?.['Session status'] ?? '', /Speaker/);
+    assert.match(entry.fields?.['Session status'] ?? '', /owner/);
   });
 
   it('names the evidence', () => {

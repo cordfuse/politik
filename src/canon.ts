@@ -2,7 +2,7 @@
  * CANON — the canonical primitive layer.
  *
  * The engine speaks these terms. Protocols translate them to industry
- * vocabulary; nothing below this layer knows what "Speaker" or "Sprint" means.
+ * vocabulary; nothing below this layer knows what "Owner" or "Sprint" means.
  *
  * This module is types and frozen constants only — no logic, no I/O. It is the
  * single source of truth for CANON in code, so that any drift from
@@ -120,7 +120,7 @@ export type State = (typeof STATES)[number];
  */
 export const SUSPENSION_CAUSES = [
   'POINT_OF_ORDER',
-  'SPEAKER_ORDER',
+  'OWNER_ORDER',
   'DISPUTED_EXIT',
   'CONSTITUTIONAL_CRISIS',
   'DEADLOCK',
