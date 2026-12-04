@@ -2,7 +2,7 @@
  * misconduct — the failure mode where AUTHORITY is the corruptor.
  *
  * Every other defence in Politik routes to the owner: disputed exits,
- * promotion vetoes, hung votes, Points of Order. If the owner is the
+ * promotion vetoes, hung votes, escalations. If the owner is the
  * source of corruption, all of those route directly to the problem — the system
  * does not merely fail, it assists (RUNTIME.md § Constitutional Capture).
  *
@@ -353,7 +353,7 @@ export const externalReview = (
       Accused: input.accused,
       'Session status': upheld
         ? 'SUSPENDED — the constitution is compromised; this proceeding does not resume'
-        : 'CONVENED — filings dismissed, the sitting resumes',
+        : 'CONVENED — filings dismissed, the session resumes',
     },
     body: input.reasons.trim(),
   };

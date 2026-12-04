@@ -3,7 +3,7 @@
  *
  * A protocol whose mechanics forbid mid-session amendment (ADR-0007
  * `immutable_charter` — adversarial-collaboration, elimination-tournament) fixes
- * its Standing Orders at session opening. The engine records the Charter's fingerprint
+ * its Charter at session opening. The engine records the Charter's fingerprint
  * on the SESSION_OPENED entry; if CHARTER.md is edited afterwards, a governance act
  * must be refused, because the whole point of this protocol class is that the
  * constitution cannot change once the session opens. A mutable protocol

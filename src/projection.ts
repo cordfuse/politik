@@ -256,13 +256,13 @@ export const projectNotification = async (
   });
 };
 
-/** Close the sitting's milestone as part of closing. */
+/** Close the session's milestone as part of closing. */
 export const projectClose = async (
   provider: ScmProvider | null,
   milestoneId: string | null,
 ): Promise<ProjectionResult> => {
   if (provider === null) return skipped('local-only — no milestone closed');
-  if (milestoneId === null) return skipped('no milestone declared for this sitting');
+  if (milestoneId === null) return skipped('no milestone declared for this session');
   return attempt('closeMilestone', async () => {
     await provider.closeMilestone(milestoneId);
     return { ref: milestoneId, detail: `milestone ${milestoneId} closed` };

@@ -96,7 +96,7 @@ export type RunOutcome =
       readonly result: SpawnResult;
       readonly entry: RecordEntry;
       readonly files_touched: readonly string[];
-      /** The turn completed but the agent filed a Point of Order, so the sitting is now suspended. */
+      /** The turn completed but the agent filed an escalation, so the session is now suspended. */
       readonly suspended?: boolean;
     }
   | { readonly ok: false; readonly reason: string; readonly entry?: RecordEntry };
@@ -146,7 +146,7 @@ const head = (dir: string, spawnFn: typeof spawn): Promise<string> =>
 /**
  * Files the agent touched — committed *or* left in the tree.
  *
- * Both halves are necessary. The Standing Orders tell agents "commit your
+ * Both halves are necessary. The Charter tell agents "commit your
  * result; uncommitted work does not exist", so a well-behaved agent leaves a
  * clean tree and a new commit — and a working-tree diff alone would report that
  * it did nothing. The first live session did exactly this: the agent wrote and
@@ -408,7 +408,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     const touched = await filesTouched(options.dir, beforeHead, beforeDirty, spawnFn);
 
     // Files the RECORD agent owns exclusively (POLITIK-ARCHITECTURE.md
-    // § File Sovereignty Rules). An actor writing to them is a Standing Orders
+    // § File Sovereignty Rules). An actor writing to them is a Charter
     // violation, and it must be recorded rather than silently tolerated —
     // a record an actor can write is not a record.
     //
@@ -436,7 +436,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       ? parseEntries(logAfter).length - parseEntries(log).length
       : 0;
     // The same rule for STATE.json: a committed CLI act may have moved it (a
-    // tally that deadlocks suspends the sitting), and the turn must not undo it.
+    // tally that deadlocks suspends the session), and the turn must not undo it.
     const stateAfterRaw = dirtyAfter.includes('STATE.json')
       ? null
       : await readIf(join(options.dir, 'STATE.json'));
@@ -444,18 +444,18 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       (stateAfterRaw === null ? null : parseState(stateAfterRaw)) ?? state;
 
     // An agent that hits a decision above its authority is told (composePrompt,
-    // Rules of the Floor) to file a Point of Order instead of proceeding. On a
+    // Rules of the Floor) to escalate instead of proceeding. On a
     // hosted session the point-of-order workflow catches the pushed file and
     // suspends; a local session has no such watcher, so the runner closes the
     // loop: a new file under escalations/ — a ruling excepted, since that is the
-    // owner's own reply — is an agent-filed Point of Order, and the sitting
+    // owner's own reply — is an agent-filed escalation, and the session
     // suspends pending a ruling exactly as the CLI `escalate` path does.
     const escalationFiles = touched.filter(
       (f) => f.startsWith('escalations/') && !f.slice('escalations/'.length).startsWith('ruling'),
     );
     // A protocol declaring no escalation (ADR-0006) has no mechanism to resolve a
-    // Point of Order, so an agent's escalation file is recorded but does not
-    // suspend — suspending would deadlock the sitting in a state it cannot lift.
+    // escalation, so an agent's escalation file is recorded but does not
+    // suspend — suspending would deadlock the session in a state it cannot lift.
     const escalationDisabled = charter.session.escalation === 'disabled';
     const agentEscalated = escalationFiles.length > 0 && !escalationDisabled;
     const escalationIgnored = escalationFiles.length > 0 && escalationDisabled;
@@ -485,17 +485,17 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
           : {}),
         ...(violations.length > 0
           ? {
-              'Standing Orders violation': `actor wrote to ${violations.join(', ')} — owned by RECORD`,
+              'Charter violation': `actor wrote to ${violations.join(', ')} — owned by RECORD`,
             }
           : {}),
         ...(agentEscalated
           ? {
-              'Point of Order': `actor filed ${escalationFiles.join(', ')} — the sitting is suspended pending an owner ruling`,
+              'escalation': `actor filed ${escalationFiles.join(', ')} — the session is suspended pending an owner ruling`,
             }
           : {}),
         ...(escalationIgnored
           ? {
-              'Point of Order': `actor filed ${escalationFiles.join(', ')} — ignored: this protocol declares no escalation`,
+              'escalation': `actor filed ${escalationFiles.join(', ')} — ignored: this protocol declares no escalation`,
             }
           : {}),
       },
@@ -510,9 +510,9 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     for (const fault of faultEntries) record = appendEntry(record, fault);
     record = appendEntry(record, entry);
 
-    // A breach suspends the sitting: logged immediately, escalated to the
+    // A breach suspends the session: logged immediately, escalated to the
     // Owner, paused pending a ruling (POLITIK-ARCHITECTURE.md § Hard
-    // Containment Rule). The Point of Order flow already does exactly that, so
+    // Containment Rule). The escalation flow already does exactly that, so
     // the breach reuses it rather than inventing a parallel path.
     if (!containment.contained) {
       record = appendEntry(
@@ -549,9 +549,9 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     // `present` counts actors eligible to vote — it was previously being
     // overwritten with the leftover broadcast slot count, which is a different
     // quantity entirely and made the figure meaningless.
-    // The sitting suspends on a containment breach or an agent-filed Point of
+    // The session suspends on a containment breach or an agent-filed Point of
     // Order — both pause pending an owner ruling, and both carry the same
-    // POINT_OF_ORDER cause. A breach names no escalation file; an agent's Point
+    // ESCALATION cause. A breach names no escalation file; an agent's Point
     // of Order does, so its path is recorded as the escalation reference.
     const suspend = !containment.contained || agentEscalated;
     // Built on the post-turn state, so a suspension or quorum change an act
@@ -563,7 +563,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       ...(suspend
         ? {
             suspension: {
-              cause: 'POINT_OF_ORDER' as const,
+              cause: 'ESCALATION' as const,
               since: options.now,
               record_ref: 'LOG.md',
               escalation_ref: agentEscalated ? (escalationFiles[0] ?? null) : null,
@@ -581,7 +581,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     if (!containment.contained) {
       return {
         ok: false,
-        reason: `containment breach — ${containment.breaches.map((b) => b.evidence).join(', ')}; the sitting is suspended pending an owner ruling`,
+        reason: `containment breach — ${containment.breaches.map((b) => b.evidence).join(', ')}; the session is suspended pending an owner ruling`,
         entry,
       };
     }

@@ -119,7 +119,7 @@ export type State = (typeof STATES)[number];
  *    quiet".
  */
 export const SUSPENSION_CAUSES = [
-  'POINT_OF_ORDER',
+  'ESCALATION',
   'OWNER_ORDER',
   'DISPUTED_EXIT',
   'MISCONDUCT',

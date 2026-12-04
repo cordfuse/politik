@@ -33,7 +33,7 @@ const SUSPENDED = createState({
   ...CONVENED,
   state: 'SUSPENDED',
   updated_at: '2026-04-08T14:00:00Z',
-  suspension: { cause: 'POINT_OF_ORDER', since: '2026-04-08T14:00:00Z', record_ref: null, escalation_ref: null },
+  suspension: { cause: 'ESCALATION', since: '2026-04-08T14:00:00Z', record_ref: null, escalation_ref: null },
 });
 
 const AT = '2026-04-08T15:00:00Z';
@@ -206,7 +206,7 @@ describe('EXIT', () => {
 
   it('records who declared the exit', () => {
     const result = exitActor(
-      { ...owner, subject: 'alpha', exit_type: 'EXIT_PROTOCOL', reason: 'violated Standing Orders' },
+      { ...owner, subject: 'alpha', exit_type: 'EXIT_PROTOCOL', reason: 'violated Charter' },
       seated(),
     );
     assert.match(result.entry.fields?.['Declared'] ?? '', /owner \(AUTHORITY\)/);
@@ -296,7 +296,7 @@ describe('disputed exit', () => {
       seated(),
     ).log;
 
-  it('suspends the sitting with cause DISPUTED_EXIT', () => {
+  it('suspends the session with cause DISPUTED_EXIT', () => {
     const result = disputeExit(AT, 'alpha', 'The violation is not in the record.', CONVENED, removed());
     assert.equal(result.state.suspension?.cause, 'DISPUTED_EXIT');
     assert.equal(result.entry.type, 'EXIT_DISPUTED');

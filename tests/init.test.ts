@@ -32,7 +32,7 @@ constituencies:
     slots: 2
 ---
 
-# Standing Orders
+# Charter
 
 Prose.
 `;
@@ -65,7 +65,7 @@ describe('session opening — success', () => {
   it('installs the owner notification workflow', () => {
     const workflow = files.get('.github/workflows/point-of-order.yml');
     assert.ok(workflow, 'point-of-order workflow missing');
-    assert.match(workflow, /name: Point of Order/);
+    assert.match(workflow, /name: escalation/);
     assert.match(workflow, /escalations\/\[0-9\]\*\.md/);
     assert.match(workflow, /secrets\.OWNER_EMAIL/);
   });
@@ -99,9 +99,9 @@ describe('session opening — success', () => {
     assert.ok(!/paths:\s*\n\s*- 'escalations\/\*/.test(wf));
   });
 
-  it('resumes only a Point of Order — never a misconduct or an owner order', () => {
+  it('resumes only an escalation — never a misconduct or an owner order', () => {
     const wf = files.get('.github/workflows/ruling.yml') ?? '';
-    assert.match(wf, /CAUSE" = "POINT_OF_ORDER"/);
+    assert.match(wf, /CAUSE" = "ESCALATION"/);
   });
 
   it('generates scheduled workflow YAML that parses', () => {

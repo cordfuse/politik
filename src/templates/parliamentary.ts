@@ -63,7 +63,7 @@ inherits_from: ${inherits === null ? 'null' : inherits}
 
 session:
   quorum: ${quorum}                      # minimum actors for a valid vote
-  escalation: ${escalation}            # 'disabled' = no Point of Order (ADR-0006)
+  escalation: ${escalation}            # 'disabled' = no escalation (ADR-0006)
   heartbeat_timeout_hours: 4     # no record commit in this window => STALE
   deadline: null                 # ISO-8601 wall-clock ceiling, or null
   merge_strategy: merge_commit   # squash is invalid under record_mode: distributed
@@ -132,7 +132,7 @@ constituencies:
     auto_demotion: false
 ---
 
-# Standing Orders
+# Charter
 
 The prose below is read by actors, not parsed by the engine. Everything the
 engine enforces is in the frontmatter above.
@@ -141,7 +141,7 @@ engine enforces is in the frontmatter above.
 
 This Parliament sits to deliver the business set out in the Order Paper. The
 Owner is constitutionally present, not operationally present: they drop the
-Opening, rule on Points of Order, and close. They do not do the work.
+Opening, rule on escalations, and close. They do not do the work.
 
 ## 2. Motions
 
@@ -154,13 +154,13 @@ first line.
 A Motion carries when it satisfies quorum and no Veto stands. A vote is a
 review. Abstention is not a vote and does not count toward quorum.
 
-## 4. Points of Order
+## 4. escalations
 
-Any actor may raise a Point of Order when the correct action requires a
-judgement the Charter does not settle. The sitting suspends. The owner rules;
+Any actor may raise an escalation when the correct action requires a
+judgement the Charter does not settle. The session suspends. The owner rules;
 the ruling is committed and permanent.
 
-Do not proceed on a question you cannot resolve. Raising a Point of Order is
+Do not proceed on a question you cannot resolve. Raising an escalation is
 always in order; guessing is not.
 
 ## 5. The record
@@ -170,7 +170,7 @@ their own. Work that is not committed did not happen.
 
 ## 6. Conduct
 
-Debate the Motion, not the Member. Bad-faith escalation — a Point of Order
+Debate the Motion, not the Member. Bad-faith escalation — an escalation
 citing a violation that does not appear in the record — is itself a Standing
 Orders violation.
 `;
@@ -201,8 +201,8 @@ code.
 
 **Duties**
 
-- Drop the Opening and define the Standing Orders
-- Rule on Points of Order; the ruling is committed and permanent
+- Drop the Opening and define the Charter
+- Rule on escalations; the ruling is committed and permanent
 - Grant Enactment to carried Motions
 - Close the Parliament
 
@@ -240,7 +240,7 @@ out the business on the Order Paper, and vote in votes.
 
 - Table Motions and see them through vote
 - Review Motions tabled by others in good faith
-- Raise a Point of Order rather than act beyond your verbs
+- Raise an escalation rather than act beyond your verbs
 
 **Verbs:** READ, WRITE, VOTE, ESCALATE, SPAWN. Not ENACT — the vote
 decides, the owner enacts.`,
@@ -266,7 +266,7 @@ evidence.
 
 The Gallery sees everything and changes nothing. Useful for auditors, for
 humans following a session they do not participate in, and for agents gathering
-context for a later sitting.
+context for a later session.
 
 A Charter may grant a specific Gallery member the right to file a
 MISCONDUCT escalation. That is the one exception to "no floor
@@ -297,7 +297,7 @@ ${role.body}
  * once and rendered under each protocol's term.
  */
 const CANON_ROLE_BODY: Readonly<Record<Role, string>> = {
-  AUTHORITY: `The constitutional authority of this session — **always human**. The Charter cannot declare a machine here, and one that does fails session opening validation. Present, not operational: defines the Standing Orders, rules on escalations, grants Enactment to carried Motions, and closes the session. Does not do the substantive work.
+  AUTHORITY: `The constitutional authority of this session — **always human**. The Charter cannot declare a machine here, and one that does fails session opening validation. Present, not operational: defines the Charter, rules on escalations, grants Enactment to carried Motions, and closes the session. Does not do the substantive work.
 
 **Verbs:** all, including ENACT, VETO, PROMOTE, DEMOTE, HIRE, FIRE, EXPEL, SUSPEND, DISSOLVE.
 
@@ -305,10 +305,10 @@ const CANON_ROLE_BODY: Readonly<Record<Role, string>> = {
   DELEGATE: `A pre-delegated proxy for the authority — human or machine. Acts with the authority the Charter grants, and only there. May formally challenge an AUTHORITY action (\`politik challenge\`): the dissent is recorded and attributable, though the authority still prevails — which is what makes bad faith visible.
 
 **Verbs:** as granted by the Charter; typically all but DISSOLVE.`,
-  OPERATOR: `Elevated trust, broad portfolio — human or machine. Does the substantive work of the session: tables business, carries out the Order Paper, and votes in votes. Raise a Point of Order rather than act beyond your verbs.
+  OPERATOR: `Elevated trust, broad portfolio — human or machine. Does the substantive work of the session: tables business, carries out the Order Paper, and votes in votes. Raise an escalation rather than act beyond your verbs.
 
 **Verbs:** READ, WRITE, VOTE, ESCALATE, SPAWN. Not ENACT — the vote decides, the authority enacts.`,
-  MEMBER: `The base participant — human or machine. Votes and speaks; does not table business unless the Charter grants it. Raise a Point of Order rather than act beyond your verbs.
+  MEMBER: `The base participant — human or machine. Votes and speaks; does not table business unless the Charter grants it. Raise an escalation rather than act beyond your verbs.
 
 **Verbs:** READ, VOTE, ESCALATE.`,
   OBSERVER: `Present but non-voting — human or machine. Reads the record and follows the proceeding; does not vote or table business.
@@ -366,7 +366,7 @@ export const LABEL_TAXONOMY: readonly LabelSpec[] = Object.freeze([
   { name: 'motion', color: '0E8A16', description: 'MOTION — tabled business' },
   { name: 'vote', color: '1D76DB', description: 'BALLOT — a vote is opened' },
   { name: 'point-of-order', color: 'B60205', description: 'ESCALATION — awaiting an owner ruling' },
-  { name: 'ruling', color: '5319E7', description: 'An owner ruling on a Point of Order' },
+  { name: 'ruling', color: '5319E7', description: 'An owner ruling on an escalation' },
   { name: 'constitutional-misconduct', color: '000000', description: 'SUSPENSION — cause MISCONDUCT; external review required' },
   { name: 'fault', color: 'D93F0B', description: 'SESSION_FAULT — an action failed' },
   { name: 'fault-critical', color: '990000', description: 'SESSION_FAULT_CRITICAL — irrecoverable' },
@@ -381,7 +381,7 @@ export const LABEL_TAXONOMY: readonly LabelSpec[] = Object.freeze([
 /**
  * Order Paper — the business before the House, as a GitHub Projects board.
  *
- * A Milestone is a sitting: the business intended for one continuous stretch of
+ * A Milestone is a session: the business intended for one continuous stretch of
  * the proceeding. Closing the Milestone is part of closing.
  */
 export const orderPaperTemplate = (protocol: Protocol): string => {
@@ -403,9 +403,9 @@ protocol's vocabulary.
 | Awaiting Enactment | carried, not yet enacted | ENACT pending |
 | Enacted | ENACT | enacted |
 | Withdrawn | closed without enactment | — |
-| Point of Order | ESCALATION — suspended pending a ruling | ${escalation} |
+| escalation | ESCALATION — suspended pending a ruling | ${escalation} |
 
-A **Milestone** is a sitting; its closure is part of closing, and the
+A **Milestone** is a session; its closure is part of closing, and the
 closing flow surfaces the milestone id for the caller to close.
 
 ## Business
@@ -438,7 +438,7 @@ every governance act is one commit.
 This session runs the **${protocol}** protocol. Drive it with the \`politik\` CLI
 (\`npm i -g @cordfuse/politik\`, or \`npx @cordfuse/politik\`). Never hand-edit
 \`LOG.md\` or \`STATE.json\` — the record owns them; editing outside the CLI is a
-Standing Orders violation and corrupts the record.
+Charter violation and corrupts the record.
 
 ## Read the state before acting
 
@@ -451,7 +451,7 @@ politik log     # the record, in this protocol's own vocabulary
 
 \`\`\`sh
 politik vote open  --motion <id> --actor <you> --role AUTHORITY          # put a question
-politik vote cast   --motion <id> --actor <a> --role MEMBER --vote AYE|NO|ABSTAIN
+politik vote cast   --motion <id> --actor <a> --role MEMBER --vote YES|NO|ABSTAIN
 politik vote tally  --motion <id>                                        # decide it
 politik enact          --motion <id> --actor <you> --role AUTHORITY         # enact a carried motion
 \`\`\`
@@ -463,7 +463,7 @@ politik run --agent claude-code --actor <a> --role OPERATOR --task "..."
 \`\`\`
 
 More verbs: \`actor hire|promote|demote|exit|dispute|reinstate\`, \`escalate\` /
-\`rule\` (Points of Order), \`misconduct\`, \`conflict\`, \`challenge\`, \`pair\` / \`match\`
+\`rule\` (escalations), \`misconduct\`, \`conflict\`, \`challenge\`, \`pair\` / \`match\`
 (tournaments), \`close\` (seal the session). \`politik --help\` lists everything,
 and the CLI's own errors name the flags each command needs.
 
@@ -548,7 +548,7 @@ them through first-time setup as a conversation.
    This replaces this file with the protocol's own guide; it lists what it
    replaced.
 4. **Edit the Charter together.** Show the owner \`CHARTER.md\`, explain each
-   Standing Order in plain words, and make the edits they ask for. Leave
+   Charter rule in plain words, and make the edits they ask for. Leave
    \`owner_confirmation: required\` as is unless they explicitly want it off and
    understand that it removes their confirmation step.
 5. **Convene:** \`politik init --charter CHARTER.md --owner <their handle>\`. This is

@@ -232,7 +232,7 @@ export const lastSnapshot = (log: string): string | null => {
  * Resume a stale proceeding.
  *
  * Only STALE resumes this way. A SUSPENDED session was stopped by a decision —
- * a Point of Order, an owner order, a misconduct — and each of
+ * an escalation, an owner order, a misconduct — and each of
  * those has its own resolution path. Letting `resume` lift them would route
  * around the governance that stopped the session in the first place, which is
  * the single most dangerous shortcut this codebase could offer.
@@ -261,7 +261,7 @@ export const resume = (
     actor,
     role: 'AUTHORITY',
     fields: {
-      'Session status': 'CONVENED — the sitting resumes',
+      'Session status': 'CONVENED — the session resumes',
       'Resumed from': lastSnapshot(log) === null ? 'the record' : 'the last STATE_SNAPSHOT',
     },
     body: 'Agents are stateless; the record is the context. Committed work stands.',

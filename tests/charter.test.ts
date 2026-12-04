@@ -55,7 +55,7 @@ constituencies:
     mandate_alignment: null
 ---
 
-# Standing Orders
+# Charter
 
 Human-readable prose. Not parsed by the engine.
 `;
@@ -75,7 +75,7 @@ describe('frontmatter', () => {
     const split = splitFrontmatter(REFERENCE);
     assert.ok(split);
     assert.match(split.yaml, /charter_version/);
-    assert.match(split.body, /^# Standing Orders/);
+    assert.match(split.body, /^# Charter/);
   });
 
   it('rejects a document with no frontmatter (rule 1)', () => {

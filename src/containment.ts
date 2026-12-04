@@ -4,7 +4,7 @@
  * POLITIK-ARCHITECTURE.md § Hard Containment Rule:
  *
  *     Agents MAY NEVER traverse above CWD.
- *     Reading ../anything = Standing Orders violation
+ *     Reading ../anything = Charter violation
  *     Logged to record immediately
  *     Escalated to Owner automatically
  *     Session paused pending ruling
@@ -132,7 +132,7 @@ export const checkContainment = (
  * Record a containment breach.
  *
  * The spec is unambiguous about the consequence: logged immediately, escalated
- * to the owner, session paused pending a ruling. That is the Point of Order
+ * to the owner, session paused pending a ruling. That is the escalation
  * flow, so the breach reuses it rather than inventing a parallel path — the
  * Owner rules, and `politik rule` resumes.
  */
@@ -153,6 +153,6 @@ export const breachEntry = (
     Note: 'detection, not prevention — a spawned process runs with the operating system\'s permissions',
   },
   body:
-    'An actor reached above the session directory. Standing Orders forbid it. ' +
-    'The sitting is suspended until the owner rules.',
+    'An actor reached above the session directory. Charter forbid it. ' +
+    'The session is suspended until the owner rules.',
 });

@@ -129,11 +129,11 @@ describe('prompt injection format', () => {
     assert.match(prompt, /Verbs granted to your role: READ, WRITE, VOTE/);
   });
 
-  it('routes an ungranted action to a Point of Order rather than to refusal', () => {
-    assert.match(prompt, /file a Point of Order/);
+  it('routes an ungranted action to an escalation rather than to refusal', () => {
+    assert.match(prompt, /escalate/);
   });
 
-  it('carries the Standing Orders', () => {
+  it('carries the Charter', () => {
     assert.match(prompt, /Destructive migrations require a vote/);
   });
 

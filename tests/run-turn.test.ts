@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 const BIN = fileURLToPath(new URL('../bin/politik.js', import.meta.url));
 
 // The shim commits its work, so a well-behaved turn leaves a clean tree — the
-// same contract the Standing Orders put on a real agent.
+// same contract the Charter put on a real agent.
 const SHIM = `#!/usr/bin/env bash
 mkdir -p motions
 printf '# Motion: adopt the coding standard\\n' > motions/adopt-standard.md

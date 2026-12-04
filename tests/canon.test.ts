@@ -54,7 +54,7 @@ describe('ADR conformance', () => {
 
   it('carries exactly the ADR-0003 suspension causes', () => {
     assert.deepEqual([...SUSPENSION_CAUSES], [
-      'POINT_OF_ORDER',
+      'ESCALATION',
       'OWNER_ORDER',
       'DISPUTED_EXIT',
       'MISCONDUCT',

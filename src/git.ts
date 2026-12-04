@@ -1,7 +1,7 @@
 /**
  * Committing the record.
  *
- * The record is the session, and this framework's own Standing Orders tell
+ * The record is the session, and this framework's own Charter tell
  * every actor "commit your result; uncommitted work does not exist". That rule
  * binds the engine too: a governance act written to a file but never committed
  * has, by the framework's own definition, not happened.

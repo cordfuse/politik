@@ -75,7 +75,7 @@ describe('refusals', () => {
       const state = JSON.parse(readFileSync(join(dir, 'STATE.json'), 'utf8')) as Record<string, unknown>;
       state['state'] = 'SUSPENDED';
       state['suspension'] = {
-        cause: 'POINT_OF_ORDER',
+        cause: 'ESCALATION',
         since: NOW,
         record_ref: null,
         escalation_ref: null,
@@ -92,7 +92,7 @@ describe('refusals', () => {
       });
       assert.ok(!outcome.ok);
       assert.match(outcome.reason, /SUSPENDED/);
-      assert.match(outcome.reason, /POINT_OF_ORDER/);
+      assert.match(outcome.reason, /ESCALATION/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -273,10 +273,10 @@ describe('turn recording', () => {
   });
 });
 
-describe('an agent-filed Point of Order suspends the sitting', () => {
+describe('an agent-filed escalation suspends the session', () => {
   /**
    * A spawn double where the agent, rather than acting beyond its authority,
-   * files a Point of Order — a new file under escalations/. git reports it as a
+   * files an escalation — a new file under escalations/. git reports it as a
    * newly-dirty file once the agent has run.
    */
   // A factory: each test needs a fresh closure, or the agentRan flag leaks
@@ -303,7 +303,7 @@ describe('an agent-filed Point of Order suspends the sitting', () => {
         } else if (command === 'git') output = '';
         else {
           agentRan = true;
-          output = 'This decision is above my authority; I am filing a Point of Order.';
+          output = 'This decision is above my authority; I am filing an escalation.';
         }
         for (const fn of stdoutListeners) fn(Buffer.from(output));
         for (const fn of listeners['close'] ?? []) fn(0);
@@ -312,7 +312,7 @@ describe('an agent-filed Point of Order suspends the sitting', () => {
     }) as never;
   };
 
-  it('suspends the session and records the Point of Order', async () => {
+  it('suspends the session and records the escalation', async () => {
     const dir = await session();
     try {
       const outcome = await runTurn({
@@ -326,15 +326,15 @@ describe('an agent-filed Point of Order suspends the sitting', () => {
       });
 
       assert.ok(outcome.ok, `turn should complete: ${JSON.stringify(outcome)}`);
-      assert.equal(outcome.suspended, true, 'the sitting must suspend on an agent Point of Order');
+      assert.equal(outcome.suspended, true, 'the session must suspend on an agent escalation');
 
       const state = parseState(readFileSync(join(dir, 'STATE.json'), 'utf8'));
       assert.equal(state?.state, 'SUSPENDED');
-      assert.equal(state?.suspension?.cause, 'POINT_OF_ORDER');
+      assert.equal(state?.suspension?.cause, 'ESCALATION');
       assert.equal(state?.suspension?.escalation_ref, 'escalations/POINT-OF-ORDER-001.md');
 
       const last = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8')).at(-1);
-      assert.match(last?.fields['Point of Order'] ?? '', /POINT-OF-ORDER-001\.md/);
+      assert.match(last?.fields['escalation'] ?? '', /POINT-OF-ORDER-001\.md/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -358,7 +358,7 @@ describe('an agent-filed Point of Order suspends the sitting', () => {
   it('does NOT suspend on an agent escalation when the protocol declares no escalation (ADR-0006)', async () => {
     const dir = await session();
     try {
-      // A Darwinist charter: no escalation. An agent Point of Order is recorded
+      // A Darwinist charter: no escalation. An agent escalation is recorded
       // but must not suspend — there would be no mechanism to lift it.
       const charter = readFileSync(join(dir, 'CHARTER.md'), 'utf8').replace(
         'escalation: enabled',
@@ -380,7 +380,7 @@ describe('an agent-filed Point of Order suspends the sitting', () => {
       assert.notEqual(outcome.suspended, true, 'a no-escalation protocol must not suspend');
       assert.equal(parseState(readFileSync(join(dir, 'STATE.json'), 'utf8'))?.state, 'CONVENED');
       const last = parseEntries(readFileSync(join(dir, 'LOG.md'), 'utf8')).at(-1);
-      assert.match(last?.fields['Point of Order'] ?? '', /ignored: this protocol declares no escalation/);
+      assert.match(last?.fields['escalation'] ?? '', /ignored: this protocol declares no escalation/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -430,7 +430,7 @@ describe('acts recorded during a turn survive it', () => {
   };
 
   const vote = (at: string, actor: string, motion: string): string =>
-    `\n## ${at} — VOTE_CAST\n\n**Actor:** ${actor} (OPERATOR)\n**Motion:** ${motion}\n**Vote:** AYE\n`;
+    `\n## ${at} — VOTE_CAST\n\n**Actor:** ${actor} (OPERATOR)\n**Motion:** ${motion}\n**Vote:** YES\n`;
 
   it('keeps a vote the agent cast through the CLI, and does not call it a violation', async () => {
     const dir = await session();
@@ -452,7 +452,7 @@ describe('acts recorded during a turn survive it', () => {
       assert.ok(entries.some((e) => e.type === 'VOTE_CAST'), 'the vote cast during the turn must survive');
       const last = entries.at(-1);
       assert.equal(last?.type, 'MOTION_TABLED');
-      assert.equal(last?.fields['Standing Orders violation'], undefined);
+      assert.equal(last?.fields['Charter violation'], undefined);
       assert.match(last?.fields['Acts during turn'] ?? '', /^1 recorded/);
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -510,7 +510,7 @@ describe('acts recorded during a turn survive it', () => {
       assert.ok(after.startsWith(before), 'the pre-turn record must be restored, not the edit');
       assert.ok(!after.includes('nothing happened here'));
       const last = parseEntries(after).at(-1);
-      assert.match(last?.fields['Standing Orders violation'] ?? '', /LOG\.md/);
+      assert.match(last?.fields['Charter violation'] ?? '', /LOG\.md/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

@@ -54,7 +54,7 @@ export interface Protocol {
   readonly no_escalation: boolean;
   /** True for Ephemeral — no RECORD by design. */
   readonly no_record: boolean;
-  /** True when Standing Orders cannot be amended mid-session. */
+  /** True when Charter cannot be amended mid-session. */
   readonly immutable_charter: boolean;
   /**
    * Protocol override points (ADR-0007), declared so a Charter can inherit them.
@@ -226,7 +226,7 @@ export const term = (protocol: Protocol, canon: Primitive | Verb | string): stri
 /**
  * Does this protocol permit escalation?
  *
- * Darwinist and Authoritarian protocols set `no_escalation`. A Point of Order
+ * Darwinist and Authoritarian protocols set `no_escalation`. An escalation
  * filed under one of those is not a governance event — it is a category error,
  * and the engine must refuse it rather than suspend a session that has no
  * appeal mechanism to resume from.

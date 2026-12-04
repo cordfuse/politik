@@ -100,7 +100,7 @@ const log = (dir: string): Promise<string> => readFile(join(dir, 'LOG.md'), 'utf
 const call = (dir: string, motion = 'm1') =>
   runBin(['vote', 'open', '--dir', dir, '--motion', motion, '--actor', 'steve', '--role', 'AUTHORITY']);
 const vote = (dir: string, actor: string, motion = 'm1') =>
-  runBin(['vote', 'cast', '--dir', dir, '--motion', motion, '--actor', actor, '--role', 'MEMBER', '--vote', 'AYE']);
+  runBin(['vote', 'cast', '--dir', dir, '--motion', motion, '--actor', actor, '--role', 'MEMBER', '--vote', 'YES']);
 
 describe('configuring and joining (ADR-0011 §1)', () => {
   it('init --remote publishes; join clones, checks the seals and turns on sync', async () => {
@@ -186,7 +186,7 @@ describe('sync on every act (ADR-0011 §2)', () => {
         '#!/bin/sh',
         `if [ ! -e '${marker}' ]; then`,
         `  touch '${marker}'`,
-        `  node '${BIN}' vote cast --dir '${a}' --motion m1 --actor bo --role MEMBER --vote AYE >/dev/null 2>&1`,
+        `  node '${BIN}' vote cast --dir '${a}' --motion m1 --actor bo --role MEMBER --vote YES >/dev/null 2>&1`,
         'fi',
         'exit 0',
         '',
@@ -301,7 +301,7 @@ describe('signed confirmations (ADR-0011 §5)', () => {
       assert.equal((await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir])).code, 0);
       for (const args of [
         ['vote', 'open', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'],
-        ['vote', 'cast', '--dir', dir, '--motion', 'm1', '--actor', 'ada', '--role', 'MEMBER', '--vote', 'AYE'],
+        ['vote', 'cast', '--dir', dir, '--motion', 'm1', '--actor', 'ada', '--role', 'MEMBER', '--vote', 'YES'],
         ['vote', 'tally', '--dir', dir, '--motion', 'm1'],
       ]) assert.equal((await runBin(args)).code, 0);
       await runBin(['enact', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);

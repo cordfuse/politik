@@ -31,7 +31,7 @@ const SUSPENDED = createState({
   state: 'SUSPENDED',
   updated_at: '2026-04-08T14:00:00Z',
   suspension: {
-    cause: 'POINT_OF_ORDER',
+    cause: 'ESCALATION',
     since: '2026-04-08T14:00:00Z',
     record_ref: null,
     escalation_ref: null,
@@ -51,7 +51,7 @@ const withCall = (log: string, motion = 'motion-001'): string =>
 
 /** Cast a run of votes onto a record, calling the vote first. */
 const withVotes = (
-  votes: readonly { actor: string; vote: 'AYE' | 'NO' | 'ABSTAIN' }[],
+  votes: readonly { actor: string; vote: 'YES' | 'NO' | 'ABSTAIN' }[],
   motion = 'motion-001',
 ): string =>
   votes.reduce(
@@ -94,15 +94,15 @@ describe('calling a vote', () => {
 
 describe('casting votes', () => {
   it('records a vote against the Motion', () => {
-    const log = withVotes([{ actor: 'alpha', vote: 'AYE' }]);
+    const log = withVotes([{ actor: 'alpha', vote: 'YES' }]);
     const votes = votesFor(log, 'motion-001');
     assert.equal(votes.length, 1);
-    assert.equal(votes[0]?.vote, 'AYE');
+    assert.equal(votes[0]?.vote, 'YES');
     assert.equal(votes[0]?.actor, 'alpha');
   });
 
   it('scopes votes to their Motion', () => {
-    let log = withVotes([{ actor: 'alpha', vote: 'AYE' }]);
+    let log = withVotes([{ actor: 'alpha', vote: 'YES' }]);
     log = withCall(log, 'motion-002');
     log = castVote(
       { motion: 'motion-002', at: AT, actor: 'alpha', role: 'OPERATOR', vote: 'NO', state: CONVENED },
@@ -113,14 +113,14 @@ describe('casting votes', () => {
   });
 
   it('refuses a second vote from the same actor', () => {
-    const log = withVotes([{ actor: 'alpha', vote: 'AYE' }]);
+    const log = withVotes([{ actor: 'alpha', vote: 'YES' }]);
     assert.throws(
       () =>
         castVote(
           { motion: 'motion-001', at: AT, actor: 'alpha', role: 'OPERATOR', vote: 'NO', state: CONVENED },
           log,
         ),
-      /already voted AYE/,
+      /already voted YES/,
     );
   });
 
@@ -128,7 +128,7 @@ describe('casting votes', () => {
     assert.throws(
       () =>
         castVote(
-          { motion: 'm', at: AT, actor: 'gallery', role: 'OBSERVER', vote: 'AYE', state: CONVENED },
+          { motion: 'm', at: AT, actor: 'gallery', role: 'OBSERVER', vote: 'YES', state: CONVENED },
           BASE,
         ),
       /no floor rights/,
@@ -139,7 +139,7 @@ describe('casting votes', () => {
     assert.throws(
       () =>
         castVote(
-          { motion: 'm', at: AT, actor: 'a', role: 'OPERATOR', vote: 'AYE', state: SUSPENDED },
+          { motion: 'm', at: AT, actor: 'a', role: 'OPERATOR', vote: 'YES', state: SUSPENDED },
           BASE,
         ),
       BallotError,
@@ -150,18 +150,18 @@ describe('casting votes', () => {
 describe('tallying', () => {
   it('carries on a majority with quorum', () => {
     const outcome = tallyBallot(
-      withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]),
+      withVotes([{ actor: 'a', vote: 'YES' }, { actor: 'b', vote: 'YES' }]),
       'motion-001',
       2,
     );
     assert.ok(outcome.carried);
-    assert.equal(outcome.ayes, 2);
+    assert.equal(outcome.yes, 2);
     assert.match(outcome.reason, /carried 2 to 0/);
   });
 
   it('rejects on a minority', () => {
     const outcome = tallyBallot(
-      withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'NO' }, { actor: 'c', vote: 'NO' }]),
+      withVotes([{ actor: 'a', vote: 'YES' }, { actor: 'b', vote: 'NO' }, { actor: 'c', vote: 'NO' }]),
       'motion-001',
       2,
     );
@@ -171,7 +171,7 @@ describe('tallying', () => {
 
   it('does not carry a tie — no majority is a DEADLOCK, not a pass', () => {
     const outcome = tallyBallot(
-      withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'NO' }]),
+      withVotes([{ actor: 'a', vote: 'YES' }, { actor: 'b', vote: 'NO' }]),
       'motion-001',
       2,
     );
@@ -181,7 +181,7 @@ describe('tallying', () => {
 
   it('excludes abstentions from quorum', () => {
     const outcome = tallyBallot(
-      withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'ABSTAIN' }]),
+      withVotes([{ actor: 'a', vote: 'YES' }, { actor: 'b', vote: 'ABSTAIN' }]),
       'motion-001',
       2,
     );
@@ -198,7 +198,7 @@ describe('tallying', () => {
 
   it('carries under an acknowledged degraded quorum', () => {
     const outcome = tallyBallot(
-      withVotes([{ actor: 'a', vote: 'AYE' }]),
+      withVotes([{ actor: 'a', vote: 'YES' }]),
       'motion-001',
       2,
       { enabled: true, reason: 'second Minister unavailable', acknowledged_by: 'AUTHORITY' },
@@ -209,7 +209,7 @@ describe('tallying', () => {
 
   it('records the quorum threshold in force, not merely that it was met', () => {
     const outcome = tallyBallot(
-      withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]),
+      withVotes([{ actor: 'a', vote: 'YES' }, { actor: 'b', vote: 'YES' }]),
       'motion-001',
       2,
     );
@@ -221,7 +221,7 @@ describe('tallying', () => {
   });
 
   it('records the threshold even when quorum failed', () => {
-    const outcome = tallyBallot(withVotes([{ actor: 'a', vote: 'AYE' }]), 'motion-001', 3);
+    const outcome = tallyBallot(withVotes([{ actor: 'a', vote: 'YES' }]), 'motion-001', 3);
     assert.equal(outcome.quorum_required, 3);
     const result = recordOutcome(outcome, AT, 'owner', 'AUTHORITY', BASE);
     assert.equal(result.entry.fields?.['Quorum'], 'NOT MET (3 required)');
@@ -229,20 +229,20 @@ describe('tallying', () => {
 
   it('records the outcome as a typed entry', () => {
     const outcome = tallyBallot(
-      withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]),
+      withVotes([{ actor: 'a', vote: 'YES' }, { actor: 'b', vote: 'YES' }]),
       'motion-001',
       2,
     );
     const result = recordOutcome(outcome, AT, 'owner', 'AUTHORITY', BASE);
     assert.equal(result.entry.type, 'MOTION_CARRIED');
-    assert.equal(result.entry.fields?.['Ayes'], '2');
+    assert.equal(result.entry.fields?.['Yes'], '2');
   });
 });
 
 describe('Enactment — the vote decides, the enactment enacts', () => {
   const carried = () =>
     tallyBallot(
-      withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]),
+      withVotes([{ actor: 'a', vote: 'YES' }, { actor: 'b', vote: 'YES' }]),
       'motion-001',
       2,
     );
@@ -335,7 +335,7 @@ describe('Enactment — the vote decides, the enactment enacts', () => {
 describe('deadlock suspends rather than silently passing', () => {
   const tied = () =>
     tallyBallot(
-      withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'NO' }]),
+      withVotes([{ actor: 'a', vote: 'YES' }, { actor: 'b', vote: 'NO' }]),
       'motion-001',
       2,
     );
@@ -353,7 +353,7 @@ describe('deadlock suspends rather than silently passing', () => {
 
   it('refuses when the vote actually decided something', () => {
     const carried = tallyBallot(
-      withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]),
+      withVotes([{ actor: 'a', vote: 'YES' }, { actor: 'b', vote: 'YES' }]),
       'motion-001',
       2,
     );
@@ -362,16 +362,16 @@ describe('deadlock suspends rather than silently passing', () => {
 
   describe('AUTHORITY breaks it with a casting vote', () => {
     const deadlockState = suspendForDeadlock(tied(), AT, CONVENED, BASE).state;
-    const votes = withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'NO' }]);
+    const votes = withVotes([{ actor: 'a', vote: 'YES' }, { actor: 'b', vote: 'NO' }]);
 
-    it('carry casts an AYE, decides the Motion, and resumes', () => {
+    it('carry casts an YES, decides the Motion, and resumes', () => {
       const r = breakDeadlock('motion-001', 'carry', AT, 'owner', deadlockState, votes, 2);
       assert.equal(r.outcome.carried, true);
       assert.equal(r.state.state, 'CONVENED');
       assert.equal(r.state.suspension, null);
       // the casting vote is recorded, then the outcome it produces
       assert.equal(r.entries[0]?.type, 'VOTE_CAST');
-      assert.equal(r.entries[0]?.fields?.['Vote'], 'AYE');
+      assert.equal(r.entries[0]?.fields?.['Vote'], 'YES');
       assert.equal(r.entries[1]?.type, 'MOTION_CARRIED');
     });
 
@@ -393,7 +393,7 @@ describe('a vote requires a vote to have been called', () => {
     assert.throws(
       () =>
         castVote(
-          { motion: 'never-called', at: AT, actor: 'a', role: 'OPERATOR', vote: 'AYE', state: CONVENED },
+          { motion: 'never-called', at: AT, actor: 'a', role: 'OPERATOR', vote: 'YES', state: CONVENED },
           BASE,
         ),
       (error: unknown) =>
@@ -405,7 +405,7 @@ describe('a vote requires a vote to have been called', () => {
   it('accepts the vote once the vote is opened', () => {
     const log = withCall(BASE, 'real-motion');
     const result = castVote(
-      { motion: 'real-motion', at: AT, actor: 'a', role: 'OPERATOR', vote: 'AYE', state: CONVENED },
+      { motion: 'real-motion', at: AT, actor: 'a', role: 'OPERATOR', vote: 'YES', state: CONVENED },
       log,
     );
     assert.equal(result.entry.type, 'VOTE_CAST');
@@ -416,7 +416,7 @@ describe('exit: elimination culls the losing side (ADR-0007)', () => {
   const owner = { at: AT, actor: 'owner', role: 'AUTHORITY' as const, state: CONVENED };
   const seated = (...names: string[]) =>
     names.reduce((h, n) => hire({ ...owner, subject: n, seat: 'MEMBER', reason: 'seated' }, h).log, BASE);
-  const ballot = (base: string, votes: readonly { actor: string; vote: 'AYE' | 'NO' | 'ABSTAIN' }[]) => {
+  const ballot = (base: string, votes: readonly { actor: string; vote: 'YES' | 'NO' | 'ABSTAIN' }[]) => {
     let h = withCall(base, 'm');
     for (const v of votes) {
       h = castVote({ motion: 'm', at: AT, actor: v.actor, role: 'MEMBER', vote: v.vote, state: CONVENED }, h).log;
@@ -426,7 +426,7 @@ describe('exit: elimination culls the losing side (ADR-0007)', () => {
 
   it('culls the seated minority when the Motion carries', () => {
     const h = ballot(seated('alpha', 'bravo', 'charlie'), [
-      { actor: 'alpha', vote: 'AYE' }, { actor: 'bravo', vote: 'AYE' }, { actor: 'charlie', vote: 'NO' },
+      { actor: 'alpha', vote: 'YES' }, { actor: 'bravo', vote: 'YES' }, { actor: 'charlie', vote: 'NO' },
     ]);
     const exits = cull(h, 'm', 'elimination', AT);
     assert.equal(exits.length, 1);
@@ -434,45 +434,45 @@ describe('exit: elimination culls the losing side (ADR-0007)', () => {
     assert.equal(exits[0]!.fields?.['Exit type'], 'EXIT_DARWINIST');
   });
 
-  it('culls the AYE side when the Motion is rejected', () => {
+  it('culls the YES side when the Motion is rejected', () => {
     const h = ballot(seated('alpha', 'bravo', 'charlie'), [
-      { actor: 'alpha', vote: 'AYE' }, { actor: 'bravo', vote: 'NO' }, { actor: 'charlie', vote: 'NO' },
+      { actor: 'alpha', vote: 'YES' }, { actor: 'bravo', vote: 'NO' }, { actor: 'charlie', vote: 'NO' },
     ]);
     assert.deepEqual(cull(h, 'm', 'elimination', AT).map((e) => e.fields?.['Actor affected']), ['alpha']);
   });
 
   it('culls no one on a tie', () => {
-    const h = ballot(seated('alpha', 'bravo'), [{ actor: 'alpha', vote: 'AYE' }, { actor: 'bravo', vote: 'NO' }]);
+    const h = ballot(seated('alpha', 'bravo'), [{ actor: 'alpha', vote: 'YES' }, { actor: 'bravo', vote: 'NO' }]);
     assert.deepEqual(cull(h, 'm', 'elimination', AT), []);
   });
 
   it('spares abstainers — they took no side', () => {
     const h = ballot(seated('alpha', 'bravo', 'charlie'), [
-      { actor: 'alpha', vote: 'AYE' }, { actor: 'bravo', vote: 'AYE' }, { actor: 'charlie', vote: 'ABSTAIN' },
+      { actor: 'alpha', vote: 'YES' }, { actor: 'bravo', vote: 'YES' }, { actor: 'charlie', vote: 'ABSTAIN' },
     ]);
     assert.deepEqual(cull(h, 'm', 'elimination', AT), []);
   });
 
   it('does nothing under the default vote policy', () => {
     const h = ballot(seated('alpha', 'bravo', 'charlie'), [
-      { actor: 'alpha', vote: 'AYE' }, { actor: 'bravo', vote: 'AYE' }, { actor: 'charlie', vote: 'NO' },
+      { actor: 'alpha', vote: 'YES' }, { actor: 'bravo', vote: 'YES' }, { actor: 'charlie', vote: 'NO' },
     ]);
     assert.deepEqual(cull(h, 'm', 'vote', AT), []);
   });
 
   it('does not cull an unseated loser — only seated actors can be eliminated', () => {
     const h = ballot(seated('alpha', 'bravo'), [
-      { actor: 'alpha', vote: 'AYE' }, { actor: 'bravo', vote: 'AYE' }, { actor: 'charlie', vote: 'NO' },
+      { actor: 'alpha', vote: 'YES' }, { actor: 'bravo', vote: 'YES' }, { actor: 'charlie', vote: 'NO' },
     ]);
     assert.deepEqual(cull(h, 'm', 'elimination', AT), []);
   });
 });
 
 describe('resolution strategies — same ballot, different verdict (ADR-0007)', () => {
-  // Two AYE, one NO — the ballot that separates the rules.
+  // Two YES, one NO — the ballot that separates the rules.
   const split = withVotes([
-    { actor: 'a', vote: 'AYE' },
-    { actor: 'b', vote: 'AYE' },
+    { actor: 'a', vote: 'YES' },
+    { actor: 'b', vote: 'YES' },
     { actor: 'c', vote: 'NO' },
   ]);
 
@@ -486,20 +486,20 @@ describe('resolution strategies — same ballot, different verdict (ADR-0007)', 
     assert.match(outcome.reason, /unanimity required/);
   });
 
-  it('unanimity carries only when every vote is AYE', () => {
-    const clean = withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]);
+  it('unanimity carries only when every vote is YES', () => {
+    const clean = withVotes([{ actor: 'a', vote: 'YES' }, { actor: 'b', vote: 'YES' }]);
     assert.equal(tallyBallot(clean, 'motion-001', 1, null, 'unanimity').carried, true);
   });
 
   it('unanimity hangs on an abstention, not just a NO', () => {
-    const abstained = withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'ABSTAIN' }]);
+    const abstained = withVotes([{ actor: 'a', vote: 'YES' }, { actor: 'b', vote: 'ABSTAIN' }]);
     assert.equal(tallyBallot(abstained, 'motion-001', 1, null, 'unanimity').carried, false);
   });
 
   it('supermajority carries 2 to 1 (two-thirds) but rejects 3 to 2', () => {
     assert.equal(tallyBallot(split, 'motion-001', 1, null, 'supermajority').carried, true);
     const threeTwo = withVotes([
-      { actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }, { actor: 'c', vote: 'AYE' },
+      { actor: 'a', vote: 'YES' }, { actor: 'b', vote: 'YES' }, { actor: 'c', vote: 'YES' },
       { actor: 'd', vote: 'NO' }, { actor: 'e', vote: 'NO' },
     ]);
     assert.equal(tallyBallot(threeTwo, 'motion-001', 1, null, 'supermajority').carried, false);
@@ -518,7 +518,7 @@ describe('only a CANON role may act on a vote', () => {
     assert.throws(
       () =>
         castVote(
-          { motion: 'motion-001', at: AT, actor: 'a', role: 'KING' as never, vote: 'AYE', state: CONVENED },
+          { motion: 'motion-001', at: AT, actor: 'a', role: 'KING' as never, vote: 'YES', state: CONVENED },
           withCall(BASE),
         ),
       (error: unknown) => error instanceof BallotError && /not a CANON role/.test(error.message),
@@ -541,7 +541,7 @@ describe('only a CANON role may act on a vote', () => {
 describe('a decided vote is closed — one vote per Motion', () => {
   // A carried Motion, outcome recorded.
   const decided = (() => {
-    const voted = withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]);
+    const voted = withVotes([{ actor: 'a', vote: 'YES' }, { actor: 'b', vote: 'YES' }]);
     const outcome = tallyBallot(voted, 'motion-001', 2);
     return recordOutcome(outcome, AT, 'owner', 'AUTHORITY', voted).log;
   })();
@@ -579,7 +579,7 @@ describe('the full cycle on one record', () => {
     ).log;
     for (const actor of ['a', 'b']) {
       log = castVote(
-        { motion: 'motion-001', at: AT, actor, role: 'OPERATOR', vote: 'AYE', state: CONVENED },
+        { motion: 'motion-001', at: AT, actor, role: 'OPERATOR', vote: 'YES', state: CONVENED },
         log,
       ).log;
     }

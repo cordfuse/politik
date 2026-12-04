@@ -86,7 +86,7 @@ describe('marking stale', () => {
       ...CONVENED,
       state: 'SUSPENDED',
       updated_at: '2026-04-08T14:00:00Z',
-      suspension: { cause: 'POINT_OF_ORDER', since: '2026-04-08T14:00:00Z', record_ref: null, escalation_ref: null },
+      suspension: { cause: 'ESCALATION', since: '2026-04-08T14:00:00Z', record_ref: null, escalation_ref: null },
     });
     assert.throws(() => markStale(stale(), '2026-04-08T20:00:00Z', suspended, BASE), HeartbeatError);
   });
@@ -147,7 +147,7 @@ describe('resume', () => {
   });
 
   it('refuses to resume a SUSPENDED proceeding — that would route around governance', () => {
-    for (const cause of ['POINT_OF_ORDER', 'MISCONDUCT', 'OWNER_ORDER'] as const) {
+    for (const cause of ['ESCALATION', 'MISCONDUCT', 'OWNER_ORDER'] as const) {
       const suspended = createState({
         ...CONVENED,
         state: 'SUSPENDED',

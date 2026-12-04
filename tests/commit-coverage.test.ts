@@ -1,7 +1,7 @@
 /**
  * Regression: a governance act must leave nothing uncommitted.
  *
- * The record cites side-files by path — a Point of Order's body, a ruling's
+ * The record cites side-files by path — an escalation's body, a ruling's
  * reasoning, the closing's sealed summary. If the command writes those files
  * but commits only LOG.md/STATE.json/LEDGER.md, the canonical record points
  * at content that never entered git: clean the working tree and the substance is

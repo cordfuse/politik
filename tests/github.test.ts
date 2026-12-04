@@ -211,7 +211,7 @@ describe('admin surface', () => {
 
   it('notifies by @-mentioning the actor', async () => {
     const { fetch, calls } = stubFetch([{ number: 1, html_url: 'u', id: 1 }]);
-    await provider(fetch).notify('owner', 'Point of Order filed');
+    await provider(fetch).notify('owner', 'escalation filed');
     const body = calls[0]?.body as { body: string; labels: string[] };
     assert.match(body.body, /^@owner/);
     assert.deepEqual(body.labels, ['politik:notification']);

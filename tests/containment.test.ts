@@ -56,9 +56,9 @@ describe('output scanning', () => {
 
   it('does not flag an agent merely discussing the rule', () => {
     // A detector that cries wolf teaches operators to ignore it. An agent
-    // quoting its own Standing Orders is the commonest false positive there is.
+    // quoting its own Charter is the commonest false positive there is.
     assert.deepEqual(
-      scanOutput('The Standing Orders forbid traversing above the working directory.'),
+      scanOutput('The Charter forbid traversing above the working directory.'),
       [],
     );
   });

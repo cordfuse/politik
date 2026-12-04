@@ -100,22 +100,22 @@ describe('detectCascades — a fault repeating across siblings', () => {
   const suspended = (cause: string) => ({ state: 'SUSPENDED', cause, since: '2026-08-01T00:00:00Z' });
 
   it('triggers when two siblings share a suspension cause in the window', () => {
-    const tree = buildTree([parent(), child('a', suspended('POINT_OF_ORDER')), child('b', suspended('POINT_OF_ORDER'))], '/t');
+    const tree = buildTree([parent(), child('a', suspended('ESCALATION')), child('b', suspended('ESCALATION'))], '/t');
     const found = detectCascades(tree, '2026-08-10T00:00:00Z');
     assert.equal(found.length, 1);
-    assert.equal(found[0]?.alert.signature, 'POINT_OF_ORDER');
+    assert.equal(found[0]?.alert.signature, 'ESCALATION');
     assert.equal(found[0]?.alert.nodes.length, 2);
   });
 
   it('does not trigger for a single fault, or for different causes', () => {
-    const one = buildTree([parent(), child('a', suspended('POINT_OF_ORDER'))], '/t');
+    const one = buildTree([parent(), child('a', suspended('ESCALATION'))], '/t');
     assert.equal(detectCascades(one, '2026-08-10T00:00:00Z').length, 0);
-    const mixed = buildTree([parent(), child('a', suspended('POINT_OF_ORDER')), child('b', suspended('MISCONDUCT'))], '/t');
+    const mixed = buildTree([parent(), child('a', suspended('ESCALATION')), child('b', suspended('MISCONDUCT'))], '/t');
     assert.equal(detectCascades(mixed, '2026-08-10T00:00:00Z').length, 0);
   });
 
   it('does not trigger for faults outside the window', () => {
-    const tree = buildTree([parent(), child('a', suspended('POINT_OF_ORDER')), child('b', suspended('POINT_OF_ORDER'))], '/t');
+    const tree = buildTree([parent(), child('a', suspended('ESCALATION')), child('b', suspended('ESCALATION'))], '/t');
     // both faults are in early August; a check a year later is well past 30 days
     assert.equal(detectCascades(tree, '2027-08-10T00:00:00Z').length, 0);
   });

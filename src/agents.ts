@@ -273,11 +273,11 @@ export interface PromptContext {
   readonly protocol: string;
   /** Recent record, so a fresh agent has session context. */
   readonly log_excerpt?: string;
-  /** Standing Orders prose from the Charter. */
+  /** Charter prose from the Charter. */
   readonly standing_orders?: string;
   /**
    * Whether the protocol permits escalation (ADR-0006). Defaults to true. When
-   * false — a Darwinist chamber — the agent is told there is no Point of Order:
+   * false — a Darwinist chamber — the agent is told there is no escalation:
    * it decides within its mandate or exits, since an appeal has no resolver.
    */
   readonly escalation_enabled?: boolean;
@@ -306,12 +306,12 @@ export const composePrompt = (context: PromptContext): string => {
     `Verbs granted to your role: ${context.verbs.length > 0 ? context.verbs.join(', ') : 'none'}.`,
     'You may not take an action your verbs do not grant.',
     context.escalation_enabled === false
-      ? 'This protocol has no escalation: there is no Point of Order and no appeal. ' +
+      ? 'This protocol has no escalation: there is no escalation and no appeal. ' +
         'Decide within your mandate, or exit. A decision here is final.'
       : 'If you believe the correct action requires a verb you do not hold, file a ' +
-        'Point of Order instead of proceeding.',
+        'escalation instead of proceeding.',
     '',
-    '## Standing Orders',
+    '## Charter',
     '',
     context.standing_orders?.trim() || '_None supplied. Follow CANON defaults._',
     '',
@@ -340,7 +340,7 @@ export const composePrompt = (context: PromptContext): string => {
     '  Orders violation, logged to the record and escalated to the owner.',
     '- **Do not write to LOG.md, STATE.json or LEDGER.md at all** — not even',
     '  to append. The RECORD agent owns them exclusively, and writing to them is',
-    '  a Standing Orders violation. Your work is recorded for you; state your',
+    '  a Charter violation. Your work is recorded for you; state your',
     '  result in your reply and it will be entered in the record.',
     '- When your task is complete, stop. You are disposed after this turn.',
     '',

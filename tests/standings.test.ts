@@ -29,7 +29,7 @@ describe('standings — win-loss', () => {
   it('a vote on the carrying side is a win; the other side a loss; abstain neither', () => {
     let h = '# LOG\n';
     h = hired(h, 'a'); h = hired(h, 'b'); h = hired(h, 'c');
-    h = vote(h, 'a', 'm1', 'AYE'); h = vote(h, 'b', 'm1', 'NO'); h = vote(h, 'c', 'm1', 'ABSTAIN');
+    h = vote(h, 'a', 'm1', 'YES'); h = vote(h, 'b', 'm1', 'NO'); h = vote(h, 'c', 'm1', 'ABSTAIN');
     h = outcome(h, 'm1', true); // carried: a wins, b loses, c neither
 
     const table = standings(h, 'win-loss');
@@ -43,8 +43,8 @@ describe('standings — win-loss', () => {
   it('a rejected Motion flips the sides — a NO vote wins', () => {
     let h = '# LOG\n';
     h = hired(h, 'a'); h = hired(h, 'b');
-    h = vote(h, 'a', 'm1', 'AYE'); h = vote(h, 'b', 'm1', 'NO');
-    h = outcome(h, 'm1', false); // rejected: b (NO) wins, a (AYE) loses
+    h = vote(h, 'a', 'm1', 'YES'); h = vote(h, 'b', 'm1', 'NO');
+    h = outcome(h, 'm1', false); // rejected: b (NO) wins, a (YES) loses
 
     assert.equal(find(standings(h), 'b')?.wins, 1);
     assert.equal(find(standings(h), 'a')?.losses, 1);
@@ -53,7 +53,7 @@ describe('standings — win-loss', () => {
   it('does not score a vote with no recorded outcome', () => {
     let h = '# LOG\n';
     h = hired(h, 'a');
-    h = vote(h, 'a', 'open', 'AYE'); // never tallied
+    h = vote(h, 'a', 'open', 'YES'); // never tallied
     assert.deepEqual([find(standings(h), 'a')?.wins, find(standings(h), 'a')?.losses], [0, 0]);
   });
 });

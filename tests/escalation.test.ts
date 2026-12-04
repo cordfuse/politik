@@ -47,7 +47,7 @@ describe('paths', () => {
   });
 });
 
-describe('filing a Point of Order', () => {
+describe('filing an escalation', () => {
   it('writes the escalation file', () => {
     assert.equal(FILED.files.length, 1);
     assert.equal(FILED.files[0]?.path, 'escalations/2026-04-08T141500Z.md');
@@ -59,9 +59,9 @@ describe('filing a Point of Order', () => {
     assert.match(FILED.files[0]?.content ?? '', /escalations\/ruling-001\.md/);
   });
 
-  it('suspends the session with cause POINT_OF_ORDER', () => {
+  it('suspends the session with cause ESCALATION', () => {
     assert.equal(FILED.state.state, 'SUSPENDED');
-    assert.equal(FILED.state.suspension?.cause, 'POINT_OF_ORDER');
+    assert.equal(FILED.state.suspension?.cause, 'ESCALATION');
     assert.equal(FILED.state.suspension?.escalation_ref, FILED.escalation_path);
   });
 
@@ -72,13 +72,13 @@ describe('filing a Point of Order', () => {
 
   it('records the escalation in the record, attributed', () => {
     const entry = lastEntry(FILED.log);
-    assert.equal(entry?.type, 'POINT_OF_ORDER');
+    assert.equal(entry?.type, 'ESCALATION');
     assert.equal(entry?.actor, 'MEMBER-1');
     assert.equal(entry?.fields['Session status'], 'SUSPENDED — awaiting Owner ruling');
   });
 
   it('builds an owner notification naming the ruling path', () => {
-    assert.match(FILED.notification, /A Point of Order has been raised/);
+    assert.match(FILED.notification, /An escalation has been raised/);
     assert.match(FILED.notification, /escalations\/ruling-001\.md/);
     assert.match(FILED.notification, /Session is paused/);
   });
@@ -118,7 +118,7 @@ describe('ruling', () => {
 
   it('keeps the original escalation entry — the record is append-only', () => {
     const types = parseEntries(ruling.log).map((e) => e.type);
-    assert.deepEqual(types, ['POINT_OF_ORDER', 'RULING']);
+    assert.deepEqual(types, ['ESCALATION', 'RULING']);
   });
 
   it('accepts every documented outcome', () => {
@@ -190,7 +190,7 @@ describe('constitutional constraints on ruling', () => {
   });
 });
 
-describe('a Point of Order may only be raised from a live sitting', () => {
+describe('an escalation may only be raised from a live session', () => {
   const stateIn = (s: 'CLOSED' | 'SUSPENDED' | 'STALE' | 'INVALID') =>
     createState({
       session_guid: 'session-1',
@@ -245,7 +245,7 @@ describe('a Point of Order may only be raised from a live sitting', () => {
         ),
       (error: unknown) =>
         error instanceof EscalationError && /no escalation/.test(error.message),
-      'a Darwinist chamber has no mechanism to resolve a Point of Order',
+      'a Darwinist chamber has no mechanism to resolve an escalation',
     );
   });
 });

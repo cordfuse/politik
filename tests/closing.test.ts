@@ -244,7 +244,7 @@ describe('constraints', () => {
       quorum: { required: 2, present: 2 },
       updated_at: '2026-04-09T20:00:00Z',
       suspension: {
-        cause: 'POINT_OF_ORDER',
+        cause: 'ESCALATION',
         since: '2026-04-09T20:00:00Z',
         record_ref: null,
         escalation_ref: null,

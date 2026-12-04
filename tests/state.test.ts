@@ -82,7 +82,7 @@ describe('suspension invariant', () => {
       ...base,
       state: 'CONVENED',
       suspension: {
-        cause: 'POINT_OF_ORDER',
+        cause: 'ESCALATION',
         since: base.updated_at,
         record_ref: null,
         escalation_ref: null,

@@ -107,7 +107,7 @@ Usage
   politik init --charter <path> --owner <handle> [--dir <dir>] [--guid <id>] [--standalone] [--remote <url>]
   politik run --agent <id> --actor <h> --role <ROLE> (--task <text> | --claim)
   politik vote open --motion <id> --actor <h> --role <ROLE> [--reviewers a,b]
-  politik vote cast --motion <id> --actor <h> --role <ROLE> --vote AYE|NO|ABSTAIN
+  politik vote cast --motion <id> --actor <h> --role <ROLE> --vote YES|NO|ABSTAIN
   politik vote tally --motion <id>
   politik vote break --motion <id> --actor <handle> --decide carry|reject   # break a DEADLOCK
   politik enact --motion <id> --actor <h> --role AUTHORITY
@@ -151,8 +151,8 @@ Commands
   vote    Call a vote, cast a vote, or tally the result.
   enact      Enact a carried Motion. The vote decides; enact makes it law.
   misconduct      File, check, or externally review a misconduct.
-  escalate    Raise a Point of Order. Suspends the sitting.
-  rule        Rule on a Point of Order as AUTHORITY. Resumes the sitting.
+  escalate    Raise an escalation. Suspends the session.
+  rule        Rule on an escalation as AUTHORITY. Resumes the session.
   challenge   A DELEGATE disputes an AUTHORITY action — recorded, attributable, non-binding.
   actor       Seat, move or remove actors; exercise a veto; refer to committee.
   heartbeat   Has the proceeding gone quiet? --suspend marks it STALE.
@@ -332,7 +332,7 @@ const cmdScaffold = async (argv: readonly string[]): Promise<number> => {
   out(`SCAFFOLDED ${protocol}`);
   for (const file of files) out(`  ${file.path}${replaced.has(file.path) ? '   (replaced existing file)' : ''}`);
   out('');
-  out(`Edit the Standing Orders, then: politik init --charter ${join(dir, 'CHARTER.md')} --owner <handle>`);
+  out(`Edit the Charter, then: politik init --charter ${join(dir, 'CHARTER.md')} --owner <handle>`);
   return EXIT.OK;
 };
 
@@ -1009,7 +1009,7 @@ const immutableCharterViolation = async (
   if (now === recorded) return null;
   return [
     `Refused: the ${protocol.name} protocol runs an immutable Charter — the`,
-    'Standing Orders are fixed at session opening and cannot be amended mid-session,',
+    'Charter are fixed at session opening and cannot be amended mid-session,',
     'yet CHARTER.md has changed since',
     `(${recorded.slice(0, 12)} → ${now.slice(0, 12)}).`,
     'Revert CHARTER.md to its session opening text, or close this session and',
@@ -1110,7 +1110,7 @@ const charterIsIntact = async (dir: string, protocolName: string): Promise<boole
  * already been told the act succeeded. rename(2) is atomic on a POSIX filesystem,
  * so the target is only ever replaced by a fully-written file; an interrupted
  * write orphans a `.tmp` and leaves the record intact. This is the durability the
- * Standing Orders assume when they say the record is the source of truth.
+ * Charter assume when they say the record is the source of truth.
  */
 const atomicWrite = async (path: string, content: string): Promise<void> => {
   const tmp = `${path}.tmp`;
@@ -1127,7 +1127,7 @@ const writeState = (dir: string, state: SessionStateFile) =>
 /**
  * Persist a governance act to the record.
  *
- * Writing the file is not enough: the Standing Orders this framework ships say
+ * Writing the file is not enough: the Charter this framework ships say
  * uncommitted work does not exist, and that binds the engine as much as an
  * actor. Reports what happened rather than failing silently — a session run
  * outside git is legitimate, but the operator should know the record is not
@@ -1342,16 +1342,16 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
       );
 
       // A tie with quorum is a DEADLOCK, not a rejection (ADR-0004 Proposal 4):
-      // the House could not decide, so the sitting suspends for AUTHORITY to
+      // the House could not decide, so the session suspends for AUTHORITY to
       // break rather than silently recording a loss. Only genuine ties suspend;
       // a majority either way falls through to the ordinary outcome below.
-      if (!outcome.carried && outcome.ayes === outcome.noes && outcome.quorum_met) {
+      if (!outcome.carried && outcome.yes === outcome.no && outcome.quorum_met) {
         const deadlock = suspendForDeadlock(outcome, nowStamp(), state, log);
         await writeLog(dir, deadlock.log);
         await writeState(dir, deadlock.state);
         await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'OPERATOR') as never, `DEADLOCK ${values.motion}`);
         const rec = await commitAct(dir, `DEADLOCK — ${values.motion}`);
-        out(`${asTerm(protocol, 'MOTION')} DEADLOCKED — tied ${outcome.ayes} all, no majority`);
+        out(`${asTerm(protocol, 'MOTION')} DEADLOCKED — tied ${outcome.yes} all, no majority`);
         out('  the session is SUSPENDED — AUTHORITY must break the tie:');
         out(`    politik vote break --motion ${values.motion} --actor <owner> --decide carry|reject`);
         reportCommit(rec);
@@ -1403,7 +1403,7 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
       const rec = await commitAct(dir, `${outcome.carried ? 'MOTION_CARRIED' : 'MOTION_REJECTED'} — ${values.motion}`);
 
       out(outcome.carried ? `${asTerm(protocol, 'MOTION')} CARRIED` : `${asTerm(protocol, 'MOTION')} NOT CARRIED`);
-      out(`  ayes ${outcome.ayes}  noes ${outcome.noes}  abstentions ${outcome.abstentions}`);
+      out(`  yes ${outcome.yes}  no ${outcome.no}  abstentions ${outcome.abstentions}`);
       out(`  quorum ${outcome.quorum_met ? 'met' : 'NOT MET'}`);
       out(`  ${outcome.reason}`);
       if (eliminated.length > 0) {
@@ -1431,8 +1431,8 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
       await logAct(dir, values.actor, 'AUTHORITY' as never, `DEADLOCK_BROKEN ${values.motion} ${decision}`);
       const rec = await commitAct(dir, `DEADLOCK_BROKEN — ${values.motion} ${decision}`);
       out(`${asTerm(protocol, 'MOTION')} ${result.outcome.carried ? 'CARRIED' : 'NOT CARRIED'} — AUTHORITY broke the deadlock`);
-      out(`  casting vote ${decision === 'carry' ? 'AYE' : 'NO'} — ${result.outcome.reason}`);
-      out('  the sitting resumes');
+      out(`  casting vote ${decision === 'carry' ? 'YES' : 'NO'} — ${result.outcome.reason}`);
+      out('  the session resumes');
       reportCommit(rec);
       return result.outcome.carried ? EXIT.OK : EXIT.REFUSED;
     }
@@ -1669,7 +1669,7 @@ const cmdSnapshot = async (argv: readonly string[]): Promise<number> => {
   const { state, log, charter } = await loadSession(dir);
   if (state === null || charter === null) { err(`snapshot: ${dir} is not a session repo`); return EXIT.USAGE; }
   // A checkpoint records live business (completed/in-flight/pending) so a STALE
-  // sitting can resume from it — meaningless on a sealed or dead session, and
+  // session can resume from it — meaningless on a sealed or dead session, and
   // appending to a record closing sealed would break the seal.
   if (state.state === 'CLOSED' || state.state === 'INVALID') {
     err(`snapshot refused: the session is ${state.state} — its record is sealed`);
@@ -1715,7 +1715,7 @@ const cmdResume = async (argv: readonly string[]): Promise<number> => {
     await writeLog(dir, result.log);
     await writeState(dir, result.state);
     const rec = await commitAct(dir, 'SESSION_RESUMED');
-    out('RESUMED — the sitting continues');
+    out('RESUMED — the session continues');
     const snap = lastSnapshot(result.log);
     out(snap === null ? '  no snapshot; agents resume from the record' : '  agents resume from the last STATE_SNAPSHOT');
     reportCommit(rec);
@@ -1779,7 +1779,7 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
       await logAct(dir, by.actor, by.role, `EXIT_DISPUTED ${by.actor}`);
       const rec = await commitAct(dir, `EXIT_DISPUTED — ${by.actor}`);
       out(`EXIT DISPUTED by ${by.actor}`);
-      out('  the sitting is SUSPENDED pending an owner ruling:');
+      out('  the session is SUSPENDED pending an owner ruling:');
       out(`    politik actor reinstate --subject ${by.actor} --actor <owner> --ruling UPHELD|REVERSED`);
       reportCommit(rec);
       return EXIT.OK;
@@ -1799,7 +1799,7 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
       await logAct(dir, by.actor, by.role, `EXIT_RULING ${ruling} ${values.subject}`);
       const rec = await commitAct(dir, `EXIT_RULING — ${ruling} on ${values.subject}`);
       out(`DISPUTED EXIT ${ruling} — ${resolved.reinstated ? `${values.subject} reinstated` : 'the removal stands'}`);
-      out('  the sitting resumes');
+      out('  the session resumes');
       reportCommit(rec);
       return EXIT.OK;
     }
@@ -1857,7 +1857,7 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
   }
 };
 
-/** `politik escalate` — raise a Point of Order. */
+/** `politik escalate` — raise an escalation. */
 const cmdEscalate = async (argv: readonly string[]): Promise<number> => {
   const { values } = parseArgs({
     args: [...argv],
@@ -1877,17 +1877,17 @@ const cmdEscalate = async (argv: readonly string[]): Promise<number> => {
     return EXIT.USAGE;
   }
   if (badRole(values.role)) { err(`escalate: "${values.role}" is not a CANON role`); return EXIT.USAGE; }
-  // A protocol that declares no escalation refuses a Point of Order outright
+  // A protocol that declares no escalation refuses an escalation outright
   // (ADR-0006) — there is no mechanism to resolve one.
   if (charter?.session.escalation === 'disabled') {
-    err('escalate refused: this protocol declares no escalation — a Point of Order cannot be raised');
+    err('escalate refused: this protocol declares no escalation — an escalation cannot be raised');
     return EXIT.REFUSED;
   }
-  // A Point of Order suspends a live sitting; refuse from any other state so a
+  // An escalation suspends a live session; refuse from any other state so a
   // sealed (CLOSED) session is never reopened and a pending ruling is never
   // clobbered. Mirrors vote/enact.
   if (state.state !== 'CONVENED') {
-    err(`escalate refused: cannot raise a Point of Order while the session is ${state.state}`);
+    err(`escalate refused: cannot raise an escalation while the session is ${state.state}`);
     return EXIT.REFUSED;
   }
 
@@ -1914,10 +1914,10 @@ const cmdEscalate = async (argv: readonly string[]): Promise<number> => {
   );
   const projMsg = await applyProjection(dir, `ESCALATION ${values.title}`, opened, filed.log);
 
-  await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'OPERATOR') as never, `POINT_OF_ORDER ${values.title}`);
+  await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'OPERATOR') as never, `ESCALATION ${values.title}`);
   // The record cites the escalation file by path as the record; commit it, or
-  // the substance of the Point of Order lives only in an untracked file.
-  const rec = await commitAct(dir, `POINT_OF_ORDER — ${values.actor}: ${values.title}`, [filed.escalation_path]);
+  // the substance of the escalation lives only in an untracked file.
+  const rec = await commitAct(dir, `ESCALATION — ${values.actor}: ${values.title}`, [filed.escalation_path]);
   out(`${asTerm(await sessionProtocol(charter?.protocol ?? 'parliamentary'), 'ESCALATION')} raised`);
   out(`  escalation  ${filed.escalation_path}`);
   out(`  ruling due  ${filed.ruling_path}`);
@@ -1932,7 +1932,7 @@ const cmdEscalate = async (argv: readonly string[]): Promise<number> => {
   return EXIT.OK;
 };
 
-/** `politik rule` — the owner rules, and the sitting resumes. */
+/** `politik rule` — the owner rules, and the session resumes. */
 const cmdRule = async (argv: readonly string[]): Promise<number> => {
   const { values } = parseArgs({
     args: [...argv],
@@ -1979,7 +1979,7 @@ const cmdRule = async (argv: readonly string[]): Promise<number> => {
     const rec = await commitAct(dir, `RULING — ${(values.outcome ?? 'UPHELD').toUpperCase()}`, [ruling.ruling_path]);
     out(`RULING COMMITTED — ${(values.outcome ?? 'UPHELD').toUpperCase()}`);
     out(`  ${ruling.ruling_path}`);
-    out(`  session is ${ruling.state.state} — the sitting resumes`);
+    out(`  session is ${ruling.state.state} — the session resumes`);
     reportCommit(rec);
     return EXIT.OK;
   } catch (error) {
@@ -2095,7 +2095,7 @@ const cmdBroadcast = async (argv: readonly string[]): Promise<number> => {
     err('broadcast: --task is required');
     return EXIT.USAGE;
   }
-  // Opening the floor dispatches work to agents; only a live sitting may do so.
+  // Opening the floor dispatches work to agents; only a live session may do so.
   // A sealed or suspended session must not be sending out fresh business.
   if (state.state !== 'CONVENED') {
     err(`broadcast refused: cannot open the floor while the session is ${state.state}`);
@@ -2299,7 +2299,7 @@ const cmdRun = async (argv: readonly string[]): Promise<number> => {
   out(`  files    ${outcome.files_touched.length > 0 ? outcome.files_touched.join(', ') : 'none'}`);
   out('  recorded in LOG.md');
   if (outcome.suspended === true) {
-    out('  POINT OF ORDER — the agent escalated; the sitting is SUSPENDED pending an owner ruling');
+    out('  POINT OF ORDER — the agent escalated; the session is SUSPENDED pending an owner ruling');
   }
   reportCommit(rec);
   return EXIT.OK;
@@ -2319,7 +2319,7 @@ const translateEntryType = (protocol: Protocol | null, type: string): string => 
     MOTION_REJECTED: `${t('MOTION')} rejected`,
     VOTE_CAST: `${t('VOTE')} cast`,
     BALLOT_OPENED: `${t('BALLOT')} called`,
-    POINT_OF_ORDER: `${t('ESCALATION')} raised`,
+    ESCALATION: `${t('ESCALATION')} raised`,
     RULING: 'Ruling',
     MOTION_ENACTED: `${t('ENACT')} granted`,
     ACTOR_HIRED: 'Seated',

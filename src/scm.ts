@@ -41,7 +41,7 @@ export interface MotionRef extends Ref {
   readonly branch: string;
 }
 
-/** An ESCALATION — a Point of Order. */
+/** An ESCALATION — an escalation. */
 export interface EscalationRef extends Ref {
   readonly number: number;
 }
@@ -108,7 +108,7 @@ export interface ScmProvider {
    */
   merge(pr: number, strategy: MergeStrategy): Promise<EnactResult>;
 
-  /** File an ESCALATION — a Point of Order. */
+  /** File an ESCALATION — an escalation. */
   openIssue(
     title: string,
     body: string,

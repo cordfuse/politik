@@ -116,7 +116,7 @@ export const standings = (log: string, by: RankBy = 'win-loss'): readonly Standi
     if (cast === undefined) continue;
     for (const [actor, vote] of cast) {
       if (vote === 'ABSTAIN') continue;
-      const wonSide = (vote === 'AYE' && decided) || (vote === 'NO' && !decided);
+      const wonSide = (vote === 'YES' && decided) || (vote === 'NO' && !decided);
       bump(wonSide ? wins : losses, actor);
     }
   }

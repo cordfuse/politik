@@ -3,7 +3,7 @@
  *
  * The Charter is the sovereign law of a session: markdown with a single YAML
  * frontmatter block. The frontmatter carries every machine-read field; the
- * markdown body carries human-readable Standing Orders which the engine never
+ * markdown body carries human-readable Charter which the engine never
  * parses.
  *
  * Schema and the eight validation rules are fixed by ADR-0002 (with rules 5-7
@@ -186,7 +186,7 @@ export interface Charter {
     readonly auto_retry_delay_minutes: number;
   };
   readonly constituencies: readonly Constituency[];
-  /** Unparsed Standing Orders prose. Carried, never interpreted. */
+  /** Unparsed Charter prose. Carried, never interpreted. */
   readonly body: string;
 }
 
@@ -511,7 +511,7 @@ export const validateCharter = (
   // Rule 3 — declared constituencies must satisfy minimum_cast.
   //
   // ADR-0002 says "assigned constituencies", which reads ambiguously. It means
-  // the seats this Charter assigns, not actors sitting in them: session opening runs
+  // the seats this Charter assigns, not actors session in them: session opening runs
   // *before* the session opens, so no actor has been seated yet and the other
   // reading would make the rule uncheckable at the only moment it runs.
   // Whether seats are actually filled is a runtime question, and quorum answers

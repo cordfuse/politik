@@ -22,7 +22,7 @@ import { darwinistExit, seatOf } from './actors.ts';
 /* Votes                                                                       */
 /* -------------------------------------------------------------------------- */
 
-export const VOTES = ['AYE', 'NO', 'ABSTAIN'] as const;
+export const VOTES = ['YES', 'NO', 'ABSTAIN'] as const;
 
 export type Vote = (typeof VOTES)[number];
 
@@ -208,9 +208,9 @@ export const cull = (
 ): readonly RecordEntry[] => {
   if (policy !== 'elimination') return [];
   const votes = votesFor(log, motion);
-  const ayes = votes.filter((v) => v.vote === 'AYE');
-  const noes = votes.filter((v) => v.vote === 'NO');
-  const losers = ayes.length > noes.length ? noes : noes.length > ayes.length ? ayes : [];
+  const yes = votes.filter((v) => v.vote === 'YES');
+  const no = votes.filter((v) => v.vote === 'NO');
+  const losers = yes.length > no.length ? no : no.length > yes.length ? yes : [];
   const entries: RecordEntry[] = [];
   for (const loser of losers) {
     const seat = seatOf(log, loser.actor);
@@ -235,8 +235,8 @@ export const votesFor = (log: string, motion: string): readonly CastVote[] =>
 
 export interface BallotOutcome {
   readonly motion: string;
-  readonly ayes: number;
-  readonly noes: number;
+  readonly yes: number;
+  readonly no: number;
   readonly abstentions: number;
   /** Did the Motion carry? */
   readonly carried: boolean;
@@ -290,31 +290,31 @@ export const isResolution = (v: unknown): v is Resolution =>
  * record's auditability depends on (ADR-0007).
  */
 const RESOLUTION_RULES: Readonly<
-  Record<Resolution, (ayes: number, noes: number, abstentions: number) => { carried: boolean; reason: string }>
+  Record<Resolution, (yes: number, no: number, abstentions: number) => { carried: boolean; reason: string }>
 > = Object.freeze({
-  majority: (ayes, noes) =>
-    ayes > noes
-      ? { carried: true, reason: `carried ${ayes} to ${noes}` }
+  majority: (yes, no) =>
+    yes > no
+      ? { carried: true, reason: `carried ${yes} to ${no}` }
       : {
           carried: false,
-          reason: ayes === noes ? `tied ${ayes} all — no majority, DEADLOCK` : `rejected ${ayes} to ${noes}`,
+          reason: yes === no ? `tied ${yes} all — no majority, DEADLOCK` : `rejected ${yes} to ${no}`,
         },
-  supermajority: (ayes, noes) => {
+  supermajority: (yes, no) => {
     // Two-thirds of the decisive votes, abstentions excluded.
-    const carried = ayes > 0 && ayes * 3 >= (ayes + noes) * 2 && ayes > noes;
+    const carried = yes > 0 && yes * 3 >= (yes + no) * 2 && yes > no;
     return carried
-      ? { carried: true, reason: `carried ${ayes} to ${noes} — two-thirds supermajority met` }
-      : { carried: false, reason: `rejected ${ayes} to ${noes} — a two-thirds supermajority was required` };
+      ? { carried: true, reason: `carried ${yes} to ${no} — two-thirds supermajority met` }
+      : { carried: false, reason: `rejected ${yes} to ${no} — a two-thirds supermajority was required` };
   },
-  unanimity: (ayes, noes, abstentions) => {
+  unanimity: (yes, no, abstentions) => {
     // Every seated voter must enact; a single dissent or abstention hangs it.
-    const carried = ayes > 0 && noes === 0 && abstentions === 0;
-    if (carried) return { carried: true, reason: `carried unanimously, ${ayes} to 0` };
+    const carried = yes > 0 && no === 0 && abstentions === 0;
+    if (carried) return { carried: true, reason: `carried unanimously, ${yes} to 0` };
     return {
       carried: false,
       reason:
-        noes > 0
-          ? `rejected — unanimity required, ${noes} against`
+        no > 0
+          ? `rejected — unanimity required, ${no} against`
           : `no verdict — unanimity required, ${abstentions} abstained`,
     };
   },
@@ -328,21 +328,21 @@ export const tallyBallot = (
   resolution: Resolution = 'majority',
 ): BallotOutcome => {
   const votes = votesFor(log, motion);
-  const ayes = votes.filter((v) => v.vote === 'AYE').length;
-  const noes = votes.filter((v) => v.vote === 'NO').length;
+  const yes = votes.filter((v) => v.vote === 'YES').length;
+  const no = votes.filter((v) => v.vote === 'NO').length;
   const abstentions = votes.filter((v) => v.vote === 'ABSTAIN').length;
 
   const quorum = checkQuorum({
     required: quorumRequired,
-    present: ayes + noes,
+    present: yes + no,
     override,
   });
 
   if (!quorum.met) {
     return {
       motion,
-      ayes,
-      noes,
+      yes,
+      no,
       abstentions,
       carried: false,
       quorum_met: false,
@@ -351,9 +351,9 @@ export const tallyBallot = (
     };
   }
 
-  const decision = RESOLUTION_RULES[resolution](ayes, noes, abstentions);
+  const decision = RESOLUTION_RULES[resolution](yes, no, abstentions);
   return {
-    motion, ayes, noes, abstentions,
+    motion, yes, no, abstentions,
     carried: decision.carried,
     quorum_met: true,
     quorum_required: quorumRequired,
@@ -377,8 +377,8 @@ export const recordOutcome = (
     role,
     fields: {
       Motion: outcome.motion,
-      Ayes: String(outcome.ayes),
-      Noes: String(outcome.noes),
+      Yes: String(outcome.yes),
+      No: String(outcome.no),
       Abstentions: String(outcome.abstentions),
       Quorum: `${outcome.quorum_met ? 'met' : 'NOT MET'} (${outcome.quorum_required} required)`,
       Outcome: outcome.reason,
@@ -501,7 +501,7 @@ export const suspendForDeadlock = (
   readonly log: string;
   readonly state: SessionStateFile;
 } => {
-  if (outcome.carried || outcome.ayes !== outcome.noes || !outcome.quorum_met) {
+  if (outcome.carried || outcome.yes !== outcome.no || !outcome.quorum_met) {
     throw new BallotError(
       `${outcome.motion} is not deadlocked — ${outcome.reason}`,
     );
@@ -546,10 +546,10 @@ export const suspendForDeadlock = (
 /**
  * AUTHORITY breaks a DEADLOCK with a casting vote.
  *
- * The tie suspended the sitting because the House could not decide; only
+ * The tie suspended the session because the House could not decide; only
  * AUTHORITY can supply the decision it could not reach (suspendForDeadlock:
  * "AUTHORITY must rule; the House could not decide"). The casting vote decides
- * the Motion — carried or rejected — and the sitting resumes. Refuses unless the
+ * the Motion — carried or rejected — and the session resumes. Refuses unless the
  * session is actually deadlocked, so a casting vote can never override a vote
  * the House did decide.
  */
@@ -573,7 +573,7 @@ export const breakDeadlock = (
     throw new BallotError('the session is not deadlocked — there is no tie for a casting vote to break');
   }
 
-  // The casting vote is a real vote: AYE to carry, NO to reject. It flows through
+  // The casting vote is a real vote: YES to carry, NO to reject. It flows through
   // the ordinary tally, so every downstream reader (Enactment included) sees a
   // decided vote, not a special case only this command understands.
   const casting: RecordEntry = {
@@ -583,7 +583,7 @@ export const breakDeadlock = (
     role: 'AUTHORITY',
     fields: {
       Motion: motion,
-      Vote: decision === 'carry' ? 'AYE' : 'NO',
+      Vote: decision === 'carry' ? 'YES' : 'NO',
       Note: 'AUTHORITY casting vote to break a DEADLOCK',
     },
   };

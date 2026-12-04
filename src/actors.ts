@@ -324,7 +324,7 @@ export const exitActor = (input: ExitInput, log: string): {
       'Exit type': input.exit_type,
       Declared: selfDeclared ? 'by the actor' : `by ${input.actor} (${input.role})`,
       Reason: input.reason,
-      Appealable: input.exit_type === 'EXIT_DISPUTED' ? 'under appeal' : 'yes — file a Point of Order',
+      Appealable: input.exit_type === 'EXIT_DISPUTED' ? 'under appeal' : 'yes — escalate',
     },
   };
   return { entry, log: appendEntry(log, entry) };
@@ -458,10 +458,10 @@ export const spawnChild = (input: SpawnInput, log: string): {
 /* -------------------------------------------------------------------------- */
 
 /**
- * Suspend the sitting by Owner order.
+ * Suspend the session by Owner order.
  *
  * The plainest of the suspension causes and, until now, unreachable: AUTHORITY
- * halting proceedings for a stated reason. Distinct from a Point of Order (an
+ * halting proceedings for a stated reason. Distinct from an escalation (an
  * actor asks) and from staleness (nobody acted) — here the owner decides, and
  * the record should say so rather than borrowing another cause's label.
  */
@@ -478,7 +478,7 @@ export const ownerOrder = (
   readonly state: SessionStateFile;
 } => {
   if (role !== 'AUTHORITY') {
-    throw new ActorError(`only AUTHORITY may suspend the sitting — ${actor} is ${role}`);
+    throw new ActorError(`only AUTHORITY may suspend the session — ${actor} is ${role}`);
   }
   if (state.state !== 'CONVENED') {
     throw new ActorError(`the session is already ${state.state}`);
@@ -495,7 +495,7 @@ export const ownerOrder = (
     fields: {
       Reason: reason,
       'Session status': 'SUSPENDED — by order of the owner',
-      Resolution: 'the owner resumes the sitting',
+      Resolution: 'the owner resumes the session',
     },
   };
 
@@ -527,7 +527,7 @@ export const ownerOrder = (
  * Dispute one's own removal.
  *
  * RUNTIME.md § Actor Elimination: an actor may challenge their removal, and the
- * challenge suspends the sitting pending an owner ruling. Only the removed
+ * challenge suspends the session pending an owner ruling. Only the removed
  * actor may file — a third party disputing on someone's behalf would be the
  * mirror image of the voluntold problem, manufacturing a grievance the actor
  * never raised.
@@ -592,9 +592,9 @@ export const disputeExit = (
 };
 
 /**
- * AUTHORITY rules on a disputed exit, and the sitting resumes.
+ * AUTHORITY rules on a disputed exit, and the session resumes.
  *
- * The dispute suspended the sitting pending a ruling; this supplies it. UPHELD
+ * The dispute suspended the session pending a ruling; this supplies it. UPHELD
  * overturns the removal and reinstates the actor to the seat they held; REVERSED
  * lets the removal stand. Either way the ruling lifts the suspension — the record
  * carries the decision and the House goes back to work. Only AUTHORITY rules
@@ -642,7 +642,7 @@ export const resolveDispute = (
       Outcome: upheld
         ? `the removal is overturned — ${subject} is reinstated to ${seat}`
         : `the removal stands — ${subject} remains out`,
-      'Session status': 'CONVENED — the sitting resumes',
+      'Session status': 'CONVENED — the session resumes',
     },
   };
 

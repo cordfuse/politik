@@ -148,7 +148,7 @@ const ledger = (charter: Charter): string =>
 const keep = (purpose: string): string => `${purpose}\n`;
 
 /**
- * Owner notification workflow, per RUNTIME.md § Point of Order Workflow.
+ * Owner notification workflow, per RUNTIME.md § escalation Workflow.
  *
  * Written into the session repo — this is the Clerk automation the escalation
  * flow depends on: a push under `escalations/` emails the owner and tells
@@ -162,7 +162,7 @@ const keep = (purpose: string): string => `${purpose}\n`;
  * is the failure mode this whole flow exists to prevent.
  */
 const pointOfOrderWorkflow = (): string =>
-  `name: Point of Order — Owner Notification
+  `name: escalation — Owner Notification
 
 # Requires repository secrets: MAIL_USERNAME, MAIL_PASSWORD, OWNER_EMAIL
 # See RUNTIME.md § POINT OF ORDER — ESCALATION FLOW
@@ -198,9 +198,9 @@ jobs:
           password: \${{ secrets.MAIL_PASSWORD }}
           to: \${{ secrets.OWNER_EMAIL }}
           from: Politik Clerk
-          subject: "Point of Order — \${{ github.repository }}"
+          subject: "escalation — \${{ github.repository }}"
           body: |
-            A Point of Order has been raised.
+            An escalation has been raised.
 
             \${{ steps.esc.outputs.content }}
 
@@ -278,16 +278,16 @@ jobs:
 /**
  * Ruling workflow — resume on a committed ruling.
  *
- * RUNTIME.md § Point of Order: "GitHub Actions detects ruling commit → session
+ * RUNTIME.md § escalation: "GitHub Actions detects ruling commit → session
  * resumes". An owner who commits \`escalations/ruling-NNN.md\` directly, rather
- * than through the CLI, should not also have to remember to resume the sitting.
+ * than through the CLI, should not also have to remember to resume the session.
  *
  * The path filter matches only rulings. Matching the whole \`escalations/\`
  * directory would fire on the escalation that caused the suspension and resume
  * a session nobody had ruled on.
  */
 const rulingWorkflow = (): string =>
-  `name: Ruling — resume the sitting
+  `name: Ruling — resume the session
 
 # NOTE — these jobs run \`npx --yes @cordfuse/politik\`, which requires the
 # package to be published to npm. Until it is, they will fail on the runner.
@@ -313,16 +313,16 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Resume, if the session is suspended for a Point of Order
+      - name: Resume, if the session is suspended for an escalation
         run: |
           STATE=$(node -e "console.log(JSON.parse(require('fs').readFileSync('STATE.json','utf8')).state)")
           CAUSE=$(node -e "const s=JSON.parse(require('fs').readFileSync('STATE.json','utf8'));console.log(s.suspension?.cause ?? '')")
 
-          # Only a Point of Order resumes this way. A misconduct
+          # Only an escalation resumes this way. A misconduct
           # requires external review, and an owner order is the owner's to
           # lift — resuming around either would route past the governance that
           # stopped the session.
-          if [ "$STATE" = "SUSPENDED" ] && [ "$CAUSE" = "POINT_OF_ORDER" ]; then
+          if [ "$STATE" = "SUSPENDED" ] && [ "$CAUSE" = "ESCALATION" ]; then
             npx --yes @cordfuse/politik rule \\
               --dir . --actor "$GITHUB_ACTOR" --role AUTHORITY \\
               --outcome NOTED \\
@@ -331,7 +331,7 @@ jobs:
             git config user.name  'Politik Clerk'
             git config user.email 'clerk@politik.local'
             git add LOG.md STATE.json escalations/
-            git commit -m 'RULING — sitting resumes' || true
+            git commit -m 'RULING — session resumes' || true
             git push
           else
             echo "state=$STATE cause=$CAUSE — nothing to resume"
@@ -395,7 +395,7 @@ export const openSession = (input: OpenSessionInput): OpenSessionResult => {
     { path: 'roles/.gitkeep', content: keep('Role capability definitions.') },
     { path: 'actors/.gitkeep', content: keep('Actor profiles — who plays each role.') },
     { path: 'motions/.gitkeep', content: keep('Tabled business.') },
-    { path: 'escalations/.gitkeep', content: keep('Points of Order and rulings.') },
+    { path: 'escalations/.gitkeep', content: keep('escalations and rulings.') },
     { path: '.github/workflows/point-of-order.yml', content: pointOfOrderWorkflow() },
     { path: '.github/workflows/heartbeat.yml', content: heartbeatWorkflow() },
     { path: '.github/workflows/ruling.yml', content: rulingWorkflow() },
