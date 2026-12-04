@@ -252,3 +252,16 @@ describe('a suspended session decides nothing', () => {
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
 });
+
+describe('adversarial-review — the opposing side has a seat', () => {
+  it('scaffolds a DELEGATE constituency, so an opposing agent can take its turn', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const dir = await mkdtemp(join(tmpdir(), 'politik-adv-seat-'));
+    try {
+      await run(['scaffold', '--dir', dir, '--protocol', 'adversarial-review']);
+      const charter = await readFile(join(dir, 'CHARTER.md'), 'utf8');
+      assert.match(charter, /- role: DELEGATE/);
+      assert.match(charter, /^ {2}DELEGATE: 1$/m);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+});

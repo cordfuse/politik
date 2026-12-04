@@ -53,6 +53,8 @@ export const charterTemplate = (options: CharterTemplateOptions = {}): string =>
   const ownerConfirmation = options.owner_confirmation ?? 'required';
   const immutable = options.immutable_charter ?? false;
   const domainVeto = options.domain_veto ?? [];
+  // both-sides needs an opposing side: DELEGATE actors oppose what OPERATORs propose.
+  const twoSides = resolution === 'both-sides';
   const protocol = options.protocol ?? 'majority-vote';
 
   return `---
@@ -85,7 +87,7 @@ ledger:
 minimum_cast:                    # enforced when the session opens; hard fail
   AUTHORITY: 1
   OPERATOR: 1
-
+${twoSides ? '  DELEGATE: 1\n' : ''}
 domain_veto: [${domainVeto.join(', ')}]
 
 mechanics:                       # protocol override points (ADR-0007)
@@ -128,7 +130,11 @@ constituencies:
       knowledge_cutoff_minimum: null
     mandate_alignment: null
 
-  - role: MEMBER                 # votes; tables motions only if granted
+${twoSides ? `  - role: DELEGATE               # the opposing side: must accept a result too
+    slots: 2
+    auto_demotion: false
+
+` : ''}  - role: MEMBER                 # votes; tables motions only if granted
     slots: 2
     auto_demotion: false
 ---
