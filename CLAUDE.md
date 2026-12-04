@@ -9,15 +9,15 @@ framework, plus the Phase 2 reference implementation.
 
 **Attribution:** Steve Krisjanovs, Cordfuse
 
-**Current status: v0.6.0 in progress on `feat/v0.6.0`.** One plain vocabulary
+**Current status: v0.6.0 released (PR #41).** One plain vocabulary
 (ADR-0012) and six rule-defined protocols (ADR-0013), each verified with real
 agents (claude-code, codex-cli) and by a distinctness test that fails if any two
 protocols behave alike. Plan, engine audit, dogfood results and handoff:
 [`docs/plans/plain-vocabulary-and-protocol-cull.md`](docs/plans/plain-vocabulary-and-protocol-cull.md).
-**Released: v0.5.0 (2026-11-25)** — npm `@cordfuse/politik@0.5.0`, Zenodo
-10.5281/zenodo.24545671 (deposited by hand; concept DOI 10.5281/zenodo.19490358
-always resolves to the latest). Previous: v0.4.0 (2026-11-05),
-10.5281/zenodo.23990434.
+**Released: v0.6.0 (2026-12-04)** — npm `@cordfuse/politik@0.6.0`, Zenodo
+version DOI pending the hand deposit (concept DOI 10.5281/zenodo.19490358 always
+resolves to the latest). Previous: v0.5.0 (2026-11-25), 10.5281/zenodo.24545671;
+v0.4.0 (2026-11-05), 10.5281/zenodo.23990434.
 
 Architecture decisions are in [`docs/adr/`](docs/adr/), all **Accepted**:
 ADR-0001 (transport), ADR-0002 (CHARTER.md schema), ADR-0003 (STATE.json schema),
