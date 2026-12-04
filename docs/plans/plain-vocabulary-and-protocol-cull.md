@@ -53,12 +53,16 @@ Three problems, found together.
 - **One plain vocabulary for every protocol.** Protocols lose `roles:` and
   `primitives:` entirely. Roles stay AUTHORITY / DELEGATE / OPERATOR / MEMBER /
   OBSERVER everywhere. A protocol is its rules, nothing else.
-- **Cut 7 protocols, keep and rename 6, add 1** (see lineup).
+- **Cut 8 protocols (including scrum), keep and rename 5, add 1** (see lineup).
 - **Every kept protocol must provably behave differently** from `majority-vote`,
   by test and by dogfood.
-- **Old commands stay forever as hidden aliases** — old sessions seal their
-  harness instruction files at session open, and those files call the old
-  commands. Removing aliases would permanently break them.
+- **Clean break, no backwards compatibility.** Nobody uses Politik yet, so there
+  are no old sessions to keep working: no command aliases, no old-name reading,
+  no v0.5.0 fixtures.
+- **Scrum is dropped entirely** — from the protocols and from the research. Scrum
+  is a work process (sprints, backlog, estimation, retros), not a decision rule;
+  its real decision model (the Product Owner alone accepts) is `single-decider`.
+  A thin Scrum would be a strawman in the research.
 
 ## Final protocol lineup
 
@@ -69,11 +73,10 @@ Three problems, found together.
 | `single-decider` | monarchy (+ socialism-collective, emergency-response-ics, corporate) | Owner decides, no vote, no appeals | **New rule** |
 | `elimination-rounds` | elimination-tournament | Knocked out each round, last one standing | Audit + fix escalation flag |
 | `panel-review` | peer-review | Panel judges; members can be voted off; ends at a verdict | Audit; may need more rules to justify itself |
-| `scrum-agile` | scrum | Locked Charter; no exits; ends when the goal is met | Audit; may need more rules to justify itself |
 | `adversarial-review` | adversarial-collaboration | Two opposing sides; a result counts only when both accept | **New rule** |
 
 Cut outright: parliamentary, republic, solo, monarchy, socialism-collective,
-emergency-response-ics, corporate. Their files remain in git history. "One human"
+emergency-response-ics, corporate, scrum. Their files remain in git history. "One human"
 (solo) is `--quorum 1`, not a protocol.
 
 ## Vocabulary map
@@ -82,7 +85,7 @@ emergency-response-ics, corporate. Their files remain in git history. "One human
 |---|---|---|
 | Hansard, `HANSARD.md` | record, `LOG.md` | `politik log` |
 | Division | BALLOT / vote | `politik vote open / cast / tally / break` |
-| AYE | YES (AYE still accepted) | `--vote YES\|NO\|ABSTAIN` |
+| AYE | YES | `--vote YES\|NO\|ABSTAIN` |
 | Assent | ENACT | `politik enact` |
 | Prorogue, `STATE_PROROGUED` | CLOSE, `CLOSED` | `politik close` |
 | Speaker | owner (role stays AUTHORITY) | `init --owner`, `--owner-confirmation` |
@@ -99,24 +102,12 @@ Unchanged: Motion, Ledger, Quorum, and every other command (`new`, `doctor`,
 `registry`, `cascade`, `standings`, `pair`, `match`).
 
 Old commands (`hansard`, `division`, `assent`, `prorogue`, `crisis`) and flags
-(`--speaker`, `--speaker-confirmation`): work, hidden from `--help`, print a
-one-line notice naming the new form, never removed.
+(`--speaker`, `--speaker-confirmation`) are removed outright.
 
 ## Backwards compatibility
 
-Persisted identifiers are read back from session history and state:
-
-- record entry types — `WRIT_DROP`, `DIVISION_CALLED`, crisis types, etc. — which
-  also appear in commit messages;
-- `STATE.json` state `PROROGUED`;
-- files `HANSARD.md`, `WRIT.md`;
-- Charter `protocol:` values naming cut or renamed protocols.
-
-Old git history cannot be rewritten (the record is immutable). New sessions write
-new names; one alias table in `canon.ts` maps old → new on read. A v0.5.0 session
-fixture must open, read, and act under v0.6.0. A Charter naming a cut protocol
-resolves to its replacement (`parliamentary`/`republic`/`solo` → `majority-vote`,
-`monarchy`/etc. → `single-decider`) with a notice.
+None. Nobody uses Politik yet. v0.6.0 does not read v0.5.0 sessions: old record
+types, state values, file names and protocol names are simply gone.
 
 ---
 
@@ -142,21 +133,20 @@ or **not enforced**. Specifically verify:
 - `mode` — confirm it is lint-only.
 
 Output: an audit table appended to this plan, and the list of gaps phase 3 builds.
-If `panel-review` or `scrum-agile` turn out to differ by too little, raise it
+If `panel-review` or `adversarial-review` turn out to differ by too little, raise it
 with Steve before phase 3 — cut or add real rules.
 
 ### Phase 2 — Vocabulary (engine + CLI)
 
 - CANON renames in `canon.ts`, `state.ts`, `hansard.ts` (rename module to match),
   record types, file names.
-- Old → new alias table for record types, state values, file names, protocol names.
-- New commands and flags; old ones as hidden aliases with notice.
+- New commands and flags; old ones removed.
 - Remove `roles:` / `primitives:` from the `Protocol` type, parser, SDK linter,
   `term`/`roleTerm` (`protocol.ts:224` fallback goes away).
 - `templates/parliamentary.ts` → `templates/session.ts`; instruction files and
   Charter template in plain words.
 - All help text, errors and output in plain words.
-- Tests: rename throughout; v0.5.0 session fixture opens and acts.
+- Tests: rename throughout.
 
 ### Phase 3 — Protocol set + real engines
 
@@ -190,21 +180,19 @@ with Steve before phase 3 — cut or add real rules.
 ### Phase 4 — Dogfood every kept protocol
 
 Unit tests prove a rule exists; a real session proves it holds. For **each of the
-7 protocols**:
+6 protocols**:
 
 - Scaffold and open a real session with a real human owner through a harness
   (Claude Code) and at least two real agents seated with `politik run`.
 - Drive a scenario designed to hit that protocol's distinguishing rule — e.g. a
   dissenting vote under `unanimous-vote`, an attempted vote under
   `single-decider`, one side refusing a result under `adversarial-review`, an
-  elimination round, a panel vote-off, a goal reached under `scrum-agile`.
+  elimination round, a panel vote-off.
 - Also hit the common surface: owner confirmation, escalation (or its refusal),
   misconduct report, close.
 - Confirm the record (`politik log`, `git log`) reads in plain words throughout
   and the ledger records cost.
 - Run one shared session across two clones (ADR-0011) under at least one protocol.
-- Open a v0.5.0 session under the new build and act on it, including its sealed
-  harness files calling old commands.
 - Log every bug found; one fix commit each; re-run the affected scenario.
 
 Output: a dogfood report per protocol appended to this plan (scenario, expected,
@@ -237,15 +225,20 @@ POLITIK-ARCHITECTURE, RUNTIME, PROTOCOLS, EXECUTION, RESEARCH, CLAUDE.md,
 - **RESEARCH.md rewrite:**
   - cut the Human Flaw thesis, vice/virtue tables, Marx thesis, Soviet and Republic
     case studies, and "first ever" claims;
-  - keep the Scrum baseline, reframed around `scrum-agile` without the vice
-    narrative;
+  - drop Scrum entirely: no Scrum arm, no Case Study I, no "Was Agile a
+    Mistake?" title, no enterprise human-Scrum-vs-Politik comparison (confounded).
+    Agile appears only in the introduction, as background: software teams adopted
+    it without comparing alternatives;
+  - thesis: "Does the decision rule (majority, unanimity, single decider,
+    elimination, panel, adversarial) measurably change AI agent team outcomes on
+    identical software engineering tasks?";
   - reframe groupthink as a question to test (do LLM committees herd, defer to
     authority, share blind spots — and which protocols reduce it?);
   - game theory: agents need explicit payoffs or Nash predictions are meaningless;
     fix table rows that describe behaviour rather than equilibria;
   - add a prior-work section (ChatDev, MetaGPT, AgentVerse, multi-agent debate,
     LLM repeated-game studies, LLM simulation of people) and state what differs;
-  - protocol set is the 7 above; one vocabulary removes the wording confound.
+  - protocol set is the 6 above; one vocabulary removes the wording confound.
 - `docs/plans/virtues-and-vices.md` cites the Human Flaw thesis as its basis —
   re-anchor it on "the record is the defence against bad faith"; the shipped
   `politik integrity` detector stays, with plain labels.
@@ -262,9 +255,7 @@ phase PR.
 
 ## Open items
 
-- `panel-review` and `scrum-agile` may be too thin after the audit — cut or extend
-  (phase 1 decides, with Steve).
-- `mode`: enforce as bundles, or remove from the format (phase 3, recommend enforce).
+- `mode`: recommend removing from the format (see audit finding 5) — awaiting Steve.
 - Exact shape of the `adversarial-review` Charter field for the two sides.
 
 ---
@@ -300,7 +291,6 @@ enforcement point → test.
 | `unanimous-vote` | unanimity; seals at verdict | `exit: none` |
 | `elimination-rounds` | elimination; last-standing; immutable Charter | `mode: darwinist` (and escalation left enabled) |
 | `panel-review` | seals at first carried vote | `exit: division` (no vote-off exists), `domain_veto: [OPERATOR]` |
-| `scrum-agile` | immutable Charter | `exit: none` |
 | `adversarial-review` | immutable Charter | `mode: immutable` |
 | `single-decider` | — | `mode: authoritarian` |
 
@@ -308,20 +298,18 @@ enforcement point → test.
 
 1. **`exit: none` and `exit: division` do nothing.** `panel-review`'s defining rule
    ("members can be voted off") does not exist; nor does the "no exits" rule of
-   `unanimous-vote` and `scrum-agile`. Build both: `none` refuses every exit
+   `unanimous-vote`. Build both: `none` refuses every exit
    except voluntary withdrawal and misconduct; `division` adds a vote-off motion.
-2. **`scrum-agile` and `adversarial-review` are each `majority-vote` + a locked
-   Charter**, and so identical to each other. `panel-review` is
-   `majority-vote` + "close at first carried vote". All three need real rules
-   (finding 1, the `adversarial-review` both-sides rule, and see open items) or
-   they fail the distinctness rule.
+2. **`adversarial-review` is `majority-vote` + a locked Charter** (as `scrum` was,
+   now dropped). `panel-review` is `majority-vote` + "close at first carried
+   vote". Both need real rules (finding 1 and the both-sides rule) or they fail the
+   distinctness rule.
 3. **`immutable_charter` is looked up from the installed protocol file by name.**
    It is not copied into the Charter, contradicting ADR-0006/0007 ("the Charter is
-   the runtime authority"). Two consequences: a protocol rename (this plan renames
-   `scrum` → `scrum-agile`) silently **unlocks** every existing session, because
-   the lookup returns null and the guard allows the act; and upgrading Politik can
-   change an open session's rules. Fix: copy it into the Charter at scaffold like
-   the other mechanics; keep a name-alias fallback for v0.5.0 sessions.
+   the runtime authority"). A renamed or removed protocol file silently **unlocks**
+   a session (the lookup returns null and the guard allows the act), and upgrading
+   Politik can change an open session's rules. Fix: copy it into the Charter at
+   scaffold like the other mechanics. No old-session fallback needed (clean break).
 4. **`domain_veto` bug confirmed** — scaffold drops the protocol's value.
 5. **`mode` and `no_record` are inert;** `record_mode: anchored` only permits
    squash. Phase 3 decides enforce-or-remove (recommend: `mode` removed from the
@@ -336,21 +324,17 @@ enforcement point → test.
 - `exit: none` enforcement; `exit: division` vote-off motion.
 - `single-decider`: owner enacts without a vote; vote commands refused; no appeals.
 - `adversarial-review`: declared opposing sides; enact requires acceptance from both.
-- Copy `immutable_charter` and `domain_veto` into the Charter at scaffold; alias
-  fallback for old sessions.
+- Copy `immutable_charter` and `domain_veto` into the Charter at scaffold.
 - `elimination-rounds`: `no_escalation: true`.
-- Remove `mode` (and `no_record`) from the protocol format, or enforce — decide
-  with Steve.
+- Remove `mode` (and `no_record`) from the protocol format, or enforce — awaiting
+  Steve (recommend remove).
 - Per-protocol distinctness tests.
 
-### Decision needed from Steve before phase 3
+### Decisions
 
-`scrum-agile`, `adversarial-review` and `panel-review` only become distinct once
-the gaps above are built. Proposed real rules:
+Scrum: **dropped** (Steve). `adversarial-review` and `panel-review` become distinct
+once the gaps above are built:
 
 - `panel-review`: `exit: division` (vote-off) + close at verdict + the panel
   (OPERATOR) holds a veto — all three real after phase 3.
 - `adversarial-review`: both-sides acceptance + locked Charter.
-- `scrum-agile`: locked Charter + `exit: none` (real after phase 3) + close when
-  the goal motion carries. Still thin; planning poker (secret simultaneous
-  estimates) would make it genuinely Scrum, but CANON has no secret ballot.
