@@ -10,7 +10,7 @@
 - **ADR-0004** — added the `ENACT` verb (then `ASSENT`) and the `CONFLICT` primitive.
 - **ADR-0012** — one plain vocabulary: Hansard → log, Division → vote (`BALLOT`), Assent → enact, Prorogue → close, Speaker → owner, Writ Drop → session opening, Standing Orders → Charter, Point of Order → escalation, constitutional crisis → owner misconduct; corrected the vocabulary note in CANON.
 - **ADR-0013** — protocols are rule sets, not vocabulary manifests; `mode` removed; six shipped protocols; actor capability reduced to three dimensions (archetypes, soft skills and the vice/virtue table removed).
-- **ADR-0014** — actor capability profiles and `roles/` files removed; each actor's agent and model are fixed when it is hired, recorded in the log, passed to the agent and verified after every turn.
+- **ADR-0014** — actor capability profiles and `roles/` files removed; each actor's harness (the CLI it runs on) and model are fixed when it is hired and recorded in the log; every turn records the harness version and verifies the model.
 
 ---
 
@@ -201,37 +201,39 @@ These are `DOMAIN_VETO` primitives — declared in Charter, not inferred.
 
 ---
 
-### Actor Agent and Model — Pinned at Hire
+### Actor Harness and Model — Pinned at Hire
 
 *(Amended by ADR-0014. This section described an actor capability profile — five dimensions, reduced to three by ADR-0013: role tier, hard skills, and model / knowledge grade, declared in `actors/<handle>.md` and matched against the seat. Hard skills, mandate and knowledge cutoff were self-declared and nothing could verify them, and the declared model was never checked against the model that actually ran. The profile is removed. The original text is preserved in git history and in every deposited Zenodo version.)*
 
-An actor is defined by its seat and, for a machine actor, by the agent and model that play it.
+An actor is defined by its seat and, for a machine actor, by its harness — the CLI program it runs on, such as `claude-code` or `codex-cli` — and its model.
 
 **Role tier** — trust level and verb access, covered in the Roles section: AUTHORITY → DELEGATE → OPERATOR → MEMBER → OBSERVER. The session's `AGENTS.md` lists each role's verbs, generated from the table the engine enforces.
 
-**Agent and model — fixed at hire, recorded in the log.**
+**Harness and model — fixed at hire, recorded in the log.**
 
 ```sh
-politik actor hire --subject op-1 --seat OPERATOR --agent codex-cli --model gpt-5.5
+politik actor hire --subject op-1 --seat OPERATOR --harness codex-cli --model gpt-5.5
 ```
 
-The hire entry records the agent and the model (or that the agent's default is used). The log is append-only, so an actor's model cannot change while it holds the seat; changing it is a recorded exit and a new hire. A human actor is hired with neither.
+The hire entry records the harness and the model (or that the harness's default is used). The log is append-only, so an actor's model cannot change while it holds the seat; changing it is a recorded exit and a new hire. A human actor is hired with neither.
 
-The Charter says which agents and models a seat may be filled with:
+The Charter says which harness and model pairs a seat may be filled with:
 
 ```yaml
 constituencies:
   - role: OPERATOR
     slots: 3
-    agents: [claude-code, codex-cli, gemini-cli]   # empty = any
-    models: [claude-opus-5-5, gpt-5.5, gemini-3-pro]   # empty = any
+    allow:                                   # empty = any
+      - { harness: claude-code, model: claude-opus-5-5 }
+      - { harness: codex-cli,   model: gpt-5.5 }
+      - { harness: gemini-cli }              # any model
 ```
 
-The model is set per actor, not per seat, because one seat can hold actors from several vendors — the composition a mixed-vendor study needs. The Charter is sealed when the session opens, so the allowed set cannot change mid-session. The engine refuses to hire, or to spawn, an agent or model the seat does not allow, regardless of operator assignment.
+The model is set per actor, not per seat, because one seat can hold actors from several vendors — the composition a mixed-vendor study needs. The Charter is sealed when the session opens, so the allowed set cannot change mid-session. The engine refuses to hire, or to spawn, a pair the seat does not allow, regardless of operator assignment.
 
-**Verification.** The engine passes the pinned model to the agent through the agent's own CLI flag, and after each turn compares it with the model the agent reports it ran. The turn is recorded as verified, as unverified (the agent reports no model), or as a `MODEL_MISMATCH`, which fails the turn and flags the acts recorded during it.
+**Verification.** The engine passes the pinned model through the harness's own flag. Each turn records the harness version, as the harness reports it, and compares the pinned model with the model the harness reports it ran. The turn is recorded as verified, as unverified (the harness reports no model), or as a `MODEL_MISMATCH`, which fails the turn and flags the acts recorded during it.
 
-**Research use:** the log records, for every actor, the agent and model it was hired with and whether each turn confirmed it, so a study can vary seat composition — for example a single model against a mix of vendors — and measure the effect. See RESEARCH.md.
+**Research use:** the log records, for every actor, the harness and model it was hired with, and for every turn the harness version and whether the model was confirmed, so a study can vary seat composition — for example a single model against a mix of vendors — and measure the effect. See RESEARCH.md.
 
 ### Human Traits — Three Tiers of Treatment
 
@@ -335,7 +337,7 @@ In Politik, `deadline` is a Charter parameter. It fires or it doesn't. There is 
 
 **Paper statement on structural eliminations:**
 
-*(Amended by ADR-0014: "actor capability profile" in the last sentence read as a controlled variable; the profile is removed, and team composition — which agent and model fill each seat, pinned at hire — replaces it.)*
+*(Amended by ADR-0014: "actor capability profile" in the last sentence read as a controlled variable; the profile is removed, and team composition — which harness and model fill each seat, pinned at hire — replaces it.)*
 
 *"The instrument controls for status signalling, physical dominance cues, anchoring bias from speaking order, motivational misalignment, and deadline-driven performance degradation by structural design — not by statistical control. These failure modes are eliminated universally across every session. The only variables that remain are protocol selection, team composition, and model capability. This represents a cleaner experimental design than any governance study conducted with human participants."*
 
@@ -459,7 +461,7 @@ scm.addCollaborator(handle, permission)
 
 ### File Sovereignty Rules
 
-*(Amended by ADR-0014: `roles/*.md` and `actors/*.md` are no longer part of a session. Who plays each seat, with which agent and model, is recorded on the hire entry in LOG.md.)*
+*(Amended by ADR-0014: `roles/*.md` and `actors/*.md` are no longer part of a session. Who plays each seat, on which harness and model, is recorded on the hire entry in LOG.md.)*
 
 ```
 CHARTER.md          → owner writes, agents read only

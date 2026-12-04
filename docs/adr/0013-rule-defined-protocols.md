@@ -71,7 +71,7 @@ emergency-response-ics, corporate, scrum. "One human" is `--quorum 1`.
 ### Actor capability
 
 > **Superseded by ADR-0014 (v0.6.2):** actor profiles and the capability check are
-> removed; an actor's agent and model are fixed at hire and recorded in the log.
+> removed; an actor's harness and model are fixed at hire and recorded in the log.
 
 Archetypes and soft skills are removed: neither gated seating nor reached an agent.
 Three dimensions remain — role tier, hard skills, model and knowledge cutoff —

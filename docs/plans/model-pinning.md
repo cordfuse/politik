@@ -160,6 +160,22 @@ claude-code with gpt-6-luna. Such a turn would fail at the agent (or be recorded
 a mismatch), so nothing wrong is recorded as right, but the hire should refuse it.
 Options in the PR discussion.
 
+## Revision: harness, allowed pairs, version per turn
+
+Decided with Steve after the full session above:
+
+- **"Harness", not "agent"**, for the CLI an actor runs on (`claude-code`): "agent"
+  already means the actor. `--harness`, `Harness` on the hire entry,
+  `src/harnesses.ts`, `politik doctor` reports harnesses. Supersedes the
+  `--agent` / `agents:` wording in the decisions above.
+- **Allowed pairs** replace the independent `agents:` / `models:` lists:
+  `allow: [{ harness, model? }]`. Closes the pairing gap.
+- **Harness version recorded on every turn** (`<command> --version`), beside the
+  model. Kept out: path overrides and user-defined harnesses.
+
+Verified: typecheck clean, 747 tests (pair refusals, including claude-code with
+another vendor's model; version recorded through the real binary with a shim).
+
 ## Follow-up
 
 - Codex verification: Codex writes the model to its own session files (keyed by
