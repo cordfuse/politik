@@ -541,3 +541,30 @@ Branch `feat/v0.6.0`. Phases 1–4 done. Remaining:
    A null result on any hypothesis is still a result.
 2. Then the single `feat/v0.6.0` PR + NAS description dump; release on Steve's
    explicit "ship it".
+
+---
+
+## Phase 5 — Documentation: done
+
+- **New:** ADR-0012 (plain vocabulary), ADR-0013 (rule-defined protocols). ADRs
+  0001–0011 keep their wording as history, each with a superseded note.
+- **Rewritten:** README (plain vocabulary, six protocols with real-world
+  equivalents, the thesis revision stated openly), PROTOCOLS.md (the six
+  protocols and every rule setting), RESEARCH.md (Condorcet-led hypotheses H1–H4,
+  study design, prior work, Nash moved to future work, the revision stated),
+  protocols/CONTRIBUTING.md (a new protocol needs a new enforced rule).
+- **POLITIK-ARCHITECTURE.md:** targeted edits authorised by ADR-0012 / ADR-0013,
+  each amended passage marked, amendment log at the top.
+- **Updated:** RUNTIME.md (vocabulary, commands, Human Flaw sections replaced),
+  EXECUTION.md (history kept; open research phases updated), SCM-PROVIDERS.md,
+  politik CLAUDE.md current sections. AUDIT.md kept as history with a note.
+- **Plan renamed:** `docs/plans/bad-faith-detector.md` (was virtues-and-vices).
+- **Checked:** every `politik` command in the docs exists in `--help`; the README's
+  scripted session runs as written.
+- **Found and fixed on the way:** `close` accepted any `--trigger` string (now only
+  defined triggers, checked before staging); user-facing "constitutional" wording
+  ("Permanent act" in the confirm prompt).
+
+**Next:** the single `feat/v0.6.0` PR + NAS description dump. Release (version
+bump, tag, npm, Zenodo with the thesis-revision note) waits for Steve's
+explicit "ship it".
