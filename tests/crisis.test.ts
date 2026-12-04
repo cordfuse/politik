@@ -11,7 +11,7 @@ import {
   type WitnessCouncil,
 } from '../src/crisis.ts';
 import { createState } from '../src/state.ts';
-import { prorogue } from '../src/prorogation.ts';
+import { closeSession } from '../src/closing.ts';
 
 const CONVENED = createState({
   session_guid: 'collapse',
@@ -159,16 +159,16 @@ describe('suspension', () => {
     assert.equal(result.entry.actor, 'RECORD');
   });
 
-  it('cannot be prorogued away — the receipts must survive', () => {
+  it('cannot be closed away — the receipts must survive', () => {
     const h = captured();
     const suspended = suspendForCrisis(checkCapture(h, 2), AT, CONVENED, h);
     assert.throws(
       () =>
-        prorogue(
+        closeSession(
           { at: AT, actor: 'corrupt-speaker', role: 'AUTHORITY', trigger: 'TRIGGER_SPEAKER', state: suspended.state },
           suspended.log,
         ),
-      /cannot be prorogued/,
+      /cannot be closed/,
     );
   });
 });

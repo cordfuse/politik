@@ -162,8 +162,8 @@ describe('resume', () => {
     }
   });
 
-  it('refuses to resume a PROROGUED proceeding', () => {
-    const done = createState({ ...CONVENED, state: 'PROROGUED', updated_at: '2026-04-08T20:00:00Z' });
+  it('refuses to resume a CLOSED proceeding', () => {
+    const done = createState({ ...CONVENED, state: 'CLOSED', updated_at: '2026-04-08T20:00:00Z' });
     assert.throws(() => resume('2026-04-08T21:00:00Z', 'speaker', done, BASE), HeartbeatError);
   });
 

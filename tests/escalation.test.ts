@@ -191,7 +191,7 @@ describe('constitutional constraints on ruling', () => {
 });
 
 describe('a Point of Order may only be raised from a live sitting', () => {
-  const stateIn = (s: 'PROROGUED' | 'SUSPENDED' | 'STALE' | 'INVALID') =>
+  const stateIn = (s: 'CLOSED' | 'SUSPENDED' | 'STALE' | 'INVALID') =>
     createState({
       session_guid: 'session-1',
       protocol: 'parliamentary',
@@ -200,7 +200,7 @@ describe('a Point of Order may only be raised from a live sitting', () => {
       updated_at: '2026-04-08T14:00:00Z',
     });
 
-  for (const s of ['PROROGUED', 'SUSPENDED', 'STALE', 'INVALID'] as const) {
+  for (const s of ['CLOSED', 'SUSPENDED', 'STALE', 'INVALID'] as const) {
     it(`refuses to file while the session is ${s}`, () => {
       assert.throws(
         () =>

@@ -1,9 +1,9 @@
 /**
- * Prorogation — permanent close of a proceeding.
+ * Closing — permanent close of a proceeding.
  *
- * Prorogued means the record is sealed and the repo archived
+ * Closed means the record is sealed and the repo archived
  * (POLITIK-ARCHITECTURE.md § Session States). It is terminal: unlike a
- * SUSPENDED session, a prorogued one does not resume.
+ * SUSPENDED session, a closed one does not resume.
  *
  * Four triggers end a proceeding, first-one-wins (RUNTIME.md § Session
  * Termination Conditions):
@@ -43,7 +43,7 @@ export type Trigger = (typeof TRIGGERS)[number];
 
 /**
  * When a session ends on its own — the third protocol override point (ADR-0007).
- * `objective` (default) ends only on an explicit prorogation or a configured
+ * `objective` (default) ends only on an explicit closing or a configured
  * ceiling. `last-standing` ends the moment one seated actor remains — the Battle
  * Royale terminal, checked after an elimination cull. `verdict` ends the moment a
  * Division carries — a decision has been reached, so the Jury rises. Composed
@@ -188,17 +188,17 @@ export const checkTermination = (
 };
 
 /* -------------------------------------------------------------------------- */
-/* Prorogation                                                                 */
+/* Closing                                                                 */
 /* -------------------------------------------------------------------------- */
 
-export class ProrogationError extends Error {
+export class CloseError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = 'ProrogationError';
+    this.name = 'CloseError';
   }
 }
 
-export interface ProrogationInput {
+export interface CloseInput {
   readonly at: string;
   readonly actor: string;
   readonly role: Role;
@@ -212,7 +212,7 @@ export interface ProrogationInput {
   readonly milestone_id?: string | null;
 }
 
-export interface ProrogationResult {
+export interface CloseResult {
   readonly state: SessionStateFile;
   readonly files: readonly FileWrite[];
   readonly log: string;
@@ -221,41 +221,41 @@ export interface ProrogationResult {
 }
 
 /**
- * Prorogue a proceeding.
+ * Close a proceeding.
  *
  * Constraints enforced:
- *  - A TRIGGER_SPEAKER prorogation requires AUTHORITY. DISSOLVE is an
+ *  - A TRIGGER_SPEAKER closing requires AUTHORITY. DISSOLVE is an
  *    AUTHORITY verb; the automatic triggers are the engine's and need no actor
  *    authority.
- *  - An already-prorogued session cannot be prorogued twice — the record is
+ *  - An already-closed session cannot be closed twice — the record is
  *    sealed, and a second seal would be a post-seal write.
- *  - A session in CONSTITUTIONAL_CRISIS cannot be prorogued. RUNTIME.md is
- *    explicit that a crisis suspends rather than prorogues, precisely so a
+ *  - A session in CONSTITUTIONAL_CRISIS cannot be closed. RUNTIME.md is
+ *    explicit that a crisis suspends rather than closes, precisely so a
  *    captured AUTHORITY cannot dissolve the session before evidence
  *    accumulates. The substrate must survive a premature dissolution.
  */
-export const prorogue = (
-  input: ProrogationInput,
+export const closeSession = (
+  input: CloseInput,
   log: string,
-): ProrogationResult => {
-  if (input.state.state === 'PROROGUED') {
-    throw new ProrogationError('session is already prorogued — the record is sealed');
+): CloseResult => {
+  if (input.state.state === 'CLOSED') {
+    throw new CloseError('session is already closed — the record is sealed');
   }
   if (input.trigger === 'TRIGGER_SPEAKER' && input.role !== 'AUTHORITY') {
-    throw new ProrogationError(
+    throw new CloseError(
       `DISSOLVE is an AUTHORITY verb — ${input.actor} is ${input.role}`,
     );
   }
   if (input.state.suspension?.cause === 'CONSTITUTIONAL_CRISIS') {
-    throw new ProrogationError(
-      'a session in CONSTITUTIONAL_CRISIS cannot be prorogued — it suspends pending external review',
+    throw new CloseError(
+      'a session in CONSTITUTIONAL_CRISIS cannot be closed — it suspends pending external review',
     );
   }
 
   const state = createState({
     session_guid: input.state.session_guid,
     protocol: input.state.protocol,
-    state: 'PROROGUED',
+    state: 'CLOSED',
     quorum: input.state.quorum,
     log_head: input.state.log_head,
     updated_at: input.at,
@@ -264,7 +264,7 @@ export const prorogue = (
 
   const fields: Record<string, string> = {
     Trigger: input.trigger,
-    'Session status': 'PROROGUED — record sealed',
+    'Session status': 'CLOSED — record sealed',
   };
 
   // The record names every condition, not just the one that fired.
@@ -280,7 +280,7 @@ export const prorogue = (
         '# SESSION SUMMARY',
         '',
         `**Session:** ${input.state.session_guid}`,
-        `**Prorogued:** ${input.at}`,
+        `**Closed:** ${input.at}`,
         `**Trigger:** ${input.trigger}`,
         '',
         '---',

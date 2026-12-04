@@ -12,7 +12,7 @@
  *
  *   PATH_A — transient. Retry; no human needed.
  *   PATH_B — a human must fix it. Suspend and escalate.
- *   PATH_C — irrecoverable. Prorogue.
+ *   PATH_C — irrecoverable. Close.
  *
  * ## On classifying from stderr
  *

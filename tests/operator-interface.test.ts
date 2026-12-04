@@ -235,12 +235,12 @@ describe('the Speaker\'s confirmation — pending acts (ADR-0010 §2)', () => {
     });
   });
 
-  it('gates rule and prorogue as well', async () => {
+  it('gates rule and close as well', async () => {
     await withTmp(async (dir) => {
       await convene(dir);
       const rule = await runBin(['rule', '--dir', dir, '--actor', 'steve', '--outcome', 'UPHELD', '--body', 'sustained'], HARNESS);
       assert.equal(rule.code, 3, rule.err);
-      const pro = await runBin(['prorogue', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY', '--trigger', 'objective_met'], HARNESS);
+      const pro = await runBin(['close', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY', '--trigger', 'objective_met'], HARNESS);
       assert.equal(pro.code, 3, pro.err);
       assert.equal((await pendingIds(dir)).length, 2);
     });

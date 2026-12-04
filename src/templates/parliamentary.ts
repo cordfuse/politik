@@ -68,7 +68,7 @@ session:
   deadline: null                 # ISO-8601 wall-clock ceiling, or null
   merge_strategy: merge_commit   # squash is invalid under record_mode: distributed
   assent: AUTHORITY              # only the Speaker enacts a carried Motion
-  speaker_confirmation: ${speakerConfirmation}   # 'required' = assent/rule/prorogue requested by an AI
+  speaker_confirmation: ${speakerConfirmation}   # 'required' = assent/rule/close requested by an AI
                                  # harness or script wait for the Speaker to run politik confirm (ADR-0010)
   signed_confirmations: off      # 'required' = a confirmed act's commit must be signed with the
                                  # confirming person's git signing key (ADR-0011)
@@ -141,7 +141,7 @@ engine enforces is in the frontmatter above.
 
 This Parliament sits to deliver the business set out in the Order Paper. The
 Speaker is constitutionally present, not operationally present: they drop the
-Writ, rule on Points of Order, and prorogue. They do not do the work.
+Writ, rule on Points of Order, and close. They do not do the work.
 
 ## 2. Motions
 
@@ -204,7 +204,7 @@ code.
 - Drop the Writ and define the Standing Orders
 - Rule on Points of Order; the ruling is committed and permanent
 - Grant Assent to carried Motions
-- Prorogue the Parliament
+- Close the Parliament
 
 **Verbs:** all, including ASSENT, VETO, PROMOTE, DEMOTE, HIRE, FIRE, EXPEL,
 SUSPEND, DISSOLVE.
@@ -297,7 +297,7 @@ ${role.body}
  * once and rendered under each protocol's term.
  */
 const CANON_ROLE_BODY: Readonly<Record<Role, string>> = {
-  AUTHORITY: `The constitutional authority of this session — **always human**. The Charter cannot declare a machine here, and one that does fails Writ Drop validation. Present, not operational: defines the Standing Orders, rules on escalations, grants Assent to carried Motions, and prorogues the session. Does not do the substantive work.
+  AUTHORITY: `The constitutional authority of this session — **always human**. The Charter cannot declare a machine here, and one that does fails Writ Drop validation. Present, not operational: defines the Standing Orders, rules on escalations, grants Assent to carried Motions, and closes the session. Does not do the substantive work.
 
 **Verbs:** all, including ASSENT, VETO, PROMOTE, DEMOTE, HIRE, FIRE, EXPEL, SUSPEND, DISSOLVE.
 
@@ -382,7 +382,7 @@ export const LABEL_TAXONOMY: readonly LabelSpec[] = Object.freeze([
  * Order Paper — the business before the House, as a GitHub Projects board.
  *
  * A Milestone is a sitting: the business intended for one continuous stretch of
- * the proceeding. Closing the Milestone is part of prorogation.
+ * the proceeding. Closing the Milestone is part of closing.
  */
 export const orderPaperTemplate = (protocol: Protocol): string => {
   const session = term(protocol, 'SESSION');
@@ -405,8 +405,8 @@ protocol's vocabulary.
 | Withdrawn | closed without enactment | — |
 | Point of Order | ESCALATION — suspended pending a ruling | ${escalation} |
 
-A **Milestone** is a sitting; its closure is part of prorogation, and the
-prorogation flow surfaces the milestone id for the caller to close.
+A **Milestone** is a sitting; its closure is part of closing, and the
+closing flow surfaces the milestone id for the caller to close.
 
 ## Business
 
@@ -464,7 +464,7 @@ politik run --agent claude-code --actor <a> --role OPERATOR --task "..."
 
 More verbs: \`actor hire|promote|demote|exit|dispute|reinstate\`, \`escalate\` /
 \`rule\` (Points of Order), \`crisis\`, \`conflict\`, \`challenge\`, \`pair\` / \`match\`
-(tournaments), \`prorogue\` (seal the session). \`politik --help\` lists everything,
+(tournaments), \`close\` (seal the session). \`politik --help\` lists everything,
 and the CLI's own errors name the flags each command needs.
 
 ## The one rule that matters
@@ -482,7 +482,7 @@ They talk in plain language; you turn it into \`politik\` commands.
   \`pending\` change nothing — use them to answer questions. Before any command
   that writes, show the Speaker the exact command and what it will do.
 - **Constitutional acts wait for the Speaker.** With \`speaker_confirmation:
-  required\` in the Charter, \`assent\`, \`rule\` and \`prorogue\` run by you are
+  required\` in the Charter, \`assent\`, \`rule\` and \`close\` run by you are
   *staged*, not recorded (exit code 3). Tell the Speaker the pending id and that
   they confirm it **in their own terminal** with \`politik confirm <id>\`.
   **Never run \`politik confirm\` yourself** — it refuses inside a harness anyway.

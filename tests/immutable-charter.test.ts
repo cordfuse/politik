@@ -8,7 +8,7 @@
  * must be refused, because the whole point of this protocol class is that the
  * constitution cannot change once the session opens. A mutable protocol
  * (parliamentary) must be unaffected — amendment is legitimate there — and
- * prorogue stays available so a tampered session can still be ended.
+ * close stays available so a tampered session can still be ended.
  *
  * This drives the real binary end to end.
  *
@@ -59,12 +59,12 @@ describe('immutable Charter enforcement', () => {
         'a tampered immutable Charter must refuse the act (EXIT.REFUSED)',
       );
 
-      // Prorogue remains available — a compromised session can still be closed.
+      // Close remains available — a compromised session can still be closed.
       assert.equal(
-        await run(['prorogue', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
+        await run(['close', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
           '--trigger', 'objective_met', '--summary', 'closing a tampered session']),
         0,
-        'prorogue must stay available even when the immutable Charter was edited',
+        'close must stay available even when the immutable Charter was edited',
       );
     } finally {
       await rm(dir, { recursive: true, force: true });

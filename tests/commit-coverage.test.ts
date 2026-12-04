@@ -2,13 +2,13 @@
  * Regression: a governance act must leave nothing uncommitted.
  *
  * The record cites side-files by path — a Point of Order's body, a ruling's
- * reasoning, the prorogation's sealed summary. If the command writes those files
+ * reasoning, the closing's sealed summary. If the command writes those files
  * but commits only LOG.md/STATE.json/LEDGER.md, the canonical record points
  * at content that never entered git: clean the working tree and the substance is
  * gone while the record still references it. "The record is the source of truth"
  * requires every file the record names to be in the record's history.
  *
- * This drives the real binary through escalate → rule → prorogue and asserts the
+ * This drives the real binary through escalate → rule → close and asserts the
  * working tree is clean after each — every cited file committed.
  *
  * Attribution: Steve Krisjanovs, Cordfuse
@@ -58,10 +58,10 @@ describe('a governance act leaves nothing uncommitted', () => {
       assert.equal(await porcelain(dir), '',
         'ruling file must be committed, not left untracked');
 
-      await run(['prorogue', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
+      await run(['close', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
         '--trigger', 'objective_met', '--summary', 'done']);
       assert.equal(await porcelain(dir), '',
-        'prorogation seal must be committed — "the record is sealed" must be true on git');
+        'closing seal must be committed — "the record is sealed" must be true on git');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

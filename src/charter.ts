@@ -24,7 +24,7 @@ import {
 } from './canon.ts';
 import type { ProtocolRecordMode } from './protocol.ts';
 import { isResolution, isExitPolicy, type Resolution, type ExitPolicy } from './division.ts';
-import { isTerminationPolicy, type TerminationPolicy } from './prorogation.ts';
+import { isTerminationPolicy, type TerminationPolicy } from './closing.ts';
 
 /**
  * A content fingerprint of a Charter's source text.
@@ -98,7 +98,7 @@ export interface SessionBlock {
   readonly merge_strategy: MergeStrategy;
   readonly assent: Role;
   /**
-   * ADR-0010: whether assent, rule and prorogue requested by an AI harness or a
+   * ADR-0010: whether assent, rule and close requested by an AI harness or a
    * script are staged for the Speaker's confirmation. Absent means 'off', so every
    * session convened before ADR-0010 behaves exactly as it did.
    */

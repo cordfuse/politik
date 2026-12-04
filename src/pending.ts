@@ -2,7 +2,7 @@
  * Pending acts — the Speaker's confirmation (ADR-0010 §2).
  *
  * Under `speaker_confirmation: required`, a constitutional act (assent, rule,
- * prorogue) requested by an AI harness or a script is not executed. It is staged
+ * close) requested by an AI harness or a script is not executed. It is staged
  * here, and only `politik confirm <id>`, run by the Speaker at a terminal,
  * executes it. Nothing staged ever reaches the record: these files live under
  * `.politik/pending/`, which no governance commit stages, and are deleted once
@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { deletePendingRef, readPendingRefs, syncConfig, writePendingRef } from './remote.ts';
 
 /** The acts that exercise the Speaker's constitutional authority. */
-export const CONSTITUTIONAL_ACTS = ['assent', 'rule', 'prorogue'] as const;
+export const CONSTITUTIONAL_ACTS = ['assent', 'rule', 'close'] as const;
 export type ConstitutionalAct = (typeof CONSTITUTIONAL_ACTS)[number];
 
 export const isConstitutionalAct = (name: string): name is ConstitutionalAct =>

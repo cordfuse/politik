@@ -231,10 +231,10 @@ export const checkCapture = (
 /**
  * Suspend the session for constitutional crisis.
  *
- * Suspends rather than prorogues, deliberately. A prorogued session is sealed
+ * Suspends rather than closes, deliberately. A closed session is sealed
  * and archived — which is precisely what a captured AUTHORITY would want, since
  * it stops the record before more evidence accumulates. Suspension keeps the
- * proceeding open and the record live. `prorogue()` already refuses a session
+ * proceeding open and the record live. `closeSession()` already refuses a session
  * in this state.
  */
 export const suspendForCrisis = (

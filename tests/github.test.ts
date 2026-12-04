@@ -195,7 +195,7 @@ describe('admin surface', () => {
     assert.equal((calls[0]?.body as { color: string }).color, 'ff0000');
   });
 
-  it('closes a milestone on prorogation', async () => {
+  it('closes a milestone on closing', async () => {
     const { fetch, calls } = stubFetch([{}]);
     await provider(fetch).closeMilestone('3');
     assert.equal(calls[0]?.method, 'PATCH');

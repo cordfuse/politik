@@ -101,7 +101,7 @@ export type Verb = (typeof VERBS)[number];
 export const STATES = [
   'STATE_CONVENED',
   'STATE_SUSPENDED',
-  'STATE_PROROGUED',
+  'STATE_CLOSED',
   'STATE_STALE',
   'STATE_INVALID',
 ] as const;

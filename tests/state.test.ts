@@ -22,7 +22,7 @@ const base = {
 describe('state representation', () => {
   it('maps CANON codes to the ADR-0003 wire form', () => {
     assert.equal(toSessionState('STATE_CONVENED'), 'CONVENED');
-    assert.equal(toSessionState('STATE_PROROGUED'), 'PROROGUED');
+    assert.equal(toSessionState('STATE_CLOSED'), 'CLOSED');
   });
 
   it('round-trips both directions', () => {

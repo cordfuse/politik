@@ -2,14 +2,14 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  ProrogationError,
+  CloseError,
   TERMINATION_POLICIES,
   checkTermination,
   isTerminationPolicy,
   lastStanding,
-  prorogue,
+  closeSession,
   type Ceilings,
-} from '../src/prorogation.ts';
+} from '../src/closing.ts';
 import { createState } from '../src/state.ts';
 import { hire } from '../src/actors.ts';
 import { lastEntry, parseEntries } from '../src/log.ts';
@@ -122,9 +122,9 @@ describe('cost warning', () => {
   });
 });
 
-describe('prorogation', () => {
+describe('closing', () => {
   const check = checkTermination(ALL, totals({ motions: 20 }));
-  const result = prorogue(
+  const result = closeSession(
     {
       at: '2026-04-09T21:12:00Z',
       actor: 'RECORD',
@@ -138,8 +138,8 @@ describe('prorogation', () => {
     LOG,
   );
 
-  it('moves the session to PROROGUED', () => {
-    assert.equal(result.state.state, 'PROROGUED');
+  it('moves the session to CLOSED', () => {
+    assert.equal(result.state.state, 'CLOSED');
     assert.equal(result.state.suspension, null);
   });
 
@@ -162,7 +162,7 @@ describe('prorogation', () => {
   });
 
   it('omits the summary file when none is supplied', () => {
-    const bare = prorogue(
+    const bare = closeSession(
       { at: '2026-04-09T21:12:00Z', actor: 'RECORD', role: 'OPERATOR', trigger: 'TRIGGER_COST', state: CONVENED },
       LOG,
     );
@@ -185,38 +185,38 @@ describe('constraints', () => {
 
   it('refuses DISSOLVE from anyone but AUTHORITY', () => {
     for (const role of ['DELEGATE', 'OPERATOR', 'MEMBER', 'OBSERVER'] as const) {
-      assert.throws(() => prorogue({ ...base, role }, LOG), ProrogationError);
+      assert.throws(() => closeSession({ ...base, role }, LOG), CloseError);
     }
   });
 
   it('permits AUTHORITY to dissolve', () => {
-    const result = prorogue({ ...base, role: 'AUTHORITY' }, LOG);
-    assert.equal(result.state.state, 'PROROGUED');
+    const result = closeSession({ ...base, role: 'AUTHORITY' }, LOG);
+    assert.equal(result.state.state, 'CLOSED');
   });
 
   it('permits an engine trigger from a non-AUTHORITY actor', () => {
-    const result = prorogue(
+    const result = closeSession(
       { ...base, role: 'OPERATOR', trigger: 'TRIGGER_COST' },
       LOG,
     );
-    assert.equal(result.state.state, 'PROROGUED');
+    assert.equal(result.state.state, 'CLOSED');
   });
 
-  it('refuses to prorogue an already-prorogued session', () => {
+  it('refuses to close an already-closed session', () => {
     const sealed = createState({
       session_guid: 'session-1',
       protocol: 'parliamentary',
-      state: 'PROROGUED',
+      state: 'CLOSED',
       quorum: { required: 2, present: 2 },
       updated_at: '2026-04-09T21:12:00Z',
     });
     assert.throws(
-      () => prorogue({ ...base, role: 'AUTHORITY', state: sealed }, LOG),
-      /already prorogued/,
+      () => closeSession({ ...base, role: 'AUTHORITY', state: sealed }, LOG),
+      /already closed/,
     );
   });
 
-  it('refuses to prorogue a session in CONSTITUTIONAL_CRISIS', () => {
+  it('refuses to close a session in CONSTITUTIONAL_CRISIS', () => {
     const captured = createState({
       session_guid: 'session-1',
       protocol: 'parliamentary',
@@ -231,12 +231,12 @@ describe('constraints', () => {
       },
     });
     assert.throws(
-      () => prorogue({ ...base, role: 'AUTHORITY', state: captured }, LOG),
-      /cannot be prorogued/,
+      () => closeSession({ ...base, role: 'AUTHORITY', state: captured }, LOG),
+      /cannot be closed/,
     );
   });
 
-  it('still allows a suspended session to be prorogued for ordinary causes', () => {
+  it('still allows a suspended session to be closed for ordinary causes', () => {
     const paused = createState({
       session_guid: 'session-1',
       protocol: 'parliamentary',
@@ -250,18 +250,18 @@ describe('constraints', () => {
         escalation_ref: null,
       },
     });
-    const result = prorogue({ ...base, role: 'AUTHORITY', state: paused }, LOG);
-    assert.equal(result.state.state, 'PROROGUED');
+    const result = closeSession({ ...base, role: 'AUTHORITY', state: paused }, LOG);
+    assert.equal(result.state.state, 'CLOSED');
   });
 });
 
 describe('sealed record', () => {
-  it('preserves prior entries through prorogation', () => {
-    const withEntry = prorogue(
+  it('preserves prior entries through closing', () => {
+    const withEntry = closeSession(
       { at: '2026-04-09T21:12:00Z', actor: 'speaker', role: 'AUTHORITY', trigger: 'TRIGGER_SPEAKER', state: CONVENED },
       LOG,
     );
-    const again = prorogue(
+    const again = closeSession(
       { at: '2026-04-09T21:13:00Z', actor: 'speaker', role: 'AUTHORITY', trigger: 'TRIGGER_SPEAKER', state: CONVENED },
       withEntry.log,
     );
@@ -314,7 +314,7 @@ describe('termination: verdict (ADR-0007)', () => {
   });
 
   it('seals via TRIGGER_VERDICT as an engine trigger, no AUTHORITY needed', () => {
-    const result = prorogue(
+    const result = closeSession(
       {
         at: '2026-04-08T15:00:00Z',
         actor: 'RECORD',
@@ -325,6 +325,6 @@ describe('termination: verdict (ADR-0007)', () => {
       },
       '# LOG\n\n---\n',
     );
-    assert.equal(result.state.state, 'PROROGUED');
+    assert.equal(result.state.state, 'CLOSED');
   });
 });

@@ -69,7 +69,7 @@ import {
   type Protocol, type ProtocolMode,
 } from './protocol.ts';
 import { reviewIntegrity } from './integrity.ts';
-import { checkTermination, isTerminationPolicy, lastStanding, prorogue, type Trigger } from './prorogation.ts';
+import { checkTermination, isTerminationPolicy, lastStanding, closeSession, type Trigger } from './closing.ts';
 import { RECORD_TYPES, appendEntry, parseEntries } from './log.ts';
 import type { FileWrite } from './scm.ts';
 
@@ -132,7 +132,7 @@ Usage
   politik status [--dir <dir>] [--json]
   politik log [--dir <dir>]           # the record, in the protocol's vocabulary
   politik integrity [--dir <dir>]         # scan the record for bad-faith patterns
-  politik prorogue [--dir <dir>] --actor <handle> --role <ROLE> --trigger <TRIGGER>
+  politik close [--dir <dir>] --actor <handle> --role <ROLE> --trigger <TRIGGER>
   politik standings [--dir <dir>] [--by win-loss|survival]   # score a competitive protocol
   politik pair --format swiss|round-robin|single-elim [--dir <dir>]   # pair the next round of MATCHes
   politik match report --match <id> --winner <contestant> [--actor <referee>]
@@ -163,7 +163,7 @@ Commands
   motion      Bind a Motion to a pull request so Assent can enact it.
   ledger      Total the session's measured cost.
   status      Read STATE.json and summarise the proceeding.
-  prorogue    Close a proceeding permanently and seal the record.
+  close    Close a proceeding permanently and seal the record.
   standings   Score a competitive protocol from the record (win-loss or survival).
   pair        Pair the next round of MATCHes by format (swiss, round-robin, single-elim).
   match       Report a MATCH result, or list the bracket.
@@ -1012,7 +1012,7 @@ const immutableCharterViolation = async (
     'Standing Orders are fixed at Writ Drop and cannot be amended mid-session,',
     'yet CHARTER.md has changed since',
     `(${recorded.slice(0, 12)} → ${now.slice(0, 12)}).`,
-    'Revert CHARTER.md to its Writ Drop text, or prorogue this session and',
+    'Revert CHARTER.md to its Writ Drop text, or close this session and',
     'convene a new one under the amended Charter.',
   ].join(' ');
 };
@@ -1372,7 +1372,7 @@ const cmdDivision = async (argv: readonly string[]): Promise<number> => {
       // moment a Division carries: a decision has been reached and the body rises.
       let terminationMsg: string | null = null;
       const seal = async (trigger: Trigger, summary: string, msg: string) => {
-        const end = prorogue(
+        const end = closeSession(
           { at: nowStamp(), actor: 'RECORD', role: 'OPERATOR' as never, trigger, state, summary },
           doc,
         );
@@ -1666,8 +1666,8 @@ const cmdSnapshot = async (argv: readonly string[]): Promise<number> => {
   if (state === null || charter === null) { err(`snapshot: ${dir} is not a session repo`); return EXIT.USAGE; }
   // A checkpoint records live business (completed/in-flight/pending) so a STALE
   // sitting can resume from it — meaningless on a sealed or dead session, and
-  // appending to a record prorogation sealed would break the seal.
-  if (state.state === 'PROROGUED' || state.state === 'INVALID') {
+  // appending to a record closing sealed would break the seal.
+  if (state.state === 'CLOSED' || state.state === 'INVALID') {
     err(`snapshot refused: the session is ${state.state} — its record is sealed`);
     return EXIT.REFUSED;
   }
@@ -1880,7 +1880,7 @@ const cmdEscalate = async (argv: readonly string[]): Promise<number> => {
     return EXIT.REFUSED;
   }
   // A Point of Order suspends a live sitting; refuse from any other state so a
-  // sealed (PROROGUED) session is never reopened and a pending ruling is never
+  // sealed (CLOSED) session is never reopened and a pending ruling is never
   // clobbered. Mirrors division/assent.
   if (state.state !== 'CONVENED') {
     err(`escalate refused: cannot raise a Point of Order while the session is ${state.state}`);
@@ -2445,7 +2445,7 @@ const cmdStatus = async (argv: readonly string[]): Promise<number> => {
   return EXIT.OK;
 };
 
-const cmdProrogue = async (argv: readonly string[]): Promise<number> => {
+const cmdClose = async (argv: readonly string[]): Promise<number> => {
   const { values } = parseArgs({
     args: [...argv],
     options: {
@@ -2459,29 +2459,29 @@ const cmdProrogue = async (argv: readonly string[]): Promise<number> => {
 
   const dir = values.dir ?? '.';
   if (values.actor === undefined || values.role === undefined) {
-    err('prorogue: --actor and --role are required');
+    err('close: --actor and --role are required');
     return EXIT.USAGE;
   }
   if (badRole(values.role)) {
-    err(`prorogue: "${values.role}" is not a CANON role`);
+    err(`close: "${values.role}" is not a CANON role`);
     return EXIT.USAGE;
   }
 
   const rawState = await readIfPresent(join(dir, 'STATE.json'));
   const state = rawState === null ? null : parseState(rawState);
   if (state === null) {
-    err(`prorogue: no readable STATE.json in ${dir}`);
+    err(`close: no readable STATE.json in ${dir}`);
     return EXIT.USAGE;
   }
-  const gated = await awaitSpeaker('prorogue', argv, dir,
-    `Prorogue the session as ${values.actor} (trigger: ${values.trigger ?? 'TRIGGER_SPEAKER'}) — seal the record`);
+  const gated = await awaitSpeaker('close', argv, dir,
+    `Close the session as ${values.actor} (trigger: ${values.trigger ?? 'TRIGGER_SPEAKER'}) — seal the record`);
   if (gated !== null) return gated;
 
   const log = (await readIfPresent(join(dir, 'LOG.md'))) ?? '';
   const trigger = (values.trigger ?? 'TRIGGER_SPEAKER') as Trigger;
 
   try {
-    const result = prorogue(
+    const result = closeSession(
       {
         at: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
         actor: values.actor,
@@ -2498,16 +2498,16 @@ const cmdProrogue = async (argv: readonly string[]): Promise<number> => {
       log,
     );
 
-    await logAct(dir, values.actor, values.role as never, `PROROGUED ${trigger}`);
+    await logAct(dir, values.actor, values.role as never, `CLOSED ${trigger}`);
     await writeState(dir, result.state);
     await writeLog(dir, result.log);
     await writeFiles(dir, result.files);
     // The seal is the one act that most needs to be in the immutable record —
     // "the record is sealed" must be true on git, not just in the working tree.
     // Commit the record and the rendered summary the seal produces.
-    const rec = await commitAct(dir, `PROROGUED — ${trigger}`, ['SUMMARY.md']);
+    const rec = await commitAct(dir, `CLOSED — ${trigger}`, ['SUMMARY.md']);
 
-    out('PROROGUED');
+    out('CLOSED');
     out(`  trigger ${trigger}`);
     out('  the record is sealed');
     if (result.milestone_to_close !== null) {
@@ -2516,7 +2516,7 @@ const cmdProrogue = async (argv: readonly string[]): Promise<number> => {
     reportCommit(rec);
     return EXIT.OK;
   } catch (error) {
-    err(`prorogue refused: ${error instanceof Error ? error.message : String(error)}`);
+    err(`close refused: ${error instanceof Error ? error.message : String(error)}`);
     return EXIT.REFUSED;
   }
 };
@@ -2724,7 +2724,7 @@ const stateMark = (state: string): string => {
   switch (state) {
     case 'CONVENED': return '[OK]';
     case 'SUSPENDED': return '[!!]';
-    case 'PROROGUED': return '[--]';
+    case 'CLOSED': return '[--]';
     case 'STALE': return '[~~]';
     case 'INVALID': return '[XX]';
     default: return '[??]';
@@ -2901,8 +2901,8 @@ const dispatch = async (command: string | undefined, rest: readonly string[]): P
       return cmdIntegrity(rest);
     case 'status':
       return cmdStatus(rest);
-    case 'prorogue':
-      return cmdProrogue(rest);
+    case 'close':
+      return cmdClose(rest);
     case 'registry':
       return cmdRegistry(rest);
     case 'cascade':

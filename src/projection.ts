@@ -256,8 +256,8 @@ export const projectNotification = async (
   });
 };
 
-/** Close the sitting's milestone as part of prorogation. */
-export const projectProrogation = async (
+/** Close the sitting's milestone as part of closing. */
+export const projectClose = async (
   provider: ScmProvider | null,
   milestoneId: string | null,
 ): Promise<ProjectionResult> => {

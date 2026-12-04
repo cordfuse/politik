@@ -27,7 +27,7 @@ import {
 export const SESSION_STATES = [
   'CONVENED',
   'SUSPENDED',
-  'PROROGUED',
+  'CLOSED',
   'STALE',
   'INVALID',
 ] as const;

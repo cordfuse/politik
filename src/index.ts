@@ -17,7 +17,7 @@ export * from './protocol.ts';
 export * from './protocol-sdk.ts';
 export * from './runner.ts';
 export * from './projection.ts';
-export * from './prorogation.ts';
+export * from './closing.ts';
 export * from './templates/parliamentary.ts';
 export * from './quorum.ts';
 export * from './integrity.ts';

@@ -122,7 +122,7 @@ export interface ScmProvider {
     category: string,
   ): Promise<Ref>;
 
-  /** Close a milestone — used by the prorogation workflow. */
+  /** Close a milestone — used by the closing workflow. */
   closeMilestone(id: string): Promise<void>;
 
   /** Notify an actor out of band. Speaker email notification rides this. */
