@@ -316,8 +316,13 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       role: options.role,
       // The role's own verbs, minus ESCALATE where the protocol allows no appeals.
       // A fixed READ/WRITE/ESCALATE list here told voting roles they could not vote.
-      verbs: options.verbs ?? (ROLE_VERBS[options.role] ?? ['READ'])
-        .filter((v) => v !== 'ESCALATE' || charter.session.escalation !== 'disabled'),
+      // A role the Charter gives a domain veto also holds VETO.
+      verbs: options.verbs ?? [
+        ...(ROLE_VERBS[options.role] ?? ['READ'])
+          .filter((v) => v !== 'ESCALATE' || charter.session.escalation !== 'disabled'),
+        ...(charter.domain_veto.includes(options.role) && !(ROLE_VERBS[options.role] ?? []).includes('VETO')
+          ? (['VETO'] as const) : []),
+      ],
       protocol: charter.protocol,
       standing_orders: charter.body,
       log_excerpt: recentRecord(log),

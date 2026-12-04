@@ -112,4 +112,29 @@ echo '{"type":"result","result":"ok","usage":{"input_tokens":1,"output_tokens":1
       await rm(root, { recursive: true, force: true });
     }
   });
+
+  it('tells a domain-veto role it holds VETO', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'politik-veto-'));
+    try {
+      const binDir = join(root, 'bin');
+      const dir = join(root, 'sess');
+      const promptFile = join(root, 'prompt.txt');
+      await runBin(['scaffold', '--dir', dir, '--quorum', '1', '--protocol', 'panel-review']);
+      await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
+      // A shim that saves the prompt it was given (the argument after -p).
+      await mkdir(binDir, { recursive: true });
+      await writeFile(join(binDir, 'claude'), `#!/usr/bin/env bash
+while [ $# -gt 0 ]; do if [ "$1" = "-p" ]; then printf '%s' "$2" > ${promptFile}; fi; shift; done
+echo '{"type":"result","result":"ok","usage":{"input_tokens":1,"output_tokens":1},"total_cost_usd":0}'
+`);
+      await chmod(join(binDir, 'claude'), 0o755);
+      const env = { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}` };
+      await runBin(['run', '--dir', dir, '--agent', 'claude-code', '--actor', 'bot', '--role', 'OPERATOR',
+        '--task', 'Review.'], env);
+      const prompt = await readFile(promptFile, 'utf8');
+      assert.match(prompt, /Verbs granted to your role: READ, WRITE, VOTE, ESCALATE, SPAWN, VETO\./);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
