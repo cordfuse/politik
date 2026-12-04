@@ -136,3 +136,70 @@ describe('adversarial-review — both sides must accept', () => {
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
 });
+
+/**
+ * The distinctness rule: a protocol ships only if it behaves differently.
+ *
+ * One scenario runs under every protocol in protocols/. Its observable result —
+ * how a 2-1 vote resolves and what follows, whether the owner can remove an
+ * actor alone, whether an escalation is accepted, whether the Charter is locked — is the protocol's fingerprint. Every pair of fingerprints must
+ * differ. A new protocol that behaves like an existing one fails here.
+ */
+describe('distinctness — every protocol behaves differently', () => {
+  const scenario = async (protocol: string): Promise<string> => {
+    const dir = await open(protocol, { ada: 'OPERATOR', bo: 'OPERATOR', cy: 'DELEGATE' });
+    try {
+      // 1. A 2-1 vote: both OPERATORs for, the DELEGATE against.
+      const opened = await run(['vote', 'open', '--dir', dir, '--motion', 'm1', ...asOwner]);
+      let vote = 'no vote held';
+      if (opened.code === 0) {
+        for (const [who, role, v] of [['ada', 'OPERATOR', 'YES'], ['bo', 'OPERATOR', 'YES'], ['cy', 'DELEGATE', 'NO']]) {
+          await run(['vote', 'cast', '--dir', dir, '--motion', 'm1', '--actor', who!, '--role', role!, '--vote', v!]);
+        }
+        const tally = await run(['vote', 'tally', '--dir', dir, '--motion', 'm1']);
+        vote = [
+          /Motion CARRIED/.test(tally.out) ? 'carried' : 'rejected',
+          /eliminated/.test(tally.out) ? 'loser eliminated' : 'nobody eliminated',
+          /TERMINATED/.test(tally.out) ? 'session closed' : 'session open',
+        ].join(', ');
+      }
+      // 2. The owner removes an actor without a vote.
+      const fire = await run(['actor', 'exit', '--dir', dir, ...asOwner,
+        '--subject', 'bo', '--type', 'EXIT_PERFORMANCE', '--reason', 'owner call']);
+      // 3. An escalation (before the Charter edit, so the lock cannot mask it).
+      const esc = await run(['escalate', '--dir', dir, '--actor', 'ada', '--role', 'OPERATOR',
+        '--title', 't', '--body', 'b']);
+      // 4. An act after the Charter is edited. The lock is checked before the
+      // session state, so this detects it even in a suspended or closed session.
+      const { appendFile } = await import('node:fs/promises');
+      await appendFile(join(dir, 'CHARTER.md'), '\n# edited mid-session\n');
+      const afterEdit = await run(['enact', '--dir', dir, '--motion', 'after-edit', ...asOwner]);
+      const locked = /locked its Charter/.test(afterEdit.out);
+      return [
+        `vote: ${vote}`,
+        `owner removes alone: ${fire.code === 0 ? 'yes' : 'no'}`,
+        `escalation: ${esc.code === 0 ? 'accepted' : 'refused'}`,
+        `charter locked: ${locked ? 'yes' : 'no'}`,
+      ].join(' | ');
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  };
+
+  it('no two protocols share a fingerprint', async () => {
+    const { readdirSync } = await import('node:fs');
+    const protocols = readdirSync(fileURLToPath(new URL('../protocols/', import.meta.url)))
+      .filter((f) => f.endsWith('.yml'))
+      .map((f) => f.replace(/\.yml$/, ''))
+      .sort();
+    const prints = new Map<string, string>();
+    for (const p of protocols) prints.set(p, await scenario(p));
+    const report = [...prints].map(([p, f]) => `  ${p.padEnd(20)} ${f}`).join('\n');
+    const seen = new Map<string, string>();
+    for (const [p, f] of prints) {
+      const twin = seen.get(f);
+      assert.equal(twin, undefined, `${p} behaves exactly like ${twin}:\n${report}`);
+      seen.set(f, p);
+    }
+    // Print the table so a reader of the test output sees how each protocol differs.
+    console.log(`\nprotocol fingerprints:\n${report}\n`);
+  });
+});
