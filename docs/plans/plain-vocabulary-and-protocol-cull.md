@@ -505,5 +505,13 @@ Branch `feat/v0.6.0`. Phases 1–4 done. Remaining:
    exit policy semantics, `--removes`, resolution `owner` / `both-sides`, veto
    rejects at tally, AGENT_TURN, the Charter lock on the opening entry. Also
    reword the confirm prompt heading "Constitutional act —" (leftover jargon).
+   **Thesis revision must be stated openly (Steve):** the README, and RESEARCH.md,
+   say plainly that the research thesis changed in v0.6.0 — the Human Flaw
+   thesis, the vice/virtue framing, the Marx thesis and the case studies were
+   dropped; the thesis is now "does the decision rule change AI agent team
+   outcomes?", tested with one vocabulary and six rule-defined protocols. Earlier
+   versions remain archived under their own Zenodo version DOIs (v0.4.0, v0.5.0)
+   and are not the current thesis; the concept DOI resolves to the latest. The
+   v0.6.0 Zenodo deposit description carries the same short note.
 2. Then the single `feat/v0.6.0` PR + NAS description dump; release on Steve's
    explicit "ship it".
