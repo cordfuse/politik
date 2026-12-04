@@ -137,6 +137,11 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
     auth_local: 'oauth',
     auth_headless: 'oauth',
     stdio_json: true,
+    // `codex exec` defaults to a read-only sandbox, so a seated agent could read
+    // the session but not act through the CLI (found dogfooding: no vote could be
+    // cast). Per turn only: workspace-write, plus the session's git directory,
+    // which an enclosing repo may hold outside the workspace. Nothing is saved.
+    session_args: (ctx) => ['--sandbox', 'workspace-write', '--add-dir', ctx.git_dir],
     notes:
       'OpenAI, Rust-based. Bare `codex` is an interactive TUI; `exec` is headless. ' +
       'Requires cwd to be a git repo — always true of a session repo.',
