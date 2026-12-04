@@ -159,8 +159,9 @@ with Steve before phase 3 — cut or add real rules.
   This is what `mode: authoritarian` means at runtime.
 - **`adversarial-review`:** two declared opposing sides; a result counts only when
   both accept. Needs a Charter field naming the sides and a guard on enact.
-- **`mode`:** either make it drive runtime behaviour (preferred: each mode is a
-  defined bundle the engine enforces) or remove it from the format. No inert flags.
+- **Remove `mode` and `no_record` from the protocol format** (Steve): type,
+  parser, SDK linter and its mode-expectation checks, `protocol new --mode`,
+  every manifest. A protocol is defined by its explicit rule settings, not a label.
 - **`domain_veto` bug:** scaffold copies the protocol's `domain_veto` into the
   Charter.
 - **`elimination-rounds`:** escalation disabled, per ADR-0006.
@@ -255,7 +256,6 @@ phase PR.
 
 ## Open items
 
-- `mode`: recommend removing from the format (see audit finding 5) — awaiting Steve.
 - Exact shape of the `adversarial-review` Charter field for the two sides.
 
 ---
@@ -326,8 +326,7 @@ enforcement point → test.
 - `adversarial-review`: declared opposing sides; enact requires acceptance from both.
 - Copy `immutable_charter` and `domain_veto` into the Charter at scaffold.
 - `elimination-rounds`: `no_escalation: true`.
-- Remove `mode` (and `no_record`) from the protocol format, or enforce — awaiting
-  Steve (recommend remove).
+- Remove `mode` and `no_record` from the protocol format (decided).
 - Per-protocol distinctness tests.
 
 ### Decisions
