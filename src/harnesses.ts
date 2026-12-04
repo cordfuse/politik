@@ -32,7 +32,7 @@ export type PromptStyle =
 
 export type AuthMode = 'oauth' | 'api_key' | 'aws';
 
-export interface AgentSpec {
+export interface HarnessSpec {
   /** Registry key. Stable; used in Charters and record attribution. */
   readonly id: string;
   readonly label: string;
@@ -88,7 +88,7 @@ export interface SessionContext {
  * DOES expose a headless prompt, so it is now included (auth is a persisted
  * OAuth login, same as the other subscription CLIs).
  */
-export const AGENTS: readonly AgentSpec[] = Object.freeze([
+export const HARNESSES: readonly HarnessSpec[] = Object.freeze([
   {
     id: 'claude-code',
     label: 'Claude Code',
@@ -222,8 +222,8 @@ export const AGENTS: readonly AgentSpec[] = Object.freeze([
   },
 ]);
 
-export const findAgent = (id: string): AgentSpec | null =>
-  AGENTS.find((a) => a.id === id) ?? null;
+export const findHarness = (id: string): HarnessSpec | null =>
+  HARNESSES.find((a) => a.id === id) ?? null;
 
 /* -------------------------------------------------------------------------- */
 /* Invocation                                                                  */
@@ -243,7 +243,7 @@ export interface Invocation {
  * this to a non-shell spawn.
  */
 export const buildInvocation = (
-  agent: AgentSpec,
+  agent: HarnessSpec,
   prompt: string,
   extraArgs: readonly string[] = [],
 ): Invocation => {
@@ -272,7 +272,7 @@ export const buildInvocation = (
 // logins with no API key (proven live), refreshing the token non-interactively —
 // as do an API key and AWS auth. All three modes qualify; only an interactive-
 // only tool with no persistence can't, and those are excluded from the registry.
-export const canRunHeadless = (agent: AgentSpec): boolean =>
+export const canRunHeadless = (agent: HarnessSpec): boolean =>
   agent.auth_headless === 'oauth' ||
   agent.auth_headless === 'api_key' ||
   agent.auth_headless === 'aws';

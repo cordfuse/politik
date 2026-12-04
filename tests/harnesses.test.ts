@@ -2,12 +2,12 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  AGENTS,
+  HARNESSES,
   buildInvocation,
   canRunHeadless,
   composePrompt,
-  findAgent,
-} from '../src/agents.ts';
+  findHarness,
+} from '../src/harnesses.ts';
 import { parseEnvelope, type Envelope } from '../src/envelope.ts';
 
 const ENVELOPE: Envelope = (() => {
@@ -31,7 +31,7 @@ describe('registry', () => {
       'goose',
       'copilot',
     ]) {
-      assert.ok(findAgent(id), `${id} missing from registry`);
+      assert.ok(findHarness(id), `${id} missing from registry`);
     }
   });
 
@@ -40,24 +40,24 @@ describe('registry', () => {
     // it is a registry agent — no longer on this list. Cursor/Windsurf/Continue/
     // Roo remain IDE-only.
     for (const id of ['cursor', 'windsurf', 'continue', 'roo']) {
-      assert.equal(findAgent(id), null, `${id} must not be a constituency`);
+      assert.equal(findHarness(id), null, `${id} must not be a constituency`);
     }
   });
 
   it('returns null for an unknown agent', () => {
-    assert.equal(findAgent('not-an-agent'), null);
+    assert.equal(findHarness('not-an-agent'), null);
   });
 
   it('gives every agent a distinct id and a command', () => {
-    const ids = new Set(AGENTS.map((a) => a.id));
-    assert.equal(ids.size, AGENTS.length, 'duplicate agent id');
-    for (const agent of AGENTS) {
+    const ids = new Set(HARNESSES.map((a) => a.id));
+    assert.equal(ids.size, HARNESSES.length, 'duplicate agent id');
+    for (const agent of HARNESSES) {
       assert.ok(agent.command.length > 0, `${agent.id} has no command`);
     }
   });
 
   it('reports every agent as headless-capable via a non-interactive credential', () => {
-    for (const agent of AGENTS) {
+    for (const agent of HARNESSES) {
       assert.ok(canRunHeadless(agent), `${agent.id} cannot run headless`);
     }
   });
@@ -77,7 +77,7 @@ describe('invocation shapes', () => {
 
   for (const [id, args] of Object.entries(expected)) {
     it(`builds ${id} correctly`, () => {
-      const agent = findAgent(id);
+      const agent = findHarness(id);
       assert.ok(agent);
       const invocation = buildInvocation(agent, 'PROMPT');
       assert.equal(invocation.command, agent.command);
@@ -86,7 +86,7 @@ describe('invocation shapes', () => {
   }
 
   it('never returns a shell string — args stay separate', () => {
-    const agent = findAgent('claude-code');
+    const agent = findHarness('claude-code');
     assert.ok(agent);
     const nasty = 'review this; rm -rf / #';
     const invocation = buildInvocation(agent, nasty);
@@ -95,14 +95,14 @@ describe('invocation shapes', () => {
   });
 
   it('places extra args before the prompt for flag-style agents', () => {
-    const agent = findAgent('claude-code');
+    const agent = findHarness('claude-code');
     assert.ok(agent);
     const invocation = buildInvocation(agent, 'P', ['--model', 'x']);
     assert.deepEqual([...invocation.args], ['--model', 'x', '-p', 'P']);
   });
 
   it('places extra args after the subcommand for subcommand-style agents', () => {
-    const agent = findAgent('opencode');
+    const agent = findHarness('opencode');
     assert.ok(agent);
     const invocation = buildInvocation(agent, 'P', ['--model', 'x']);
     assert.deepEqual([...invocation.args], ['run', '--model', 'x', 'P']);
@@ -210,7 +210,7 @@ describe('per-turn sandbox grants', () => {
   const ctx = { git_dir: '/work/session/.git', read_paths: ['/opt/politik'] };
 
   it('grants agy only the session .git (write) and the CLI install (read), for this run only', () => {
-    const agy = findAgent('antigravity');
+    const agy = findHarness('antigravity');
     assert.ok(agy?.session_args, 'antigravity must declare session_args');
     const args = agy.session_args(ctx);
     assert.equal(args[0], '--settings');
@@ -223,14 +223,14 @@ describe('per-turn sandbox grants', () => {
   });
 
   it('grants codex workspace-write and the session .git, for this run only', () => {
-    const codex = findAgent('codex-cli');
+    const codex = findHarness('codex-cli');
     assert.ok(codex?.session_args, 'codex-cli must declare session_args');
     assert.deepEqual([...codex.session_args(ctx)], ['--sandbox', 'workspace-write', '--add-dir', ctx.git_dir]);
   });
 
   it('leaves every other agent untouched', () => {
     for (const id of ['claude-code', 'gemini-cli', 'opencode', 'copilot']) {
-      assert.equal(findAgent(id)?.session_args, undefined, `${id} should not get session args`);
+      assert.equal(findHarness(id)?.session_args, undefined, `${id} should not get session args`);
     }
   });
 });

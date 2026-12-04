@@ -50,7 +50,7 @@ import {
   projectionEntry, resolveProvider,
 } from './projection.ts';
 import { appendLedgerRow, checkCostCeiling, totals } from './ledger.ts';
-import { findAgent } from './agents.ts';
+import { findHarness } from './harnesses.ts';
 import { checkHeartbeat, lastSnapshot, markStale, resume, snapshot } from './heartbeat.ts';
 import { commitRuling, fileEscalation, type RulingOutcome } from './escalation.ts';
 import {
@@ -1861,7 +1861,7 @@ const cmdActor = async (argv: readonly string[]): Promise<number> => {
       }
       // The agent and model are fixed at hire and recorded in the log (ADR-0014).
       if (values.agent !== undefined) {
-        const spec = findAgent(values.agent);
+        const spec = findHarness(values.agent);
         if (spec === null) { err(`actor hire: unknown agent "${values.agent}" — see politik doctor`); return EXIT.USAGE; }
         if (values.model !== undefined && spec.model_flag === undefined) {
           err(`actor hire: ${spec.id} has no known model flag, so a model cannot be pinned — hire without --model`);

@@ -22,7 +22,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { findAgent, composePrompt, type AgentSpec } from './agents.ts';
+import { findHarness, composePrompt, type HarnessSpec } from './harnesses.ts';
 import { ROLE_VERBS, type Role, type Verb } from './canon.ts';
 import { parseCharter, type Charter } from './charter.ts';
 import { parseEnvelope, claimSlot, type Envelope } from './envelope.ts';
@@ -239,7 +239,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     return { ok: false, reason: `${options.actor} holds the ${seat.role} seat, not ${options.role}` };
   }
   const role: Role = seat.role;
-  const agent: AgentSpec | null = findAgent(seat.agent);
+  const agent: HarnessSpec | null = findHarness(seat.agent);
   if (agent === null) {
     return { ok: false, reason: `unknown agent: ${seat.agent}` };
   }
@@ -352,8 +352,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
 
     const measure = options.measure !== false && agent.json_args !== undefined;
 
-    // Per-turn grants for harnesses that sandbox their own shell (agents.ts
-    // session_args): the session's git directory, which an enclosing repo may
+    // Per-turn grants for harnesses that sandbox their own shell (harnesses.ts    // session_args): the session's git directory, which an enclosing repo may
     // own, and where this CLI runs from, so the agent can act through it.
     const gitDir =
       (await git(options.dir, ['rev-parse', '--absolute-git-dir'], spawnFn)) ||

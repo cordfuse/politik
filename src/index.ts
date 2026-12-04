@@ -5,7 +5,7 @@
  */
 
 export * from './actors.ts';
-export * from './agents.ts';
+export * from './harnesses.ts';
 export * from './canon.ts';
 export * from './conflict.ts';
 export * from './containment.ts';

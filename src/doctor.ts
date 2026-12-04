@@ -15,7 +15,7 @@
 import { spawn } from 'node:child_process';
 import { platform, release } from 'node:os';
 
-import { AGENTS, type AgentSpec } from './agents.ts';
+import { HARNESSES, type HarnessSpec } from './harnesses.ts';
 import { isAvailable } from './spawn.ts';
 
 /* -------------------------------------------------------------------------- */
@@ -122,7 +122,7 @@ export const diagnose = async (): Promise<Diagnosis> => {
   // Agents authenticated by OAuth generally cannot complete an interactive
   // login in a headless container; an API key is the documented path there.
   const installed: string[] = [];
-  for (const agent of AGENTS) {
+  for (const agent of HARNESSES) {
     if (await isAvailable(agent)) installed.push(agent.id);
   }
 
@@ -136,8 +136,8 @@ export const diagnose = async (): Promise<Diagnosis> => {
   });
 
   if (container && installed.length > 0) {
-    const oauthOnly = AGENTS.filter(
-      (a: AgentSpec) => installed.includes(a.id) && a.auth_local === 'oauth',
+    const oauthOnly = HARNESSES.filter(
+      (a: HarnessSpec) => installed.includes(a.id) && a.auth_local === 'oauth',
     );
     if (oauthOnly.length > 0) {
       checks.push({
