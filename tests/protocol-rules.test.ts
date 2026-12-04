@@ -219,3 +219,22 @@ describe('elimination-rounds — a broken tie still eliminates', () => {
     } finally { await rm(dir, { recursive: true, force: true }); }
   });
 });
+
+describe('panel-review — a panel veto rejects the motion', () => {
+  it('a vetoed motion does not carry, so it cannot close the session as a verdict', async () => {
+    const dir = await open('panel-review', { ada: 'OPERATOR', bo: 'OPERATOR' });
+    try {
+      await run(['vote', 'open', '--dir', dir, '--motion', 'paper', ...asOwner]);
+      const veto = await run(['actor', 'veto', '--dir', dir, '--actor', 'bo', '--role', 'OPERATOR',
+        '--motion', 'paper', '--reason', 'no method']);
+      assert.equal(veto.code, 0, veto.out);
+      for (const who of ['ada', 'bo']) {
+        await run(['vote', 'cast', '--dir', dir, '--motion', 'paper', '--actor', who, '--role', 'OPERATOR', '--vote', 'YES']);
+      }
+      const tally = await run(['vote', 'tally', '--dir', dir, '--motion', 'paper']);
+      assert.match(tally.out, /NOT CARRIED/);
+      assert.match(tally.out, /vetoed/);
+      assert.match((await run(['status', '--dir', dir])).out, /CONVENED/);
+    } finally { await rm(dir, { recursive: true, force: true }); }
+  });
+});

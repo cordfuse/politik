@@ -489,6 +489,17 @@ export const tallyBallot = (
   };
 };
 
+/**
+ * A standing veto rejects the motion, whatever the votes. Without this, a vetoed
+ * motion still carried; under a protocol that closes at its verdict the session
+ * then ended on a vetoed decision, and the veto — panel-review's defining
+ * safeguard — did nothing (found dogfooding).
+ */
+export const applyVeto = (outcome: BallotOutcome, vetoed: boolean): BallotOutcome =>
+  vetoed && outcome.carried
+    ? { ...outcome, carried: false, reason: `vetoed — a veto stands against ${outcome.motion} (${outcome.reason})` }
+    : outcome;
+
 /** Record the outcome of a vote. */
 export const recordOutcome = (
   outcome: BallotOutcome,

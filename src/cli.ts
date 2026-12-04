@@ -62,7 +62,7 @@ import {
 } from './misconduct.ts';
 import {
   breakDeadlock, openBallot, castVote, cull, ballotOpened, ballotDecided, enactMotion,
-  isExitPolicy, isResolution, ownerDecision, recordOutcome, recordedOutcome, removalTarget, removeByVote, suspendForDeadlock, tallyBallot, type Vote,
+  applyVeto, isExitPolicy, isResolution, ownerDecision, recordOutcome, recordedOutcome, removalTarget, removeByVote, suspendForDeadlock, tallyBallot, type Vote,
 } from './ballot.ts';
 import {
   parseProtocol,
@@ -1381,9 +1381,11 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
         err(`vote refused: the vote on ${values.motion} is already decided — its outcome is on the record`);
         return EXIT.REFUSED;
       }
-      const outcome = tallyBallot(
-        log, values.motion, charter.session.quorum, null, charter.mechanics.resolution,
+      const outcome = applyVeto(
+        tallyBallot(log, values.motion, charter.session.quorum, null, charter.mechanics.resolution),
+        vetoOutstanding(log, values.motion),
       );
+      const vetoed = vetoOutstanding(log, values.motion);
 
       // A tie with quorum is a DEADLOCK, not a rejection (ADR-0004 Proposal 4):
       // the vote could not decide, so the session suspends for AUTHORITY to
@@ -1392,7 +1394,8 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
       // Only a majority-type rule can deadlock on a tie. Under unanimity or both-sides
       // the rule has already decided: the motion fails.
       const tieIsDeadlock = charter.mechanics.resolution === 'majority' || charter.mechanics.resolution === 'supermajority';
-      if (tieIsDeadlock && !outcome.carried && outcome.yes === outcome.no && outcome.quorum_met) {
+      // A vetoed motion is rejected outright; there is no tie for the owner to break.
+      if (tieIsDeadlock && !vetoed && !outcome.carried && outcome.yes === outcome.no && outcome.quorum_met) {
         const deadlock = suspendForDeadlock(outcome, nowStamp(), state, log);
         await writeLog(dir, deadlock.log);
         await writeState(dir, deadlock.state);
