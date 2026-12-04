@@ -1250,7 +1250,7 @@ Historical examples span every governance domain: republics where executive powe
 
 A corrupt OPERATOR can be expelled. A corrupt MEMBER can be demoted. The appeal path runs upward to AUTHORITY. When AUTHORITY is the corruptor there is no appeal path. The system has no mechanism above AUTHORITY by design — that is what makes the role constitutional.
 
-**Three mitigations — declared in the Charter and enforced by the engine.** The Witness Council and consensus-suspension declarations are parsed from the Charter and enforced through `politik misconduct report | check | review`; the DELEGATE challenge through `politik challenge`:
+**Three mitigations — declared in the Charter and enforced by the engine.** The Witness Council and consensus-suspension declarations are parsed from the Charter and enforced through `politik misconduct report | status | rule`; the DELEGATE challenge through `politik challenge`:
 
 **1. Witness Council**
 
