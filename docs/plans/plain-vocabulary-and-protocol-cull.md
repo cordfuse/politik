@@ -235,8 +235,8 @@ POLITIK-ARCHITECTURE, RUNTIME, PROTOCOLS, EXECUTION, RESEARCH, CLAUDE.md,
     identical software engineering tasks?";
   - reframe groupthink as a question to test (do LLM committees herd, defer to
     authority, share blind spots — and which protocols reduce it?);
-  - game theory: agents need explicit payoffs or Nash predictions are meaningless;
-    fix table rows that describe behaviour rather than equilibria;
+  - game theory moves out of the core thesis into "future work: strategic
+    incentives" (see the handoff — superseded by Steve's decision);
   - add a prior-work section (ChatDev, MetaGPT, AgentVerse, multi-agent debate,
     LLM repeated-game studies, LLM simulation of people) and state what differs;
   - protocol set is the 6 above; one vocabulary removes the wording confound.
@@ -528,6 +528,16 @@ Branch `feat/v0.6.0`. Phases 1–4 done. Remaining:
    - **H4 — one decider vs a group.** Is single-decider only as good as its
      decider, or does a group beat its best individual agent?
    Tie the framing to social choice theory (Condorcet) in the prior-work section.
+   **Nash equilibrium leaves the core thesis (Steve):** an equilibrium needs
+   players maximising payoffs, and seated agents have none; the thesis asks
+   whether groups reach correct decisions, which is social choice, not game
+   theory. Remove the Game Theory Analytical Layer, the Nash prediction table and
+   the "Phase 2 automated analytical layer" from RESEARCH.md. Keep one short
+   "Future work: strategic incentives" section: a separate study that gives
+   agents explicit stakes (e.g. survival under elimination-rounds) and tests
+   whether they vote strategically, where a Nash prediction is meaningful. The
+   collaborator list changes accordingly: a social choice / computational social
+   choice researcher in place of the game theorist.
    A null result on any hypothesis is still a result.
 2. Then the single `feat/v0.6.0` PR + NAS description dump; release on Steve's
    explicit "ship it".
