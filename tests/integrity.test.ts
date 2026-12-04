@@ -66,12 +66,12 @@ describe('reviewIntegrity — bad-faith detection', () => {
     assert.ok(serial.actors.includes('alice') && serial.actors.includes('bob'));
   });
 
-  it('praises an honest concession as a virtue', () => {
+  it('records an honest concession as good faith', () => {
     let h = seat(BASE, 'charlie', 'MEMBER');
     h = selfExit(h, 'charlie', 'EXIT_VOLUNTARY_CONCESSION', 'I was wrong; the motion stands on merit');
-    const virtue = reviewIntegrity(h).find((f) => f.kind === 'virtue');
-    assert.ok(virtue);
-    assert.equal(virtue.signature, 'honest-concession');
+    const good = reviewIntegrity(h).find((f) => f.kind === 'good-faith');
+    assert.ok(good);
+    assert.equal(good.signature, 'honest-concession');
   });
 
   it('finds nothing in a clean record', () => {

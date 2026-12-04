@@ -2376,14 +2376,14 @@ const cmdIntegrity = async (argv: readonly string[]): Promise<number> => {
     out('no bad-faith patterns detected — the record is clean');
     return EXIT.OK;
   }
-  const vices = findings.filter((f) => f.kind === 'vice');
-  const virtues = findings.filter((f) => f.kind === 'virtue');
-  for (const f of vices) out(`  [${f.severity.toUpperCase()}] ${f.signature} — ${f.evidence}`);
-  for (const f of virtues) out(`  [praise] ${f.signature} — ${f.evidence}`);
+  const badFaith = findings.filter((f) => f.kind === 'bad-faith');
+  const goodFaith = findings.filter((f) => f.kind === 'good-faith');
+  for (const f of badFaith) out(`  [${f.severity.toUpperCase()}] ${f.signature} — ${f.evidence}`);
+  for (const f of goodFaith) out(`  [good faith] ${f.signature} — ${f.evidence}`);
   out('');
-  out(`${vices.length} vice finding(s), ${virtues.length} virtue(s). Surfaced to the owner; no action taken — the owner rules.`);
-  // A high-severity vice exits non-zero so a watching Owner/CI is alerted.
-  return failedSeal || vices.some((f) => f.severity === 'high') ? EXIT.REFUSED : EXIT.OK;
+  out(`${badFaith.length} bad-faith finding(s), ${goodFaith.length} good-faith finding(s). Surfaced to the owner; no action taken — the owner rules.`);
+  // A high-severity bad-faith finding exits non-zero so a watching owner or CI is alerted.
+  return failedSeal || badFaith.some((f) => f.severity === 'high') ? EXIT.REFUSED : EXIT.OK;
 };
 
 /** `politik log` — the record, rendered in the protocol's vocabulary. */

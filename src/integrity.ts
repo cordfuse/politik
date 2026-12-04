@@ -1,9 +1,9 @@
 /**
  * Integrity — the bad-faith detector.
  *
- * Skills are capability, declared before seating (`capability.ts`). Virtues and
- * vices are not capability: they appear only in behaviour, over time. So this
- * module does not read a profile — it reads the immutable record for the vice
+ * Skills are capability, declared before seating (`capability.ts`). Bad faith is
+ * not capability: it appears only in behaviour, over time. So this module does
+ * not read a profile — it reads the immutable record for the bad-faith
  * signatures RUNTIME.md § The Voluntold Problem spells out, and surfaces them to
  * the owner. It **detects and reports; it never punishes** — "the audit trail
  * is the deterrent". The one case it cannot catch is a bad-faith Owner, and
@@ -18,7 +18,7 @@
 import type { Role } from './canon.ts';
 import { parseEntries } from './log.ts';
 
-export type FindingKind = 'vice' | 'virtue';
+export type FindingKind = 'bad-faith' | 'good-faith';
 export type Severity = 'high' | 'medium' | 'low' | 'praise';
 
 export interface IntegrityFinding {
@@ -35,11 +35,11 @@ export interface IntegrityFinding {
 /**
  * Review a session's record for bad-faith (and good-faith) patterns.
  *
- * v1 — single session (docs/plans/virtues-and-vices.md):
- *  - coerced-exit       (vice, high)   — an EXIT_VOLUNTARY_COERCED: a voluntold.
- *  - strategic-withdrawal (vice, medium) — a strategic exit while a vote is open.
- *  - serial-voluntold   (vice, high)   — one OPERATOR seated for two+ voluntary exits.
- *  - honest-concession  (virtue)       — a reasoned EXIT_VOLUNTARY_CONCESSION.
+ * v1 — single session:
+ *  - coerced-exit       (bad faith, high)   — an EXIT_VOLUNTARY_COERCED: a voluntold.
+ *  - strategic-withdrawal (bad faith, medium) — a strategic exit while a vote is open.
+ *  - serial-voluntold   (bad faith, high)   — one OPERATOR seated for two+ voluntary exits.
+ *  - honest-concession  (good faith)       — a reasoned EXIT_VOLUNTARY_CONCESSION.
  */
 export const reviewIntegrity = (log: string): readonly IntegrityFinding[] => {
   const entries = parseEntries(log);
@@ -89,7 +89,7 @@ export const reviewIntegrity = (log: string): readonly IntegrityFinding[] => {
 
         if (exitType === 'EXIT_VOLUNTARY_COERCED') {
           findings.push({
-            kind: 'vice',
+            kind: 'bad-faith',
             signature: 'coerced-exit',
             severity: 'high',
             actors: [subject, ...operatorsPresent],
@@ -100,7 +100,7 @@ export const reviewIntegrity = (log: string): readonly IntegrityFinding[] => {
           });
         } else if (exitType === 'EXIT_VOLUNTARY_STRATEGIC' && duringBallot) {
           findings.push({
-            kind: 'vice',
+            kind: 'bad-faith',
             signature: 'strategic-withdrawal',
             severity: 'medium',
             actors: [subject],
@@ -110,7 +110,7 @@ export const reviewIntegrity = (log: string): readonly IntegrityFinding[] => {
           });
         } else if (exitType === 'EXIT_VOLUNTARY_CONCESSION' && reason !== '') {
           findings.push({
-            kind: 'virtue',
+            kind: 'good-faith',
             signature: 'honest-concession',
             severity: 'praise',
             actors: [subject],
@@ -138,7 +138,7 @@ export const reviewIntegrity = (log: string): readonly IntegrityFinding[] => {
   for (const [operator, affected] of voluntaryUnder) {
     if (affected.length >= 2) {
       findings.push({
-        kind: 'vice',
+        kind: 'bad-faith',
         signature: 'serial-voluntold',
         severity: 'high',
         actors: [operator, ...affected],
