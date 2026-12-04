@@ -513,5 +513,21 @@ Branch `feat/v0.6.0`. Phases 1–4 done. Remaining:
    versions remain archived under their own Zenodo version DOIs (v0.4.0, v0.5.0)
    and are not the current thesis; the concept DOI resolves to the latest. The
    v0.6.0 Zenodo deposit description carries the same short note.
+   **Sharpen the thesis into falsifiable hypotheses (Steve):** "different decision
+   rules give different results" is true by construction and would not survive
+   review. RESEARCH.md states specific hypotheses instead, led by:
+   - **H1 — Condorcet independence.** The jury theorem (1785) says majority
+     accuracy rises with more voters *if* votes are independent. Agents on the
+     same model share training and blind spots, so they are not. Does adding
+     agents under majority-vote improve accuracy, or does correlation cancel it?
+     Does mixing vendors (Claude, Codex, Gemini) restore the gain?
+   - **H2 — dissent rules vs error.** Do unanimous-vote, adversarial-review and the
+     panel veto catch more bad decisions, and at what deadlock cost?
+   - **H3 — herding.** Do later voters follow earlier ones? Agents read the log, so
+     vote order may change outcomes — groupthink, measured.
+   - **H4 — one decider vs a group.** Is single-decider only as good as its
+     decider, or does a group beat its best individual agent?
+   Tie the framing to social choice theory (Condorcet) in the prior-work section.
+   A null result on any hypothesis is still a result.
 2. Then the single `feat/v0.6.0` PR + NAS description dump; release on Steve's
    explicit "ship it".
