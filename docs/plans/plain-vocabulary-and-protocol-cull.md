@@ -266,3 +266,91 @@ phase PR.
   (phase 1 decides, with Steve).
 - `mode`: enforce as bundles, or remove from the format (phase 3, recommend enforce).
 - Exact shape of the `adversarial-review` Charter field for the two sides.
+
+---
+
+## Phase 1 — Engine audit results
+
+Traced every rule from protocol manifest → Charter (scaffold, `cli.ts:311`) →
+enforcement point → test.
+
+### Rule by rule
+
+| Rule | Copied to Charter | Enforced | Tested | Verdict |
+|---|---|---|---|---|
+| `resolution: majority / supermajority / unanimity` | yes | `tallyDivision` (`cli.ts:1340`) | `division.test.ts` | **Real** |
+| `exit: elimination` | yes | `cull` (`division.ts:203`) | `division.test.ts` | **Real** |
+| `exit: division` | yes | nothing — `cull` returns `[]` for any policy but `elimination` | — | **Inert** (same as default) |
+| `exit: none` | yes | nothing — no command checks it; `actor exit` / fire still work | — | **Inert** |
+| `termination: last-standing` | yes | seal after a cull leaves one actor (`cli.ts:1383`) | `prorogation.test.ts` | **Real** |
+| `termination: verdict` | yes | seal when a vote carries (`cli.ts:1392`) | `prorogation.test.ts` | **Real** |
+| `termination: objective` | yes | nothing — it is the default (owner closes) | — | **Default**, not a rule |
+| `immutable_charter` | **no** — read from the installed protocol file by name at act time (`cli.ts:949`, `:1002`) | refuses acts if CHARTER.md changed since opening | `immutable-charter.test.ts` | **Real but fragile** — see finding 3 |
+| `no_escalation` → `session.escalation` | yes | `fileEscalation`, CLI, agent-turn (ADR-0006) | `escalation.test.ts` | **Real** |
+| `domain_veto` | **no** — template hardcodes `[]` (`templates/parliamentary.ts:89`) | `actors.ts:382` enforces the Charter's copy | `actors.test.ts` (Charter path only) | **Bug** — protocol value never arrives |
+| `record_mode` | n/a | only: squash rejected when `distributed` (`charter.ts:536`) | `charter.test.ts` | **Real, narrow**; `anchored` does nothing else |
+| `mode` | n/a | SDK lint only (`protocol-sdk.ts:124`) | lint tests | **Inert** at runtime |
+| `no_record` | n/a | SDK lint only | lint tests | **Inert** (ADR-0006, by design) |
+
+### What each kept protocol really does today
+
+| Protocol | Real rules beyond `majority-vote` | Inert rules it claims |
+|---|---|---|
+| `majority-vote` | — (baseline) | — |
+| `unanimous-vote` | unanimity; seals at verdict | `exit: none` |
+| `elimination-rounds` | elimination; last-standing; immutable Charter | `mode: darwinist` (and escalation left enabled) |
+| `panel-review` | seals at first carried vote | `exit: division` (no vote-off exists), `domain_veto: [OPERATOR]` |
+| `scrum-agile` | immutable Charter | `exit: none` |
+| `adversarial-review` | immutable Charter | `mode: immutable` |
+| `single-decider` | — | `mode: authoritarian` |
+
+### Findings
+
+1. **`exit: none` and `exit: division` do nothing.** `panel-review`'s defining rule
+   ("members can be voted off") does not exist; nor does the "no exits" rule of
+   `unanimous-vote` and `scrum-agile`. Build both: `none` refuses every exit
+   except voluntary withdrawal and misconduct; `division` adds a vote-off motion.
+2. **`scrum-agile` and `adversarial-review` are each `majority-vote` + a locked
+   Charter**, and so identical to each other. `panel-review` is
+   `majority-vote` + "close at first carried vote". All three need real rules
+   (finding 1, the `adversarial-review` both-sides rule, and see open items) or
+   they fail the distinctness rule.
+3. **`immutable_charter` is looked up from the installed protocol file by name.**
+   It is not copied into the Charter, contradicting ADR-0006/0007 ("the Charter is
+   the runtime authority"). Two consequences: a protocol rename (this plan renames
+   `scrum` → `scrum-agile`) silently **unlocks** every existing session, because
+   the lookup returns null and the guard allows the act; and upgrading Politik can
+   change an open session's rules. Fix: copy it into the Charter at scaffold like
+   the other mechanics; keep a name-alias fallback for v0.5.0 sessions.
+4. **`domain_veto` bug confirmed** — scaffold drops the protocol's value.
+5. **`mode` and `no_record` are inert;** `record_mode: anchored` only permits
+   squash. Phase 3 decides enforce-or-remove (recommend: `mode` removed from the
+   format once each protocol's real rules are explicit Charter settings — the
+   rules, not a label, define the protocol).
+6. **`elimination-rounds` leaves appeals enabled** despite being Darwinist.
+7. **No test proves any protocol differs from the default.** Rule tests exist
+   per mechanic, not per protocol.
+
+### Gaps phase 3 must build
+
+- `exit: none` enforcement; `exit: division` vote-off motion.
+- `single-decider`: owner enacts without a vote; vote commands refused; no appeals.
+- `adversarial-review`: declared opposing sides; enact requires acceptance from both.
+- Copy `immutable_charter` and `domain_veto` into the Charter at scaffold; alias
+  fallback for old sessions.
+- `elimination-rounds`: `no_escalation: true`.
+- Remove `mode` (and `no_record`) from the protocol format, or enforce — decide
+  with Steve.
+- Per-protocol distinctness tests.
+
+### Decision needed from Steve before phase 3
+
+`scrum-agile`, `adversarial-review` and `panel-review` only become distinct once
+the gaps above are built. Proposed real rules:
+
+- `panel-review`: `exit: division` (vote-off) + close at verdict + the panel
+  (OPERATOR) holds a veto — all three real after phase 3.
+- `adversarial-review`: both-sides acceptance + locked Charter.
+- `scrum-agile`: locked Charter + `exit: none` (real after phase 3) + close when
+  the goal motion carries. Still thin; planning poker (secret simultaneous
+  estimates) would make it genuinely Scrum, but CANON has no secret ballot.
