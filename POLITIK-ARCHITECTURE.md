@@ -10,6 +10,7 @@
 - **ADR-0004** — added the `ENACT` verb (then `ASSENT`) and the `CONFLICT` primitive.
 - **ADR-0012** — one plain vocabulary: Hansard → log, Division → vote (`BALLOT`), Assent → enact, Prorogue → close, Speaker → owner, Writ Drop → session opening, Standing Orders → Charter, Point of Order → escalation, constitutional crisis → owner misconduct; corrected the vocabulary note in CANON.
 - **ADR-0013** — protocols are rule sets, not vocabulary manifests; `mode` removed; six shipped protocols; actor capability reduced to three dimensions (archetypes, soft skills and the vice/virtue table removed).
+- **ADR-0014** — actor capability profiles and `roles/` files removed; each actor's agent and model are fixed when it is hired, recorded in the log, passed to the agent and verified after every turn.
 
 ---
 
@@ -200,68 +201,41 @@ These are `DOMAIN_VETO` primitives — declared in Charter, not inferred.
 
 ---
 
-### Actor Capability Profile — Three Dimensions
+### Actor Agent and Model — Pinned at Hire
 
-Every actor in a Politik session carries a capability profile declared at session opening. This profile determines not just what the actor is *allowed* to do (role tier) but what it is *suited* to do. Capability profiles apply to human and machine actors equally — they are species-agnostic.
+*(Amended by ADR-0014. This section described an actor capability profile — five dimensions, reduced to three by ADR-0013: role tier, hard skills, and model / knowledge grade, declared in `actors/<handle>.md` and matched against the seat. Hard skills, mandate and knowledge cutoff were self-declared and nothing could verify them, and the declared model was never checked against the model that actually ran. The profile is removed. The original text is preserved in git history and in every deposited Zenodo version.)*
 
-*(Amended by ADR-0013: this profile previously had five dimensions. Personality archetypes and soft skills were removed — neither gated seating nor reached an agent, so they were unmeasured variables. The vice/virtue interaction table that depended on them is removed with them.)*
+An actor is defined by its seat and, for a machine actor, by the agent and model that play it.
 
-**Dimension 1 — Role Tier**
+**Role tier** — trust level and verb access, covered in the Roles section: AUTHORITY → DELEGATE → OPERATOR → MEMBER → OBSERVER. The session's `AGENTS.md` lists each role's verbs, generated from the table the engine enforces.
 
-Trust level and verb access. Covered in the Roles section. AUTHORITY → DELEGATE → OPERATOR → MEMBER → OBSERVER.
+**Agent and model — fixed at hire, recorded in the log.**
 
-**Dimension 2 — Hard Skills**
-
-Domain-specific competencies. The actor must be qualified for the work the session requires. Two fields: `required` (must have) and `excluded` (must not default to).
-
-```yaml
-constituency:
-  role: OPERATOR
-  hard_skills:
-    required:
-      - BC_AL_development
-      - dynamics365
-      - AL_Go_pipelines
-    excluded:
-      - angular_frontend     # wrong domain — will produce confident wrong output
-      - raw_SQL              # out of scope for this session
-
-  # The excluded field is as important as required.
-  # A developer assigned to a PM constituency must be excluded
-  # from implementation-first thinking or they will scope by
-  # technical complexity rather than business value.
+```sh
+politik actor hire --subject op-1 --seat OPERATOR --agent codex-cli --model gpt-5.5
 ```
 
-**Hard skill violation handling:**
+The hire entry records the agent and the model (or that the agent's default is used). The log is append-only, so an actor's model cannot change while it holds the seat; changing it is a recorded exit and a new hire. A human actor is hired with neither.
 
-If an actor's log performance reveals a skill mismatch not caught at session opening — producing output in an excluded domain, failing repeatedly on required domain work — the engine flags `FAULT_ACTOR` with subtype `SKILL_MISMATCH`. This triggers:
-- Demotion if Charter allows auto-demotion
-- Escalation to owner if `auto_demotion: false`
-- Permanent record in log for future session planning
-
-**Dimension 3 — Model / Knowledge Grade**
-
-The underlying intelligence — independent of the seat. The "smartness" of the actor regardless of role tier.
+The Charter says which agents and models a seat may be filled with:
 
 ```yaml
-constituency:
-  role: OPERATOR
-  model:
-    required: claude-sonnet-5            # minimum model version
-    preferred: claude-opus-4-8           # optimal for this work type
-    domain_specialisation: BC_AL         # fine-tuned variant if available
-    knowledge_cutoff_minimum: 2025-01    # must know post-2025 BC releases
+constituencies:
+  - role: OPERATOR
+    slots: 3
+    agents: [claude-code, codex-cli, gemini-cli]   # empty = any
+    models: [claude-opus-5-5, gpt-5.5, gemini-3-pro]   # empty = any
 ```
 
-Model pinning is per-constituency because different seats have different cognitive demands even within the same session. An OPERATOR doing complex architecture reasoning may require a more capable model than a MEMBER doing routine documentation. The engine validates model compliance at session opening and refuses to spawn a mismatched model regardless of operator assignment.
+The model is set per actor, not per seat, because one seat can hold actors from several vendors — the composition a mixed-vendor study needs. The Charter is sealed when the session opens, so the allowed set cannot change mid-session. The engine refuses to hire, or to spawn, an agent or model the seat does not allow, regardless of operator assignment.
 
-A seat may also declare a `mandate_alignment`; an actor whose stated mandate does not match is recorded as a warning, not refused.
+**Verification.** The engine passes the pinned model to the agent through the agent's own CLI flag, and after each turn compares it with the model the agent reports it ran. The turn is recorded as verified, as unverified (the agent reports no model), or as a `MODEL_MISMATCH`, which fails the turn and flags the acts recorded during it.
 
-**Research use:** the log and ledger record which model held which seat, so a study can vary seat composition — for example a single model against a mix of vendors — and measure the effect. See RESEARCH.md.
+**Research use:** the log records, for every actor, the agent and model it was hired with and whether each turn confirmed it, so a study can vary seat composition — for example a single model against a mix of vendors — and measure the effect. See RESEARCH.md.
 
 ### Human Traits — Three Tiers of Treatment
 
-Beyond capability profiles, human actors carry additional traits that influence governance outcomes. Politik treats these in three tiers: configurable variables, research questions, and structural eliminations.
+Beyond role and model, human actors carry additional traits that influence governance outcomes. Politik treats these in three tiers: configurable variables, research questions, and structural eliminations.
 
 ---
 
@@ -359,7 +333,9 @@ In Politik, `deadline` is a Charter parameter. It fires or it doesn't. There is 
 
 **Paper statement on structural eliminations:**
 
-*"The instrument controls for status signalling, physical dominance cues, anchoring bias from speaking order, motivational misalignment, and deadline-driven performance degradation by structural design — not by statistical control. These failure modes are eliminated universally across every session. The only variables that remain are protocol selection, actor capability profile, and model capability. This represents a cleaner experimental design than any governance study conducted with human participants."*
+*(Amended by ADR-0014: "actor capability profile" in the last sentence read as a controlled variable; the profile is removed, and team composition — which agent and model fill each seat, pinned at hire — replaces it.)*
+
+*"The instrument controls for status signalling, physical dominance cues, anchoring bias from speaking order, motivational misalignment, and deadline-driven performance degradation by structural design — not by statistical control. These failure modes are eliminated universally across every session. The only variables that remain are protocol selection, team composition, and model capability. This represents a cleaner experimental design than any governance study conducted with human participants."*
 
 ---
 
@@ -450,14 +426,7 @@ scm.addCollaborator(handle, permission)
     STATE.json              ← current session state (RECORD agent owns this)
     OPENING.md                 ← session identity and session opening record
     
-    roles/
-        minister.md         ← role capability definition
-        backbencher.md
-        observer.md
-    
-    actors/
-        minister-alpha.md   ← who is playing this role
-        backbencher-bravo.md
+    AGENTS.md               ← guide for an AI harness; lists the roles and their verbs
     
     motions/
         motion-001.md       ← tabled business
@@ -487,10 +456,12 @@ scm.addCollaborator(handle, permission)
 ```
 
 ### File Sovereignty Rules
+
+*(Amended by ADR-0014: `roles/*.md` and `actors/*.md` are no longer part of a session. Who plays each seat, with which agent and model, is recorded on the hire entry in LOG.md.)*
+
 ```
 CHARTER.md          → owner writes, agents read only
-roles/*.md          → owner defines, agents read only  
-actors/*.md         → Agents write their own file only
+AGENTS.md           → sealed when the session opens
 motions/*.md        → OPERATOR+ can create, MEMBER can comment
 escalations/*.md    → Any actor can file, owner rules
 STATE.json          → RECORD agent owns exclusively
