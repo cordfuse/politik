@@ -66,7 +66,7 @@ describe('the shipped Parliamentary protocol', () => {
   it('translates primitives and verbs', () => {
     assert.equal(term(protocol, 'RECORD'), 'Hansard');
     assert.equal(term(protocol, 'ESCALATION'), 'Point of Order');
-    assert.equal(term(protocol, 'ASSENT'), 'Royal Assent');
+    assert.equal(term(protocol, 'ENACT'), 'Royal Assent');
     // Parliamentary vocabulary, per PROTOCOLS.md — "Merge Conflict" is the
     // Agile term and was previously miscopied into this manifest.
     assert.equal(term(protocol, 'CONFLICT'), 'Competing Amendments');

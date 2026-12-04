@@ -8,7 +8,7 @@ import {
   alreadyEnacted,
   openBallot,
   castVote,
-  grantAssent,
+  enactMotion,
   recordOutcome,
   tallyBallot,
   votesFor,
@@ -239,7 +239,7 @@ describe('tallying', () => {
   });
 });
 
-describe('Assent — the vote decides, the Assent enacts', () => {
+describe('Enactment — the vote decides, the enactment enacts', () => {
   const carried = () =>
     tallyBallot(
       withVotes([{ actor: 'a', vote: 'AYE' }, { actor: 'b', vote: 'AYE' }]),
@@ -250,35 +250,35 @@ describe('Assent — the vote decides, the Assent enacts', () => {
   const base = {
     motion: 'motion-001',
     at: AT,
-    assent_role: 'AUTHORITY',
+    enact_role: 'AUTHORITY',
     state: CONVENED,
   } as const;
 
   it('enacts a carried Motion', () => {
-    const result = grantAssent(
+    const result = enactMotion(
       { ...base, actor: 'speaker', role: 'AUTHORITY', outcome: carried() },
       BASE,
     );
-    assert.equal(result.entry.type, 'ASSENT_GRANTED');
+    assert.equal(result.entry.type, 'MOTION_ENACTED');
     assert.equal(result.entry.fields?.['Effect'], 'enacted');
   });
 
-  it('refuses an actor who does not hold ASSENT', () => {
+  it('refuses an actor who does not hold ENACT', () => {
     for (const role of ['DELEGATE', 'OPERATOR', 'MEMBER', 'OBSERVER'] as const) {
       assert.throws(
-        () => grantAssent({ ...base, actor: 'x', role, outcome: carried() }, BASE),
-        /ASSENT is held by AUTHORITY/,
-        `${role} must not grant Assent`,
+        () => enactMotion({ ...base, actor: 'x', role, outcome: carried() }, BASE),
+        /ENACT is held by AUTHORITY/,
+        `${role} must not grant Enactment`,
       );
     }
   });
 
-  it('honours a Charter that grants ASSENT elsewhere', () => {
-    const result = grantAssent(
-      { ...base, actor: 'deputy', role: 'DELEGATE', assent_role: 'DELEGATE', outcome: carried() },
+  it('honours a Charter that grants ENACT elsewhere', () => {
+    const result = enactMotion(
+      { ...base, actor: 'deputy', role: 'DELEGATE', enact_role: 'DELEGATE', outcome: carried() },
       BASE,
     );
-    assert.equal(result.entry.type, 'ASSENT_GRANTED');
+    assert.equal(result.entry.type, 'MOTION_ENACTED');
   });
 
   it('refuses a Motion that did not carry', () => {
@@ -288,7 +288,7 @@ describe('Assent — the vote decides, the Assent enacts', () => {
       2,
     );
     assert.throws(
-      () => grantAssent({ ...base, actor: 'speaker', role: 'AUTHORITY', outcome: rejected }, BASE),
+      () => enactMotion({ ...base, actor: 'speaker', role: 'AUTHORITY', outcome: rejected }, BASE),
       /nothing to enact/,
     );
   });
@@ -296,7 +296,7 @@ describe('Assent — the vote decides, the Assent enacts', () => {
   it('refuses while the session is suspended', () => {
     assert.throws(
       () =>
-        grantAssent(
+        enactMotion(
           { ...base, actor: 'speaker', role: 'AUTHORITY', outcome: carried(), state: SUSPENDED },
           BASE,
         ),
@@ -304,10 +304,10 @@ describe('Assent — the vote decides, the Assent enacts', () => {
     );
   });
 
-  it('refuses Assent while a veto stands (ADR-0004 fourth condition)', () => {
+  it('refuses Enactment while a veto stands (ADR-0004 fourth condition)', () => {
     assert.throws(
       () =>
-        grantAssent(
+        enactMotion(
           { ...base, actor: 'speaker', role: 'AUTHORITY', outcome: carried(), veto_outstanding: true },
           BASE,
         ),
@@ -316,18 +316,18 @@ describe('Assent — the vote decides, the Assent enacts', () => {
   });
 
   it('refuses to enact the same Motion twice', () => {
-    const first = grantAssent(
+    const first = enactMotion(
       { ...base, actor: 'speaker', role: 'AUTHORITY', outcome: carried() },
       BASE,
     );
     assert.ok(alreadyEnacted(first.log, 'motion-001'));
     assert.throws(
       () =>
-        grantAssent(
+        enactMotion(
           { ...base, actor: 'speaker', role: 'AUTHORITY', outcome: carried() },
           first.log,
         ),
-      /already received Assent/,
+      /already received Enactment/,
     );
   });
 });
@@ -585,8 +585,8 @@ describe('the full cycle on one record', () => {
     }
     const outcome = tallyBallot(log, 'motion-001', 2);
     log = recordOutcome(outcome, AT, 'speaker', 'AUTHORITY', log).log;
-    log = grantAssent(
-      { motion: 'motion-001', at: AT, actor: 'speaker', role: 'AUTHORITY', assent_role: 'AUTHORITY', outcome, state: CONVENED },
+    log = enactMotion(
+      { motion: 'motion-001', at: AT, actor: 'speaker', role: 'AUTHORITY', enact_role: 'AUTHORITY', outcome, state: CONVENED },
       log,
     ).log;
 
@@ -595,7 +595,7 @@ describe('the full cycle on one record', () => {
       'VOTE_CAST',
       'VOTE_CAST',
       'MOTION_CARRIED',
-      'ASSENT_GRANTED',
+      'MOTION_ENACTED',
     ]);
   });
 });

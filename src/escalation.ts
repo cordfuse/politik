@@ -100,7 +100,7 @@ export const fileEscalation = (
   // A Point of Order suspends a live sitting, so it can only be raised from one.
   // Without this guard it would fire on any state — reopening a CLOSED
   // (sealed) session, or clobbering the pending ruling of a session already
-  // SUSPENDED for an earlier Point of Order. Mirrors the vote/Assent guard.
+  // SUSPENDED for an earlier Point of Order. Mirrors the vote/Enactment guard.
   if (input.state.state !== 'CONVENED') {
     throw new EscalationError(
       `cannot raise a Point of Order while the session is ${input.state.state}`,

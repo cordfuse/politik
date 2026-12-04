@@ -7,7 +7,7 @@
  * has, by the framework's own definition, not happened.
  *
  * On a GitHub-backed session `ScmProvider.commit()` lands these writes. Local
- * sessions had no equivalent, so the vote and Assent cycle sat dirty in the
+ * sessions had no equivalent, so the vote and Enactment cycle sat dirty in the
  * working tree — a record that did not exist. This module closes that gap.
  *
  * Attribution: Steve Krisjanovs, Cordfuse

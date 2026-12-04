@@ -231,7 +231,7 @@ describe('shared pending acts and who may confirm (ADR-0011 §4)', () => {
   it('an act staged on one machine is visible on the other, and is never on the branch', async () => {
     await withWorld(async (w) => {
       await carry(w);
-      const staged = await runBin(['assent', '--dir', w.b, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);
+      const staged = await runBin(['enact', '--dir', w.b, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);
       assert.equal(staged.code, 3, staged.err);
       const fromA = await runBin(['pending', '--dir', w.a, '--json']);
       const acts = JSON.parse(fromA.out) as Array<{ act: string; requested_via: string }>;
@@ -245,7 +245,7 @@ describe('shared pending acts and who may confirm (ADR-0011 §4)', () => {
   it('only the seat the act names may confirm it; the Speaker confirms from their own machine', { skip: !hasScript }, async () => {
     await withWorld(async (w) => {
       await carry(w);
-      await runBin(['assent', '--dir', w.b, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);
+      await runBin(['enact', '--dir', w.b, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);
       const [act] = JSON.parse((await runBin(['pending', '--dir', w.b, '--json'])).out) as Array<{ id: string }>;
       assert.ok(act !== undefined);
 
@@ -255,14 +255,14 @@ describe('shared pending acts and who may confirm (ADR-0011 §4)', () => {
       const bySteve = await runInTerminal(['confirm', act.id, '--dir', w.a], act.id);
       assert.match(bySteve.out, /CONFIRMED/);
       const body = (await git(w.a, ['log', '-1', '--format=%B'])).out;
-      assert.match(body, /^ASSENT_GRANTED/);
+      assert.match(body, /^MOTION_ENACTED/);
       assert.match(body, /Politik-Requested-Via: claude-code_test_agent/);
       assert.match(body, /Politik-Confirmed-By: speaker-at-terminal/);
       assert.match(body, /Politik-Operator: /);
 
-      // Shared: B sees the assent and no longer sees the pending act.
+      // Shared: B sees the enactment and no longer sees the pending act.
       assert.equal((await runBin(['sync', '--dir', w.b])).code, 0);
-      assert.match(await log(w.b), /ASSENT_GRANTED/);
+      assert.match(await log(w.b), /MOTION_ENACTED/);
       assert.equal((JSON.parse((await runBin(['pending', '--dir', w.b, '--json'])).out) as unknown[]).length, 0);
     }, ['--speaker-confirmation', 'required']);
   });
@@ -304,7 +304,7 @@ describe('signed confirmations (ADR-0011 §5)', () => {
         ['vote', 'cast', '--dir', dir, '--motion', 'm1', '--actor', 'ada', '--role', 'MEMBER', '--vote', 'AYE'],
         ['vote', 'tally', '--dir', dir, '--motion', 'm1'],
       ]) assert.equal((await runBin(args)).code, 0);
-      await runBin(['assent', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);
+      await runBin(['enact', '--dir', dir, '--motion', 'm1', '--actor', 'steve', '--role', 'AUTHORITY'], HARNESS);
       await fn(dir, root);
     } finally {
       await rm(root, { recursive: true, force: true });
@@ -343,7 +343,7 @@ describe('signed confirmations (ADR-0011 §5)', () => {
       assert.match(r.out, /could not be signed/);
       assert.equal((await git(dir, ['rev-parse', 'HEAD'])).out, before, 'no unsigned commit was made');
       assert.equal((await git(dir, ['status', '--porcelain'])).out, '', 'the act left nothing behind');
-      assert.doesNotMatch(await readFile(join(dir, 'LOG.md'), 'utf8'), /ASSENT_GRANTED/);
+      assert.doesNotMatch(await readFile(join(dir, 'LOG.md'), 'utf8'), /MOTION_ENACTED/);
       assert.equal(await pendingId(dir), id, 'still pending');
     });
   });

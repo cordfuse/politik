@@ -398,13 +398,13 @@ export const veto = (input: VetoInput, log: string): {
       Motion: input.motion,
       Basis: constitutional ? 'constitutional (AUTHORITY)' : 'DOMAIN_VETO granted by Charter',
       Grounds: input.reason,
-      Effect: 'the Motion may not receive Assent while this veto stands',
+      Effect: 'the Motion may not receive Enactment while this veto stands',
     },
   };
   return { entry, log: appendEntry(log, entry) };
 };
 
-/** Is there an outstanding veto against this Motion? (ADR-0004 Assent condition.) */
+/** Is there an outstanding veto against this Motion? (ADR-0004 Enactment condition.) */
 export const vetoOutstanding = (log: string, motion: string): boolean =>
   parseEntries(log).some(
     (e) => e.type === 'VETO_EXERCISED' && e.fields['Motion'] === motion,

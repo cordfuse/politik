@@ -46,7 +46,7 @@ import {
 } from './tournament.ts';
 import { cascadeAlerts, cascadeEntry, recordOnNode } from './tree.ts';
 import {
-  linkEntry, projectAssent, projectBallot, projectEscalation,
+  linkEntry, projectEnactment, projectBallot, projectEscalation,
   projectionEntry, resolveProvider,
 } from './projection.ts';
 import { appendLedgerRow, checkCostCeiling, totals } from './ledger.ts';
@@ -61,7 +61,7 @@ import {
   type CrisisRuling,
 } from './crisis.ts';
 import {
-  breakDeadlock, openBallot, castVote, cull, ballotOpened, ballotDecided, grantAssent,
+  breakDeadlock, openBallot, castVote, cull, ballotOpened, ballotDecided, enactMotion,
   isExitPolicy, isResolution, recordOutcome, suspendForDeadlock, tallyBallot, type Vote,
 } from './ballot.ts';
 import {
@@ -110,7 +110,7 @@ Usage
   politik vote cast --motion <id> --actor <h> --role <ROLE> --vote AYE|NO|ABSTAIN
   politik vote tally --motion <id>
   politik vote break --motion <id> --actor <handle> --decide carry|reject   # break a DEADLOCK
-  politik assent --motion <id> --actor <h> --role AUTHORITY
+  politik enact --motion <id> --actor <h> --role AUTHORITY
   politik crisis file --actor <h> --role <ROLE> --against <speaker> --grounds <text>
   politik crisis check
   politik crisis review --reviewer <h> --accused <speaker> --ruling UPHELD|DISMISSED --reasons <text>
@@ -149,7 +149,7 @@ Commands
   init        Drop the Writ — create a session repo file set on disk.
   run         Seat an agent, give it the business, record what it did.
   vote    Call a vote, cast a vote, or tally the result.
-  assent      Enact a carried Motion. The vote decides; Assent enacts.
+  enact      Enact a carried Motion. The vote decides; enact makes it law.
   crisis      File, check, or externally review a constitutional crisis.
   escalate    Raise a Point of Order. Suspends the sitting.
   rule        Rule on a Point of Order as AUTHORITY. Resumes the sitting.
@@ -160,7 +160,7 @@ Commands
   resume      Resume a STALE proceeding.
   conflict    Find or resolve Motions touching the same files. Routine, not a fault.
   broadcast   Put business on the bus for peers to claim.
-  motion      Bind a Motion to a pull request so Assent can enact it.
+  motion      Bind a Motion to a pull request so enacting it merges the pull request.
   ledger      Total the session's measured cost.
   status      Read STATE.json and summarise the proceeding.
   close    Close a proceeding permanently and seal the record.
@@ -855,7 +855,7 @@ const cmdValidate = async (argv: readonly string[]): Promise<number> => {
   out(`  protocol       ${parsed.charter.protocol}`);
   out(`  quorum         ${parsed.charter.session.quorum}`);
   out(`  merge strategy ${parsed.charter.session.merge_strategy}`);
-  out(`  assent         ${parsed.charter.session.assent}`);
+  out(`  enact         ${parsed.charter.session.enact}`);
   out(`  constituencies ${parsed.charter.constituencies.length}`);
   return EXIT.OK;
 };
@@ -1445,8 +1445,8 @@ const cmdVote = async (argv: readonly string[]): Promise<number> => {
   }
 };
 
-/** `politik assent` — enact a carried Motion. */
-const cmdAssent = async (argv: readonly string[]): Promise<number> => {
+/** `politik enact` — enact a carried Motion. */
+const cmdEnact = async (argv: readonly string[]): Promise<number> => {
   const { values } = parseArgs({
     args: [...argv],
     options: {
@@ -1458,43 +1458,43 @@ const cmdAssent = async (argv: readonly string[]): Promise<number> => {
 
   const dir = values.dir ?? '.';
   const { state, log, charter } = await loadSession(dir);
-  if (state === null || charter === null) { err(`assent: ${dir} is not a session repo`); return EXIT.USAGE; }
+  if (state === null || charter === null) { err(`enact: ${dir} is not a session repo`); return EXIT.USAGE; }
   if (!(await charterIsIntact(dir, charter.protocol))) return EXIT.REFUSED;
   if (values.motion === undefined || values.actor === undefined) {
-    err('assent: --motion and --actor are required'); return EXIT.USAGE;
+    err('enact: --motion and --actor are required'); return EXIT.USAGE;
   }
-  const gated = await awaitSpeaker('assent', argv, dir,
-    `Assent to motion "${values.motion}" as ${values.actor} — enact it`);
+  const gated = await awaitSpeaker('enact', argv, dir,
+    `Enact motion "${values.motion}" as ${values.actor} — enact it`);
   if (gated !== null) return gated;
 
   try {
     const outcome = tallyBallot(log, values.motion, charter.session.quorum);
-    const result = grantAssent({
+    const result = enactMotion({
       motion: values.motion, at: nowStamp(), actor: values.actor,
       role: (values.role ?? 'AUTHORITY') as never,
-      assent_role: charter.session.assent, outcome, state,
+      enact_role: charter.session.enact, outcome, state,
       veto_outstanding: vetoOutstanding(log, values.motion),
     }, log);
     await writeLog(dir, result.log);
     await writeState(dir, result.state);
 
-    // ADR-0004 defines ASSENT as merging the Motion. This is where the decision
-    // reaches the world; until it was wired, assent recorded a decision that
+    // ADR-0004 defines ENACT as merging the Motion. This is where the decision
+    // reaches the world; until it was wired, enact recorded a decision that
     // changed nothing.
     const { provider } = resolveProvider({ repo: values.repo, token: values.token });
-    const merged = await projectAssent(
+    const merged = await projectEnactment(
       provider, result.log, values.motion, charter.session.merge_strategy,
     );
-    const projMsg = await applyProjection(dir, `ASSENT ${values.motion}`, merged, result.log);
+    const projMsg = await applyProjection(dir, `ENACT ${values.motion}`, merged, result.log);
 
-    await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'AUTHORITY') as never, `ASSENT ${values.motion}`);
-    const rec = await commitAct(dir, `ASSENT_GRANTED — ${values.motion} enacted`);
-    out(`${asTerm(await sessionProtocol(charter.protocol), 'ASSENT')} granted — ${values.motion} is enacted`);
+    await logAct(dir, values.actor ?? 'RECORD', (values.role ?? 'AUTHORITY') as never, `ENACT ${values.motion}`);
+    const rec = await commitAct(dir, `MOTION_ENACTED — ${values.motion} enacted`);
+    out(`${asTerm(await sessionProtocol(charter.protocol), 'ENACT')} granted — ${values.motion} is enacted`);
     out(projMsg);
     reportCommit(rec);
     return EXIT.OK;
   } catch (error) {
-    err(`assent refused: ${error instanceof Error ? error.message : String(error)}`);
+    err(`enact refused: ${error instanceof Error ? error.message : String(error)}`);
     return EXIT.REFUSED;
   }
 };
@@ -1881,7 +1881,7 @@ const cmdEscalate = async (argv: readonly string[]): Promise<number> => {
   }
   // A Point of Order suspends a live sitting; refuse from any other state so a
   // sealed (CLOSED) session is never reopened and a pending ruling is never
-  // clobbered. Mirrors vote/assent.
+  // clobbered. Mirrors vote/enact.
   if (state.state !== 'CONVENED') {
     err(`escalate refused: cannot raise a Point of Order while the session is ${state.state}`);
     return EXIT.REFUSED;
@@ -2141,7 +2141,7 @@ const cmdBroadcast = async (argv: readonly string[]): Promise<number> => {
 /**
  * `politik motion link` — bind a Motion to its platform object.
  *
- * Without a link, Assent has no pull request to merge and degrades to a
+ * Without a link, enacting has no pull request to merge and degrades to a
  * local-only record. Kept explicit rather than inferred: guessing which PR a
  * Motion means would risk merging the wrong branch on the strength of a
  * filename match.
@@ -2317,7 +2317,7 @@ const translateEntryType = (protocol: Protocol | null, type: string): string => 
     BALLOT_OPENED: `${t('BALLOT')} called`,
     POINT_OF_ORDER: `${t('ESCALATION')} raised`,
     RULING: 'Ruling',
-    ASSENT_GRANTED: `${t('ASSENT')} granted`,
+    MOTION_ENACTED: `${t('ENACT')} granted`,
     ACTOR_HIRED: 'Seated',
     ACTOR_EXITED: `${t('EXIT')}`,
     ACTOR_PROMOTED: `${t('PROMOTE')}`,
@@ -2871,8 +2871,8 @@ const dispatch = async (command: string | undefined, rest: readonly string[]): P
       return cmdCrisis(rest);
     case 'vote':
       return cmdVote(rest);
-    case 'assent':
-      return cmdAssent(rest);
+    case 'enact':
+      return cmdEnact(rest);
     case 'heartbeat':
       return cmdHeartbeat(rest);
     case 'snapshot':

@@ -53,7 +53,7 @@ export interface BallotRef extends Ref {
 }
 
 /** The enactment of a carried MOTION. */
-export interface AssentResult extends Ref {
+export interface EnactResult extends Ref {
   readonly motion: number;
   readonly strategy: MergeStrategy;
   readonly merged: boolean;
@@ -102,11 +102,11 @@ export interface ScmProvider {
   requestReview(pr: number, actors: readonly string[]): Promise<BallotRef>;
 
   /**
-   * ASSENT — enact a carried MOTION. The vote decides; this enacts.
+   * ENACT — enact a carried MOTION. The vote decides; this enacts.
    * Callers must verify the Motion carried before invoking; providers reject
    * strategies the Charter did not permit.
    */
-  merge(pr: number, strategy: MergeStrategy): Promise<AssentResult>;
+  merge(pr: number, strategy: MergeStrategy): Promise<EnactResult>;
 
   /** File an ESCALATION — a Point of Order. */
   openIssue(

@@ -67,8 +67,8 @@ session:
   heartbeat_timeout_hours: 4     # no record commit in this window => STALE
   deadline: null                 # ISO-8601 wall-clock ceiling, or null
   merge_strategy: merge_commit   # squash is invalid under record_mode: distributed
-  assent: AUTHORITY              # only the Speaker enacts a carried Motion
-  speaker_confirmation: ${speakerConfirmation}   # 'required' = assent/rule/close requested by an AI
+  enact: AUTHORITY              # only the Speaker enacts a carried Motion
+  speaker_confirmation: ${speakerConfirmation}   # 'required' = enact/rule/close requested by an AI
                                  # harness or script wait for the Speaker to run politik confirm (ADR-0010)
   signed_confirmations: off      # 'required' = a confirmed act's commit must be signed with the
                                  # confirming person's git signing key (ADR-0011)
@@ -203,10 +203,10 @@ code.
 
 - Drop the Writ and define the Standing Orders
 - Rule on Points of Order; the ruling is committed and permanent
-- Grant Assent to carried Motions
+- Grant Enactment to carried Motions
 - Close the Parliament
 
-**Verbs:** all, including ASSENT, VETO, PROMOTE, DEMOTE, HIRE, FIRE, EXPEL,
+**Verbs:** all, including ENACT, VETO, PROMOTE, DEMOTE, HIRE, FIRE, EXPEL,
 SUSPEND, DISSOLVE.
 
 **Why human.** The failure mode of a corrupt authority requires accountability
@@ -242,7 +242,7 @@ out the business on the Order Paper, and vote in votes.
 - Review Motions tabled by others in good faith
 - Raise a Point of Order rather than act beyond your verbs
 
-**Verbs:** READ, WRITE, VOTE, ESCALATE, SPAWN. Not ASSENT — the vote
+**Verbs:** READ, WRITE, VOTE, ESCALATE, SPAWN. Not ENACT — the vote
 decides, the Speaker enacts.`,
   },
   {
@@ -297,9 +297,9 @@ ${role.body}
  * once and rendered under each protocol's term.
  */
 const CANON_ROLE_BODY: Readonly<Record<Role, string>> = {
-  AUTHORITY: `The constitutional authority of this session — **always human**. The Charter cannot declare a machine here, and one that does fails Writ Drop validation. Present, not operational: defines the Standing Orders, rules on escalations, grants Assent to carried Motions, and closes the session. Does not do the substantive work.
+  AUTHORITY: `The constitutional authority of this session — **always human**. The Charter cannot declare a machine here, and one that does fails Writ Drop validation. Present, not operational: defines the Standing Orders, rules on escalations, grants Enactment to carried Motions, and closes the session. Does not do the substantive work.
 
-**Verbs:** all, including ASSENT, VETO, PROMOTE, DEMOTE, HIRE, FIRE, EXPEL, SUSPEND, DISSOLVE.
+**Verbs:** all, including ENACT, VETO, PROMOTE, DEMOTE, HIRE, FIRE, EXPEL, SUSPEND, DISSOLVE.
 
 **Why human.** A corrupt authority requires accountability only a person can bear; a machine that captures a session cannot be held responsible for it.`,
   DELEGATE: `A pre-delegated proxy for the authority — human or machine. Acts with the authority the Charter grants, and only there. May formally challenge an AUTHORITY action (\`politik challenge\`): the dissent is recorded and attributable, though the authority still prevails — which is what makes bad faith visible.
@@ -307,7 +307,7 @@ const CANON_ROLE_BODY: Readonly<Record<Role, string>> = {
 **Verbs:** as granted by the Charter; typically all but DISSOLVE.`,
   OPERATOR: `Elevated trust, broad portfolio — human or machine. Does the substantive work of the session: tables business, carries out the Order Paper, and votes in votes. Raise a Point of Order rather than act beyond your verbs.
 
-**Verbs:** READ, WRITE, VOTE, ESCALATE, SPAWN. Not ASSENT — the vote decides, the authority enacts.`,
+**Verbs:** READ, WRITE, VOTE, ESCALATE, SPAWN. Not ENACT — the vote decides, the authority enacts.`,
   MEMBER: `The base participant — human or machine. Votes and speaks; does not table business unless the Charter grants it. Raise a Point of Order rather than act beyond your verbs.
 
 **Verbs:** READ, VOTE, ESCALATE.`,
@@ -400,8 +400,8 @@ protocol's vocabulary.
 | Proposed | — (not yet tabled) | — |
 | Tabled | MOTION open | ${motion} |
 | In vote | BALLOT requested | ${vote} |
-| Awaiting Assent | carried, not yet enacted | ASSENT pending |
-| Enacted | ASSENT | enacted |
+| Awaiting Enactment | carried, not yet enacted | ENACT pending |
+| Enacted | ENACT | enacted |
 | Withdrawn | closed without enactment | — |
 | Point of Order | ESCALATION — suspended pending a ruling | ${escalation} |
 
@@ -453,7 +453,7 @@ politik log     # the record, in this protocol's own vocabulary
 politik vote open  --motion <id> --actor <you> --role AUTHORITY          # put a question
 politik vote cast   --motion <id> --actor <a> --role MEMBER --vote AYE|NO|ABSTAIN
 politik vote tally  --motion <id>                                        # decide it
-politik assent          --motion <id> --actor <you> --role AUTHORITY         # enact a carried motion
+politik enact          --motion <id> --actor <you> --role AUTHORITY         # enact a carried motion
 \`\`\`
 
 Seat a working agent instead of a human vote:
@@ -469,7 +469,7 @@ and the CLI's own errors name the flags each command needs.
 
 ## The one rule that matters
 
-\`AUTHORITY\` acts — \`init\`, \`assent\`, \`rule\`, \`veto\`, breaking a deadlock —
+\`AUTHORITY\` acts — \`init\`, \`enact\`, \`rule\`, \`veto\`, breaking a deadlock —
 exercise the **human Speaker's** constitutional authority. **Confirm with the human
 before running them.** Draft and propose freely; ratifying is theirs.
 
@@ -482,7 +482,7 @@ They talk in plain language; you turn it into \`politik\` commands.
   \`pending\` change nothing — use them to answer questions. Before any command
   that writes, show the Speaker the exact command and what it will do.
 - **Constitutional acts wait for the Speaker.** With \`speaker_confirmation:
-  required\` in the Charter, \`assent\`, \`rule\` and \`close\` run by you are
+  required\` in the Charter, \`enact\`, \`rule\` and \`close\` run by you are
   *staged*, not recorded (exit code 3). Tell the Speaker the pending id and that
   they confirm it **in their own terminal** with \`politik confirm <id>\`.
   **Never run \`politik confirm\` yourself** — it refuses inside a harness anyway.

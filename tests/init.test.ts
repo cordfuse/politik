@@ -14,7 +14,7 @@ inherits_from: null
 session:
   quorum: 2
   merge_strategy: merge_commit
-  assent: AUTHORITY
+  enact: AUTHORITY
 
 ledger:
   enabled: true

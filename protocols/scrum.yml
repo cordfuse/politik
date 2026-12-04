@@ -52,7 +52,7 @@ protocol:
     DEADLOCK: No Consensus
 
     # Verbs
-    ASSENT: Accepted as Done
+    ENACT: Accepted as Done
     VOTE: Review
     ESCALATE: Raise an Impediment
     SUSPEND: Pause the Sprint

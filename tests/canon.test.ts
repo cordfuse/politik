@@ -27,9 +27,9 @@ describe('CANON shape', () => {
     assert.ok(PRIMITIVES.includes('MATCH'));
   });
 
-  it('declares fifteen verbs including ASSENT', () => {
+  it('declares fifteen verbs including ENACT', () => {
     assert.equal(VERBS.length, 15);
-    assert.ok(VERBS.includes('ASSENT'));
+    assert.ok(VERBS.includes('ENACT'));
   });
 
   it('declares exactly five states', () => {
@@ -128,7 +128,7 @@ describe('guards reject non-CANON input', () => {
 
   it('accepts canonical values', () => {
     assert.ok(isRole('OPERATOR'));
-    assert.ok(isVerb('ASSENT'));
+    assert.ok(isVerb('ENACT'));
     assert.ok(isState('STATE_CONVENED'));
   });
 });

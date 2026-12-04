@@ -96,9 +96,9 @@ export interface SessionBlock {
   readonly checkpoint_interval_hours: number | null;
   readonly deadline: string | null;
   readonly merge_strategy: MergeStrategy;
-  readonly assent: Role;
+  readonly enact: Role;
   /**
-   * ADR-0010: whether assent, rule and close requested by an AI harness or a
+   * ADR-0010: whether enact, rule and close requested by an AI harness or a
    * script are staged for the Speaker's confirmation. Absent means 'off', so every
    * session convened before ADR-0010 behaves exactly as it did.
    */
@@ -358,8 +358,8 @@ export const parseCharter = (source: string): ParseResult => {
         : 'merge_commit',
       // Default only when absent. A present-but-invalid value is preserved so
       // Writ Drop rule 7 can reject it — coercing it to AUTHORITY here masked the
-      // rule and let a bad assent silently open a session (AUDIT #8).
-      assent: session['assent'] === undefined ? 'AUTHORITY' : (session['assent'] as Role),
+      // rule and let a bad enact silently open a session (AUDIT #8).
+      enact: session['enact'] === undefined ? 'AUTHORITY' : (session['enact'] as Role),
       stale_action: session['stale_action'] === 'dissolve' ? 'dissolve' : 'suspend',
       speaker_confirmation: session['speaker_confirmation'] === 'required' ? 'required' : 'off',
       signed_confirmations: session['signed_confirmations'] === 'required' ? 'required' : 'off',
@@ -552,11 +552,11 @@ export const validateCharter = (
     });
   }
 
-  // Rule 7 — assent must name a CANON role. Parsing now defaults only when the
+  // Rule 7 — enact must name a CANON role. Parsing now defaults only when the
   // key is absent, so a present-but-invalid value reaches here and is rejected.
-  if (!isRole(charter.session.assent)) {
+  if (!isRole(charter.session.enact)) {
     issues.push({
-      field: 'session.assent',
+      field: 'session.enact',
       message: 'must name a CANON role',
       rule: 7,
     });

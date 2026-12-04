@@ -1,8 +1,8 @@
 /**
- * vote and Assent — deciding a Motion, then enacting it.
+ * vote and Enactment — deciding a Motion, then enacting it.
  *
  * ADR-0004 draws the line this module implements: **the vote decides, the
- * Assent enacts.** They are separate verbs held by different roles. A Motion
+ * Enactment enacts.** They are separate verbs held by different roles. A Motion
  * can carry and still not take effect, because carrying is an outcome and
  * enacting is an act.
  *
@@ -307,7 +307,7 @@ const RESOLUTION_RULES: Readonly<
       : { carried: false, reason: `rejected ${ayes} to ${noes} — a two-thirds supermajority was required` };
   },
   unanimity: (ayes, noes, abstentions) => {
-    // Every seated voter must assent; a single dissent or abstention hangs it.
+    // Every seated voter must enact; a single dissent or abstention hangs it.
     const carried = ayes > 0 && noes === 0 && abstentions === 0;
     if (carried) return { carried: true, reason: `carried unanimously, ${ayes} to 0` };
     return {
@@ -388,20 +388,20 @@ export const recordOutcome = (
 };
 
 /* -------------------------------------------------------------------------- */
-/* Assent                                                                      */
+/* Enactment                                                                      */
 /* -------------------------------------------------------------------------- */
 
-export interface AssentInput {
+export interface EnactInput {
   readonly motion: string;
   readonly at: string;
   readonly actor: string;
   readonly role: Role;
-  /** Role the Charter grants ASSENT. Defaults to AUTHORITY (ADR-0004). */
-  readonly assent_role: Role;
+  /** Role the Charter grants ENACT. Defaults to AUTHORITY (ADR-0004). */
+  readonly enact_role: Role;
   readonly outcome: BallotOutcome;
   readonly state: SessionStateFile;
   /**
-   * Is a veto standing against this Motion? ADR-0004 makes Assent invalid while
+   * Is a veto standing against this Motion? ADR-0004 makes Enactment invalid while
    * one is outstanding — the fourth condition, and the one a caller is most
    * likely to forget, so it is explicit rather than inferred.
    */
@@ -409,24 +409,24 @@ export interface AssentInput {
 }
 
 /**
- * Grant Assent — enact a carried Motion.
+ * Grant Enactment — enact a carried Motion.
  *
  * Four conditions, all from ADR-0004. Every one is checked rather than assumed,
- * because Assent is the moment a decision becomes an effect and it is the last
+ * because Enactment is the moment a decision becomes an effect and it is the last
  * point at which the constitution can refuse.
  */
-export const grantAssent = (input: AssentInput, log: string): {
+export const enactMotion = (input: EnactInput, log: string): {
   readonly entry: RecordEntry;
   readonly log: string;
   readonly state: SessionStateFile;
 } => {
-  if (input.role !== input.assent_role) {
+  if (input.role !== input.enact_role) {
     throw new BallotError(
-      `ASSENT is held by ${input.assent_role} — ${input.actor} is ${input.role}`,
+      `ENACT is held by ${input.enact_role} — ${input.actor} is ${input.role}`,
     );
   }
   if (input.state.state !== 'CONVENED') {
-    throw new BallotError(`cannot grant Assent while the session is ${input.state.state}`);
+    throw new BallotError(`cannot grant Enactment while the session is ${input.state.state}`);
   }
   if (!input.outcome.carried) {
     throw new BallotError(
@@ -434,16 +434,16 @@ export const grantAssent = (input: AssentInput, log: string): {
     );
   }
   if (alreadyEnacted(log, input.motion)) {
-    throw new BallotError(`${input.motion} has already received Assent`);
+    throw new BallotError(`${input.motion} has already received Enactment`);
   }
   if (input.veto_outstanding === true) {
     throw new BallotError(
-      `a veto stands against ${input.motion} — it may not receive Assent while that veto is outstanding`,
+      `a veto stands against ${input.motion} — it may not receive Enactment while that veto is outstanding`,
     );
   }
 
   const entry: RecordEntry = {
-    type: 'ASSENT_GRANTED',
+    type: 'MOTION_ENACTED',
     at: input.at,
     actor: input.actor,
     role: input.role,
@@ -452,7 +452,7 @@ export const grantAssent = (input: AssentInput, log: string): {
       vote: input.outcome.reason,
       Effect: 'enacted',
     },
-    body: `Assent granted. ${input.motion} is enacted.`,
+    body: `Enactment granted. ${input.motion} is enacted.`,
   };
 
   return {
@@ -472,7 +472,7 @@ export const grantAssent = (input: AssentInput, log: string): {
 /** Has this Motion already been enacted? */
 export const alreadyEnacted = (log: string, motion: string): boolean =>
   parseEntries(log).some(
-    (e) => e.type === 'ASSENT_GRANTED' && e.fields['Motion'] === motion,
+    (e) => e.type === 'MOTION_ENACTED' && e.fields['Motion'] === motion,
   );
 
 /* -------------------------------------------------------------------------- */
@@ -574,7 +574,7 @@ export const breakDeadlock = (
   }
 
   // The casting vote is a real vote: AYE to carry, NO to reject. It flows through
-  // the ordinary tally, so every downstream reader (Assent included) sees a
+  // the ordinary tally, so every downstream reader (Enactment included) sees a
   // decided vote, not a special case only this command understands.
   const casting: RecordEntry = {
     type: 'VOTE_CAST',

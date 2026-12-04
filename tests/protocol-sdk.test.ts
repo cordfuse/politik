@@ -130,7 +130,7 @@ describe('linter — errors', () => {
   it('accepts translations of both primitives and verbs', () => {
     const result = lintProtocol({
       ...base,
-      primitives: { MOTION: 'Pull Request', ASSENT: 'Merge' },
+      primitives: { MOTION: 'Pull Request', ENACT: 'Merge' },
     });
     assert.ok(result.ok);
   });

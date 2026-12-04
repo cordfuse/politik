@@ -133,7 +133,7 @@ describe('commit', () => {
   });
 });
 
-describe('assent — merge strategy mapping', () => {
+describe('enact — merge strategy mapping', () => {
   const cases = [
     ['merge_commit', 'merge'],
     ['squash', 'squash'],

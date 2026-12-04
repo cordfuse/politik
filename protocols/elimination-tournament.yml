@@ -27,7 +27,7 @@ protocol:
     SUSPENSION: Bye Round
     QUORUM: Minimum Entrants
     DEADLOCK: Tiebreaker Round
-    ASSENT: Result Certified
+    ENACT: Result Certified
     EXIT: Eliminated — bracket closes
 
   domain_veto: []

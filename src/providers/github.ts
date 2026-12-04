@@ -15,7 +15,7 @@
 
 import type { MergeStrategy, Role } from '../canon.ts';
 import type {
-  AssentResult,
+  EnactResult,
   CollaboratorGrant,
   CommitRef,
   BallotRef,
@@ -226,13 +226,13 @@ export class GitHubProvider implements ScmProvider {
   }
 
   /**
-   * ASSENT — enact a carried Motion.
+   * ENACT — enact a carried Motion.
    *
    * Note: `fast_forward` maps to GitHub's `rebase` method, the closest
    * available behaviour (no merge node). Charter rule 6 already restricts
    * fast_forward to quorum-1 sessions, where no vote needs evidencing.
    */
-  async merge(pr: number, strategy: MergeStrategy): Promise<AssentResult> {
+  async merge(pr: number, strategy: MergeStrategy): Promise<EnactResult> {
     const result = await this.#request<{ sha: string; merged: boolean; message: string }>(
       'PUT',
       `${this.#repoPath}/pulls/${pr}/merge`,

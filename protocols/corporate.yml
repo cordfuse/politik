@@ -24,7 +24,7 @@ protocol:
     SUSPENSION: End of Quarter
     QUORUM: Quorum
     DEADLOCK: Board Deadlock
-    ASSENT: Resolution Adopted
+    ENACT: Resolution Adopted
     PROMOTE: Promoted to VP
     EXIT: Resigned / Terminated
 

@@ -201,13 +201,13 @@ export const projectBallot = async (
 };
 
 /**
- * Project an Assent onto a merge — the act ADR-0004 defines Assent as.
+ * Project an enactment onto a merge — the act ADR-0004 defines Enactment as.
  *
- * The vote decides and the Assent enacts; this is where enactment actually
- * reaches the world. Until it was wired, `politik assent` recorded a decision
+ * The vote decides and the enactment enacts; this is where enactment actually
+ * reaches the world. Until it was wired, `politik enact` recorded a decision
  * that changed nothing.
  */
-export const projectAssent = async (
+export const projectEnactment = async (
   provider: ScmProvider | null,
   log: string,
   motion: string,

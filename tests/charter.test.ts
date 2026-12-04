@@ -21,7 +21,7 @@ session:
   heartbeat_timeout_hours: 4
   deadline: null
   merge_strategy: merge_commit
-  assent: AUTHORITY
+  enact: AUTHORITY
 
   endurance:
     max_motions: null
@@ -104,7 +104,7 @@ describe('parse — reference charter', () => {
   it('reads the session block', () => {
     assert.equal(charter.session.quorum, 2);
     assert.equal(charter.session.merge_strategy, 'merge_commit');
-    assert.equal(charter.session.assent, 'AUTHORITY');
+    assert.equal(charter.session.enact, 'AUTHORITY');
     assert.equal(charter.session.deadline, null);
     assert.equal(charter.session.endurance.max_cost_usd, null);
   });
@@ -130,10 +130,10 @@ describe('parse — reference charter', () => {
 });
 
 describe('parse — defaults', () => {
-  it('defaults merge_strategy to merge_commit and assent to AUTHORITY', () => {
+  it('defaults merge_strategy to merge_commit and enact to AUTHORITY', () => {
     const charter = parseOk('---\ncharter_version: 1.0.0\nprotocol: parliamentary\n---\n');
     assert.equal(charter.session.merge_strategy, 'merge_commit');
-    assert.equal(charter.session.assent, 'AUTHORITY');
+    assert.equal(charter.session.enact, 'AUTHORITY');
     assert.equal(charter.session.heartbeat_timeout_hours, 4);
     assert.equal(charter.session.escalation, 'enabled');
   });
@@ -341,11 +341,11 @@ describe('rule 6 — fast_forward requires quorum 1', () => {
   });
 });
 
-describe('rule 7 — assent names a CANON role', () => {
-  it('rejects an assent that is not a CANON role — no silent fallback (AUDIT #8)', () => {
-    const charter = mutated('assent: AUTHORITY', 'assent: SPEAKER');
+describe('rule 7 — enact names a CANON role', () => {
+  it('rejects an enactment that is not a CANON role — no silent fallback (AUDIT #8)', () => {
+    const charter = mutated('enact: AUTHORITY', 'enact: SPEAKER');
     // The invalid value is preserved through parse, not coerced to AUTHORITY...
-    assert.equal(charter.session.assent, 'SPEAKER');
+    assert.equal(charter.session.enact, 'SPEAKER');
     // ...so Writ Drop rule 7 can actually reject it.
     const result = validateCharter(charter);
     assert.ok(!result.valid);
@@ -353,8 +353,8 @@ describe('rule 7 — assent names a CANON role', () => {
   });
 
   it('accepts a CANON role other than AUTHORITY', () => {
-    const charter = mutated('assent: AUTHORITY', 'assent: DELEGATE');
-    assert.equal(charter.session.assent, 'DELEGATE');
+    const charter = mutated('enact: AUTHORITY', 'enact: DELEGATE');
+    assert.equal(charter.session.enact, 'DELEGATE');
     assert.ok(validateCharter(charter).valid);
   });
 });

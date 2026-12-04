@@ -74,7 +74,7 @@ export const VERBS = [
   'READ',
   'WRITE',
   'VOTE',
-  'ASSENT',
+  'ENACT',
   'ESCALATE',
   'PROMOTE',
   'DEMOTE',
@@ -133,7 +133,7 @@ export type SuspensionCause = (typeof SUSPENSION_CAUSES)[number];
 /* -------------------------------------------------------------------------- */
 
 /**
- * How a carried Motion is enacted on ASSENT. Declared in the Charter; Writ Drop
+ * How a carried Motion is enacted on ENACT. Declared in the Charter; Writ Drop
  * enforces the squash/fast_forward constraints (ADR-0002).
  */
 export const MERGE_STRATEGIES = [

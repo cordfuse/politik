@@ -29,7 +29,7 @@ protocol:
     SUSPENSION: Decision Issued
     QUORUM: Minimum Reviewers
     DEADLOCK: Split Decision — additional reviewer assigned
-    ASSENT: Decision Issued
+    ENACT: Decision Issued
     EXIT: Withdrawn / Desk Rejected
 
   domain_veto:

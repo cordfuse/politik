@@ -41,7 +41,7 @@ protocol:
     DEADLOCK: Hung Parliament
 
     # Verbs
-    ASSENT: Royal Assent
+    ENACT: Royal Assent
     VOTE: Cast a Vote
     ESCALATE: Raise a Point of Order
     PROMOTE: Appointed to Cabinet
