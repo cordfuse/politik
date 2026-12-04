@@ -7,7 +7,6 @@ import { dirname, join } from 'node:path';
 import {
   allowsCharterAmendment,
   allowsEscalation,
-  keepsRecord,
   parseProtocol,
   type Protocol,
 } from '../src/protocol.ts';
@@ -49,13 +48,11 @@ describe('the shipped Parliamentary protocol', () => {
 
   it('is constitutional with a distributed record', () => {
     assert.equal(protocol.name, 'parliamentary');
-    assert.equal(protocol.mode, 'constitutional');
     assert.equal(protocol.record_mode, 'distributed');
   });
 
-  it('permits escalation, keeps a record, allows amendment', () => {
+  it('permits escalation and allows amendment', () => {
     assert.ok(allowsEscalation(protocol));
-    assert.ok(keepsRecord(protocol));
     assert.ok(allowsCharterAmendment(protocol));
   });
 
@@ -65,34 +62,20 @@ describe('the shipped Parliamentary protocol', () => {
 });
 
 describe('behavioural flags', () => {
-  it('a darwinist protocol can forbid escalation', () => {
+  it('a protocol can forbid escalation', () => {
     const darwin = parseOk(
-      'protocol:\n  name: battle-royale\n  mode: darwinist\n  record_mode: anchored\n  no_escalation: true\n',
+      'protocol:\n  name: battle-royale\n  record_mode: anchored\n  no_escalation: true\n',
     );
     assert.ok(!allowsEscalation(darwin));
   });
 
-  it('an ephemeral protocol keeps no record', () => {
-    const ephemeral = parseOk(
-      'protocol:\n  name: intel\n  mode: ephemeral\n  record_mode: ephemeral\n  no_record: true\n',
-    );
-    assert.ok(!keepsRecord(ephemeral));
-  });
-
-  it('an immutable protocol forbids mid-session amendment', () => {
+  it('a protocol can forbid mid-session amendment', () => {
     const immutable = parseOk(
-      'protocol:\n  name: aviation\n  mode: immutable\n  record_mode: anchored\n  immutable_charter: true\n',
+      'protocol:\n  name: aviation\n  record_mode: anchored\n  immutable_charter: true\n',
     );
     assert.ok(!allowsCharterAmendment(immutable));
   });
 
-  it('warns when an ephemeral record mode still claims to record', () => {
-    const result = parseProtocol(
-      'protocol:\n  name: x\n  mode: ephemeral\n  record_mode: ephemeral\n  no_record: false\n',
-    );
-    assert.ok(result.ok);
-    assert.ok(result.warnings.some((w) => w.field === 'record_mode'));
-  });
 });
 
 describe('rejection', () => {
@@ -102,15 +85,9 @@ describe('rejection', () => {
   });
 
   it('rejects a missing name', () => {
-    const result = parseProtocol('protocol:\n  mode: constitutional\n  record_mode: anchored\n');
+    const result = parseProtocol('protocol:\n  record_mode: anchored\n');
     assert.ok(!result.ok);
     assert.ok(result.issues.some((i) => i.field === 'name'));
-  });
-
-  it('rejects an unknown mode', () => {
-    const result = parseProtocol('protocol:\n  name: x\n  mode: monarchy\n  record_mode: anchored\n');
-    assert.ok(!result.ok);
-    assert.ok(result.issues.some((i) => i.field === 'mode'));
   });
 
 });

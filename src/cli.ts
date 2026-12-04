@@ -65,8 +65,8 @@ import {
   isExitPolicy, isResolution, recordOutcome, suspendForDeadlock, tallyBallot, type Vote,
 } from './ballot.ts';
 import {
-  PROTOCOL_MODES, allowsCharterAmendment, parseProtocol,
-  type Protocol, type ProtocolMode,
+  allowsCharterAmendment, parseProtocol,
+  type Protocol,
 } from './protocol.ts';
 import { reviewIntegrity } from './integrity.ts';
 import { checkTermination, isTerminationPolicy, lastStanding, closeSession, type Trigger } from './closing.ts';
@@ -102,7 +102,7 @@ Usage
   politik sync [--dir <dir>]              # reconcile this clone with the shared record
   politik protocol list                   # the shipped protocols
   politik protocol lint <manifest.yml>
-  politik protocol new <name> [--mode <mode>] [--out <dir>]
+  politik protocol new <name> [--out <dir>]
   politik validate <charter.md> [--protocol <name>]
   politik init --charter <path> --owner <handle> [--dir <dir>] [--guid <id>] [--standalone] [--remote <url>]
   politik run --agent <id> --actor <h> --role <ROLE> (--task <text> | --claim)
@@ -782,7 +782,7 @@ const cmdProtocol = async (argv: readonly string[]): Promise<number> => {
   if (verb === 'new') {
     const { values, positionals } = parseArgs({
       args: rest,
-      options: { mode: { type: 'string' }, out: { type: 'string' } },
+      options: { out: { type: 'string' } },
       allowPositionals: true,
     });
     const name = positionals[0];
@@ -790,13 +790,7 @@ const cmdProtocol = async (argv: readonly string[]): Promise<number> => {
       err('protocol new: a protocol name is required');
       return EXIT.USAGE;
     }
-    const mode = (values.mode ?? 'constitutional') as ProtocolMode;
-    if (!(PROTOCOL_MODES as readonly string[]).includes(mode)) {
-      err(`protocol new: --mode must be one of ${PROTOCOL_MODES.join(' | ')}`);
-      return EXIT.USAGE;
-    }
-
-    const manifest = generateProtocol({ name, mode });
+    const manifest = generateProtocol({ name });
     if (values.out === undefined) {
       out(manifest);
     } else {

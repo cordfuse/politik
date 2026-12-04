@@ -21,7 +21,6 @@ protocol:
 
   # Constitutional: impediments can be raised and ruled on, and the Product
   # Owner (always human) holds the final say on acceptance.
-  mode: constitutional
 
   # Distributed: per-commit attribution, as a git-native development team
   # expects. Forbids merge_strategy: squash in a Charter under this protocol.
@@ -34,7 +33,6 @@ protocol:
   no_escalation: false
 
   # The Sprint Log is kept.
-  no_record: false
 
   # The Working Agreement (including the Definition of Done) changes at the
   # Retrospective, between Sprints, not during one. This flag usually travels

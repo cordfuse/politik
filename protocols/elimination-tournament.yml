@@ -6,12 +6,10 @@
 protocol:
   name: elimination-tournament
   version: 1.0.0
-  mode: darwinist
   record_mode: anchored
 
   domain_veto: []
   no_escalation: false
-  no_record: false
   immutable_charter: true
 
   mechanics:

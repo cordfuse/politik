@@ -14,7 +14,6 @@ protocol:
   version: 1.0.0
 
   # Constitutional: checks and balances, escalation paths, human override.
-  mode: constitutional
 
   # Distributed: per-commit attribution is guaranteed, which is why a Charter
   # under this protocol may not use merge_strategy: squash (ADR-0002 rule 5).
@@ -27,7 +26,6 @@ protocol:
   no_escalation: false
 
   # The Hansard is required.
-  no_record: false
 
   # Standing Orders may be amended mid-session by the Speaker.
   immutable_charter: false

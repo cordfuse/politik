@@ -43,23 +43,16 @@ describe('shipped protocol library', () => {
   }
 });
 
-describe('mode families', () => {
+describe('shipped protocol rules', () => {
   const load = (file: string) => {
     const parsed = parseProtocol(readFileSync(join(PROTOCOL_DIR, file), 'utf8'));
     assert.ok(parsed.ok);
     return parsed.protocol;
   };
 
-  it('elimination-tournament is Darwinist and eliminates', () => {
+  it('elimination-tournament eliminates', () => {
     const p = load('elimination-tournament.yml');
-    assert.equal(p.mode, 'darwinist');
     assert.equal(p.mechanics.exit, 'elimination');
-  });
-
-  it('emergency-response is authoritarian and still records', () => {
-    const p = load('emergency-response-ics.yml');
-    assert.equal(p.mode, 'authoritarian');
-    assert.ok(!p.no_record);
   });
 
   it('emergency-response gives the Safety Officer a domain veto', () => {
@@ -67,9 +60,8 @@ describe('mode families', () => {
     assert.deepEqual([...p.domain_veto], ['OBSERVER']);
   });
 
-  it('scrum is constitutional, keeps its Working Agreement fixed, and votes nobody out', () => {
+  it('scrum keeps its Working Agreement fixed and votes nobody out', () => {
     const p = load('scrum.yml');
-    assert.equal(p.mode, 'constitutional');
     assert.equal(p.immutable_charter, true);
     assert.equal(p.mechanics.exit, 'none');
     assert.equal(p.mechanics.termination, 'objective');
@@ -79,25 +71,15 @@ describe('mode families', () => {
     assert.deepEqual([...load('peer-review.yml').domain_veto], ['OPERATOR']);
   });
 
-  it('every protocol that keeps a record declares a non-ephemeral record mode', () => {
-    for (const file of manifests) {
-      const p = load(file);
-      if (!p.no_record) {
-        assert.notEqual(p.record_mode, 'ephemeral', `${file} contradicts itself`);
-      }
-    }
-  });
 });
 
 describe('linter — errors', () => {
   const base = {
     name: 'test',
     version: '1.0.0',
-    mode: 'constitutional' as const,
     record_mode: 'anchored' as const,
     domain_veto: [],
     no_escalation: false,
-    no_record: false,
     immutable_charter: false,
     mechanics: { resolution: 'majority', exit: 'vote', termination: 'objective' },
   };
@@ -108,21 +90,15 @@ describe('linter — errors', () => {
     assert.ok(result.findings.some((f) => f.field === 'name' && f.severity === 'error'));
   });
 
-  it('rejects an ephemeral record mode that still claims to record', () => {
-    const result = lintProtocol({ ...base, record_mode: 'ephemeral', no_record: false });
-    assert.ok(!result.ok);
-  });
 });
 
 describe('linter — warnings', () => {
   const base = {
     name: 'test',
     version: '1.0.0',
-    mode: 'darwinist' as const,
     record_mode: 'anchored' as const,
     domain_veto: [],
     no_escalation: true,
-    no_record: false,
     immutable_charter: false,
     mechanics: { resolution: 'majority', exit: 'vote', termination: 'objective' },
   };
@@ -139,11 +115,6 @@ describe('linter — warnings', () => {
     assert.ok(result.findings.some((f) => f.field === 'domain_veto'));
   });
 
-  it('warns when a constitutional protocol forbids escalation', () => {
-    const result = lintProtocol({ ...base, mode: 'constitutional', no_escalation: true });
-    assert.ok(result.ok, 'a mode mismatch is a warning, not an error');
-    assert.ok(result.findings.some((f) => f.field === 'no_escalation'));
-  });
 
 });
 
@@ -165,12 +136,6 @@ describe('generator', () => {
     );
   });
 
-  it('sets flags consistent with the requested mode', () => {
-    const ephemeral = generateProtocol({ name: 'spy', mode: 'ephemeral' });
-    const parsed = parseProtocol(ephemeral);
-    assert.ok(parsed.ok);
-    assert.ok(parsed.protocol.no_record, 'ephemeral skeleton must set no_record');
-  });
 
 });
 

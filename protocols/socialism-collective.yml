@@ -7,10 +7,8 @@
 protocol:
   name: socialism-collective
   version: 1.0.0
-  mode: authoritarian
   record_mode: anchored
 
   domain_veto: []
   no_escalation: false
-  no_record: false
   immutable_charter: false

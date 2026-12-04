@@ -17,7 +17,6 @@ import { PRIMITIVES, ROLES, VERBS, type Role } from './canon.ts';
 import {
   parseProtocol,
   type Protocol,
-  type ProtocolMode,
 } from './protocol.ts';
 
 /* -------------------------------------------------------------------------- */
@@ -36,24 +35,6 @@ export interface LintResult {
   readonly ok: boolean;
   readonly findings: readonly LintFinding[];
 }
-
-/**
- * Behavioural expectations implied by each mode.
- *
- * These are *warnings*, not errors: the architecture describes modes as
- * families, not as constraints, and a protocol author may have a reason. But a
- * mismatch is nearly always a mistake, and silently shipping one produces
- * sessions that behave unlike every sibling protocol in their family.
- */
-const MODE_EXPECTATIONS: Readonly<
-  Record<ProtocolMode, { no_escalation?: boolean; no_record?: boolean; immutable_charter?: boolean }>
-> = Object.freeze({
-  constitutional: { no_escalation: false, no_record: false },
-  authoritarian: { no_record: false },
-  darwinist: { no_record: false },
-  ephemeral: { no_record: true },
-  immutable: { immutable_charter: true },
-});
 
 /**
  * Lint a protocol manifest against CANON.
@@ -79,35 +60,7 @@ export const lintProtocol = (protocol: Protocol): LintResult => {
     });
   }
 
-  const expectations = MODE_EXPECTATIONS[protocol.mode];
-  for (const [flag, expected] of Object.entries(expectations)) {
-    const actual = protocol[flag as 'no_escalation' | 'no_record' | 'immutable_charter'];
-    if (actual !== expected) {
-      findings.push({
-        severity: 'warning',
-        field: flag,
-        message: `${protocol.mode} protocols normally set ${flag}: ${String(expected)}`,
-      });
-    }
-  }
-
   // A recording protocol whose record evaporates is self-contradictory.
-  if (protocol.record_mode === 'ephemeral' && !protocol.no_record) {
-    findings.push({
-      severity: 'error',
-      field: 'record_mode',
-      message: 'ephemeral record_mode requires no_record: true — the record cannot both persist and not',
-    });
-  }
-
-  if (protocol.no_record && protocol.record_mode !== 'ephemeral') {
-    findings.push({
-      severity: 'warning',
-      field: 'no_record',
-      message: `no_record: true with record_mode: ${protocol.record_mode} — expected ephemeral`,
-    });
-  }
-
   // AUTHORITY holding a domain veto is redundant: AUTHORITY already holds VETO
   // as a constitutional power. Declaring it says less than it appears to.
   if (protocol.domain_veto.includes('AUTHORITY')) {
@@ -154,7 +107,6 @@ export const lintSource = (source: string): LintResult => {
 
 export interface GenerateOptions {
   readonly name: string;
-  readonly mode?: ProtocolMode;
 }
 
 /**
@@ -164,9 +116,6 @@ export interface GenerateOptions {
  * vocabulary to translate — every protocol speaks CANON.
  */
 export const generateProtocol = (options: GenerateOptions): string => {
-  const mode = options.mode ?? 'constitutional';
-  const expectations = MODE_EXPECTATIONS[mode];
-
   return `# ${options.name} — protocol manifest.
 #
 # Generated skeleton. Set the rules; a protocol has no vocabulary of its own.
@@ -176,12 +125,15 @@ export const generateProtocol = (options: GenerateOptions): string => {
 protocol:
   name: ${options.name}
   version: 0.1.0
-  mode: ${mode}
   record_mode: anchored
 
   domain_veto: []
-  no_escalation: ${expectations.no_escalation ?? false}
-  no_record: ${expectations.no_record ?? false}
-  immutable_charter: ${expectations.immutable_charter ?? false}
+  no_escalation: false
+  immutable_charter: false
+
+  mechanics:
+    resolution: majority      # majority | supermajority | unanimity
+    exit: vote                # vote | elimination | none
+    termination: objective    # objective | last-standing | verdict
 `;
 };

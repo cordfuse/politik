@@ -4,9 +4,7 @@
 protocol:
   name: adversarial-collaboration
   version: 1.0.0
-  mode: immutable
   record_mode: distributed
   domain_veto: []
   no_escalation: false
-  no_record: false
   immutable_charter: true

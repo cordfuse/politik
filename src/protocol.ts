@@ -26,30 +26,17 @@ import { isRole, ROLES, type Primitive, type Role, type Verb } from './canon.ts'
 /* Schema                                                                      */
 /* -------------------------------------------------------------------------- */
 
-export const PROTOCOL_MODES = [
-  'constitutional',
-  'authoritarian',
-  'darwinist',
-  'ephemeral',
-  'immutable',
-] as const;
-
-export type ProtocolMode = (typeof PROTOCOL_MODES)[number];
-
-export const RECORD_MODES = ['distributed', 'anchored', 'ephemeral'] as const;
+export const RECORD_MODES = ['distributed', 'anchored'] as const;
 
 export type ProtocolRecordMode = (typeof RECORD_MODES)[number];
 
 export interface Protocol {
   readonly name: string;
   readonly version: string;
-  readonly mode: ProtocolMode;
   readonly record_mode: ProtocolRecordMode;
   readonly domain_veto: readonly Role[];
-  /** True for Darwinist/Authoritarian — no appeals. */
+  /** True when the protocol allows no appeals: escalation is refused. */
   readonly no_escalation: boolean;
-  /** True for Ephemeral — no RECORD by design. */
-  readonly no_record: boolean;
   /** True when Charter cannot be amended mid-session. */
   readonly immutable_charter: boolean;
   /**
@@ -127,14 +114,6 @@ export const parseProtocol = (source: string): ProtocolParseResult => {
   const name = typeof block['name'] === 'string' ? block['name'] : '';
   if (name === '') issues.push({ field: 'name', message: 'required' });
 
-  const mode = block['mode'];
-  if (!(PROTOCOL_MODES as readonly unknown[]).includes(mode)) {
-    issues.push({
-      field: 'mode',
-      message: `must be one of ${PROTOCOL_MODES.join(' | ')}`,
-    });
-  }
-
   const recordMode = block['record_mode'];
   if (!(RECORD_MODES as readonly unknown[]).includes(recordMode)) {
     issues.push({
@@ -151,17 +130,6 @@ export const parseProtocol = (source: string): ProtocolParseResult => {
     }
   }
 
-  const no_record = block['no_record'] === true;
-
-  // An ephemeral record mode and a recording protocol are contradictory. The
-  // record either exists or it does not; a manifest cannot have it both ways.
-  if (recordMode === 'ephemeral' && !no_record) {
-    warnings.push({
-      field: 'record_mode',
-      message: 'ephemeral record_mode with no_record: false — the record will not persist',
-    });
-  }
-
   if (issues.length > 0) return { ok: false, issues };
 
   return {
@@ -170,11 +138,9 @@ export const parseProtocol = (source: string): ProtocolParseResult => {
     protocol: {
       name,
       version: typeof block['version'] === 'string' ? block['version'] : '0.0.0',
-      mode: mode as ProtocolMode,
       record_mode: recordMode as ProtocolRecordMode,
       domain_veto,
       no_escalation: block['no_escalation'] === true,
-      no_record,
       immutable_charter: block['immutable_charter'] === true,
       mechanics: (() => {
         const m = (typeof block['mechanics'] === 'object' && block['mechanics'] !== null
@@ -193,15 +159,12 @@ export const parseProtocol = (source: string): ProtocolParseResult => {
 /**
  * Does this protocol permit escalation?
  *
- * Darwinist and Authoritarian protocols set `no_escalation`. An escalation
+ * A protocol with no appeals sets `no_escalation`. An escalation
  * filed under one of those is not a governance event — it is a category error,
  * and the engine must refuse it rather than suspend a session that has no
  * appeal mechanism to resume from.
  */
 export const allowsEscalation = (protocol: Protocol): boolean => !protocol.no_escalation;
-
-/** Does this protocol keep a record? False only for Ephemeral protocols. */
-export const keepsRecord = (protocol: Protocol): boolean => !protocol.no_record;
 
 /** May the Charter be amended mid-session? */
 export const allowsCharterAmendment = (protocol: Protocol): boolean =>

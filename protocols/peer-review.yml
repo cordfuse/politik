@@ -8,13 +8,11 @@
 protocol:
   name: peer-review
   version: 1.0.0
-  mode: constitutional
   record_mode: anchored
 
   domain_veto:
     - OPERATOR
   no_escalation: false
-  no_record: false
   immutable_charter: false
 
   mechanics:
