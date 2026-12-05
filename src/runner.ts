@@ -18,7 +18,8 @@
 
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,7 +32,8 @@ import { nodeLockFs } from './lockfs.ts';
 import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import { spawnAgent, type SpawnResult } from './spawn.ts';
 import {
-  appendLedgerRow, parseResultText, parseUsage, type Usage,
+  appendLedgerRow, codexThreadId, opencodeSessionId, parseCodexSessionModels, parseOpencodeExportModels,
+  parseResultText, parseUsage, type Usage,
 } from './ledger.ts';
 import { createState, parseState, serializeState, type SessionStateFile } from './state.ts';
 import { HARNESS_DEFAULT_MODEL, seatOf } from './actors.ts';
@@ -112,19 +114,31 @@ export type RunOutcome =
  * The harness's own version line (`<command> --version`), or null if it gives
  * none within ten seconds. Never fatal: an unknown version is recorded as such.
  */
-const harnessVersion = (command: string, spawnFn: typeof spawn): Promise<string | null> =>
+const harnessVersion = async (command: string, spawnFn: typeof spawn): Promise<string | null> => {
+  const out = await capture(command, ['--version'], undefined, spawnFn, 10_000);
+  const line = out?.trim().split('\n')[0]?.trim() ?? '';
+  return line !== '' ? line.slice(0, 80) : null;
+};
+
+/** A short helper process's stdout, or null on failure, non-zero exit or timeout. */
+const capture = (
+  command: string,
+  args: readonly string[],
+  cwd: string | undefined,
+  spawnFn: typeof spawn,
+  timeoutMs: number,
+): Promise<string | null> =>
   new Promise((resolve) => {
     let out = '';
     let done = false;
     const finish = (v: string | null): void => { if (!done) { done = true; resolve(v); } };
     try {
-      const child = spawnFn(command, ['--version'], { shell: false, stdio: ['ignore', 'pipe', 'ignore'] });
-      const timer = setTimeout(() => { child.kill(); finish(null); }, 10_000);
+      const child = spawnFn(command, [...args], { shell: false, stdio: ['ignore', 'pipe', 'ignore'], ...(cwd ? { cwd } : {}) });
+      const timer = setTimeout(() => { child.kill(); finish(null); }, timeoutMs);
       child.stdout?.on('data', (c: Buffer) => { out += c.toString(); });
       child.on('close', (code: number | null) => {
         clearTimeout(timer);
-        const line = out.trim().split('\n')[0]?.trim() ?? '';
-        finish(code === 0 && line !== '' ? line.slice(0, 80) : null);
+        finish(code === 0 ? out : null);
       });
       child.on('error', () => { clearTimeout(timer); finish(null); });
     } catch {
@@ -247,6 +261,51 @@ const filesTouched = async (
     branches,
     branchFiles: [...new Set(branchFiles)],
   };
+};
+
+/**
+ * The models a Codex turn ran with, from Codex's own session file.
+ *
+ * Codex's JSON output names no model, but it writes each session to
+ * `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-<time>-<thread id>.jsonl` (local
+ * date), and that file records the model it sent each request with. Today's and
+ * yesterday's folders are searched, for a turn that crossed midnight. Any
+ * failure — no thread id, no file, an unfamiliar format — returns no models, so
+ * the pin is recorded as unverified, exactly as before.
+ */
+const codexSessionModels = async (stdout: string): Promise<string[]> => {
+  const thread = codexThreadId(stdout);
+  if (thread === null) return [];
+  const base = join(process.env['CODEX_HOME'] ?? join(homedir(), '.codex'), 'sessions');
+  const day = (d: Date): string =>
+    join(String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0'));
+  const now = new Date();
+  for (const d of [now, new Date(now.getTime() - 86_400_000)]) {
+    const dir = join(base, day(d));
+    const name = (await readdir(dir).catch(() => [] as string[])).find((f) => f.endsWith(`-${thread}.jsonl`));
+    if (name === undefined) continue;
+    return parseCodexSessionModels(await readFile(join(dir, name), 'utf8').catch(() => ''));
+  }
+  return [];
+};
+
+/**
+ * The models that answered an OpenCode turn, from `opencode export <session>`.
+ *
+ * OpenCode's JSON output names no model (1.18), but every event carries the
+ * session id, and the documented `export` command lists each assistant
+ * message's provider and model. Any failure returns no models: unverified.
+ */
+const opencodeModels = async (
+  command: string,
+  stdout: string,
+  dir: string,
+  spawnFn: typeof spawn,
+): Promise<string[]> => {
+  const session = opencodeSessionId(stdout);
+  if (session === null) return [];
+  const out = await capture(command, ['export', session], dir, spawnFn, 30_000);
+  return out === null ? [] : parseOpencodeExportModels(out);
 };
 
 /** Last N entries of the record, as context for a stateless agent. */
@@ -575,7 +634,20 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
 
     // Did the pinned model actually run? Only the agent's own report can say.
     // An agent that reports no model leaves the pin unverified — never assumed.
-    const reported = usage === null ? [] : (usage.models ?? (usage.model === null ? [] : [usage.model]));
+    // OpenCode's own output gives at most a bare model id, while a pin is
+    // `provider/model` (what `-m` takes); its export gives both, so only the
+    // export counts.
+    const fromOutput = agent.id === 'opencode' && seat.model !== null
+      ? await opencodeModels(agent.command, result.stdout, options.dir, spawnFn)
+      : usage === null ? [] : (usage.models ?? (usage.model === null ? [] : [usage.model]));
+    // Codex names no model in its output; its session file records the model it
+    // requested. That is weaker than a harness reporting what ran, so the record
+    // says which kind of check it was.
+    const sessionModels = fromOutput.length === 0 && agent.id === 'codex-cli' && seat.model !== null
+      ? await codexSessionModels(result.stdout)
+      : [];
+    const fromSessionFile = sessionModels.length > 0;
+    const reported = fromSessionFile ? sessionModels : fromOutput;
     const modelCheck: 'verified' | 'unverified' | 'mismatch' | 'default' =
       seat.model === null ? 'default'
         : reported.length === 0 ? 'unverified'
@@ -585,7 +657,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       modelCheck === 'default'
         ? `${HARNESS_DEFAULT_MODEL}${reported.length > 0 ? ` — ran ${reported.join(', ')}` : ''}`
         : modelCheck === 'verified'
-          ? `${seat.model ?? ''} (verified)`
+          ? `${seat.model ?? ''} (verified${fromSessionFile ? ' from the Codex session file' : ''})`
           : modelCheck === 'unverified'
             ? `${seat.model ?? ''} (unverified — ${agent.id} does not report its model)`
             : `${seat.model ?? ''} pinned, but ${reported.join(', ')} ran`;
@@ -655,6 +727,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
           Harness: agent.id,
           Pinned: seat.model ?? '',
           Ran: reported.join(', '),
+          ...(fromSessionFile ? { Source: 'the Codex session file (the model Codex requested)' } : {}),
           Consequence: 'the turn counts as failed; acts recorded during it stand, flagged by this entry',
         },
       });

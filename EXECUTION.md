@@ -147,12 +147,12 @@ directly:
 | Agent | Tokens | Cost | Model |
 |---|---|---|---|
 | Claude Code | yes | yes | yes |
-| OpenCode | yes | yes | yes |
-| Gemini CLI | yes | — | yes |
-| Codex CLI | yes | — | — |
-| Qwen Code | yes (same shape as Gemini) | — | yes |
-| Antigravity | — | — | — |
-| GitHub Copilot | — | — | — |
+| OpenCode | yes | yes | via `opencode export` (v0.6.3) |
+| Gemini CLI | yes (not rechecked) | — | yes (not rechecked) |
+| Codex CLI | yes | — | from its session file (v0.6.3) |
+| Qwen Code | yes (same shape as Gemini; never live) | — | yes (never live) |
+| Antigravity | yes (v0.6.3) | — | — |
+| GitHub Copilot | yes (v0.6.3) | — (bills in premium requests) | yes (v0.6.3) |
 | Aider, Goose | not installed | — | — |
 
 Where a vendor does not report spend the row records `unmeasured`, never a
@@ -161,16 +161,14 @@ failure this ledger exists to avoid.
 
 **Supported set.** The agents in active use — and the ones the LEDGER is kept
 honest for — are **Claude Code, Antigravity (`agy`), Codex, OpenCode**. **GitHub
-Copilot** is now in the registry too (see below), with live measurement pending a
-subscription. Everything else stays in the registry and runs, but is not on the
+Copilot** is in the registry too (see below), measured live since v0.6.3. Everything else stays in the registry and runs, but is not on the
 critical path.
 
 **Backlog (active).**
 
 | Agent | Blocker | To close |
 |---|---|---|
-| Antigravity | usage only emits under `--dangerously-skip-permissions` | capture one real sample, then add its ledger parser |
-| GitHub Copilot | needs an active Copilot subscription with the CLI policy enabled | verify live, then capture usage shape for its parser |
+| Antigravity | its output names no model; its debug log gives only a display label, after resolving aliases silently | none planned: pins stay unverified |
 
 **GitHub Copilot — added (auth model corrected).** The registry originally
 excluded Copilot as an IDE tool "with no headless prompt" and required every
@@ -183,7 +181,11 @@ with OAuth headless auth. Its ledger parser lands once a real usage sample is
 captured against an active subscription — same as Antigravity.
 
 **Roadmap — help wanted (outside the used set).** Gemini, Qwen, Aider, Goose.
-Gemini and Qwen already report tokens and keep working; Aider and Goose record
+Gemini and Qwen are parsed from samples that are not rechecked live: Gemini CLI
+no longer accepts personal OAuth logins (an API key still works) and there is no
+Qwen account, so neither has run a pinned turn. OpenCode's output changed under
+the same kind of sample (v0.6.3), so treat their model checks as untested until a
+live run confirms them. Aider and Goose record
 `unmeasured`. All ship as runnable agents. Verifying or adding their measurement
 is **deferred and open for a PR** — a missing parser returns `null`, never a
 fabricated number. Not on the v1 critical path.

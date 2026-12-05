@@ -234,3 +234,117 @@ echo '{"type":"result","result":"Tabled a motion on a branch.","usage":{"input_t
     assert.match(log, /\*\*Charter violation:\*\* actor wrote to LOG\.md/);
   });
 });
+
+describe('codex pins verified from its session file (v0.6.3)', { skip: platform() === 'win32' ? 'POSIX shim' : false }, () => {
+  // Codex names no model in its output; it writes the model it requested to
+  // $CODEX_HOME/sessions/YYYY/MM/DD/rollout-<time>-<thread id>.jsonl.
+  // `$SESSION_MODEL` is what the shim writes there; empty writes no file.
+  const CODEX_SHIM = `#!/usr/bin/env bash
+if [ "$1" = "--version" ]; then echo "codex-cli 9.9.9"; exit 0; fi
+id=01a2-test-thread
+if [ -n "$SESSION_MODEL" ]; then
+  d="$CODEX_HOME/sessions/$(date +%Y/%m/%d)"; mkdir -p "$d"
+  printf '{"type":"session_meta","payload":{"id":"%s"}}\\n{"type":"turn_context","payload":{"model":"%s"}}\\n' "$id" "$SESSION_MODEL" > "$d/rollout-2026-01-01T00-00-00-$id.jsonl"
+fi
+echo '{"type":"thread.started","thread_id":"'$id'"}'
+echo '{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"Read the motion."}}'
+echo '{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":0,"output_tokens":2}}'
+`;
+
+  const codexTurn = async (sessionModel: string): Promise<{ out: string; log: string }> => {
+    const root = await mkdtemp(join(tmpdir(), 'politik-codex-'));
+    try {
+      const binDir = join(root, 'bin');
+      const dir = join(root, 'sess');
+      await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
+      await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
+      await runBin(['actor', 'hire', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
+        '--subject', 'op-1', '--seat', 'OPERATOR', '--harness', 'codex-cli', '--model', 'gpt-6-luna']);
+      await mkdir(binDir, { recursive: true });
+      await writeFile(join(binDir, 'codex'), CODEX_SHIM);
+      await chmod(join(binDir, 'codex'), 0o755);
+      const env = {
+        ...process.env,
+        PATH: `${binDir}:${process.env.PATH ?? ''}`,
+        CODEX_HOME: join(root, 'codex-home'),
+        SESSION_MODEL: sessionModel,
+      };
+      const out = await runBin(['run', '--dir', dir, '--actor', 'op-1', '--task', 'Read the motion.'], env);
+      return { out, log: await readFile(join(dir, 'LOG.md'), 'utf8') };
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  };
+
+  it('records the pin as verified from the Codex session file', async () => {
+    const { out, log } = await codexTurn('gpt-6-luna');
+    assert.match(out, /TURN COMPLETE/, out);
+    assert.match(log, /\*\*Model:\*\* gpt-6-luna \(verified from the Codex session file\)/);
+  });
+
+  it('records MODEL_MISMATCH, naming the session file as the source', async () => {
+    const { log } = await codexTurn('gpt-5.5');
+    assert.match(log, /MODEL_MISMATCH/);
+    assert.match(log, /\*\*Ran:\*\* gpt-5\.5/);
+    assert.match(log, /\*\*Source:\*\* the Codex session file/);
+  });
+
+  it('stays unverified when there is no session file', async () => {
+    const { out, log } = await codexTurn('');
+    assert.match(out, /TURN COMPLETE/, out);
+    assert.match(log, /\*\*Model:\*\* gpt-6-luna \(unverified — codex-cli does not report its model\)/);
+  });
+});
+
+describe('opencode pins verified from opencode export (v0.6.3)', { skip: platform() === 'win32' ? 'POSIX shim' : false }, () => {
+  // `$EXPORT_MODEL` is the provider/model the shim's export reports; empty
+  // makes the export fail.
+  const OPENCODE_SHIM = `#!/usr/bin/env bash
+if [ "$1" = "--version" ]; then echo "9.9.9"; exit 0; fi
+if [ "$1" = "export" ]; then
+  [ -z "$EXPORT_MODEL" ] && exit 1
+  echo '{"info":{"id":"'$2'"},"messages":[{"info":{"role":"assistant","providerID":"'\${EXPORT_MODEL%%/*}'","modelID":"'\${EXPORT_MODEL#*/}'"}}]}'
+  exit 0
+fi
+echo '{"type":"text","sessionID":"ses_t1","part":{"sessionID":"ses_t1","type":"text","text":"Read it."}}'
+echo '{"type":"step_finish","sessionID":"ses_t1","part":{"sessionID":"ses_t1","tokens":{"input":5,"output":1,"cache":{"read":0,"write":0}},"cost":0}}'
+`;
+
+  const ocTurn = async (exportModel: string): Promise<{ out: string; log: string }> => {
+    const root = await mkdtemp(join(tmpdir(), 'politik-oc-'));
+    try {
+      const binDir = join(root, 'bin');
+      const dir = join(root, 'sess');
+      await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
+      await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
+      await runBin(['actor', 'hire', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
+        '--subject', 'op-1', '--seat', 'OPERATOR', '--harness', 'opencode', '--model', 'opencode/big-pickle']);
+      await mkdir(binDir, { recursive: true });
+      await writeFile(join(binDir, 'opencode'), OPENCODE_SHIM);
+      await chmod(join(binDir, 'opencode'), 0o755);
+      const env = { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}`, EXPORT_MODEL: exportModel };
+      const out = await runBin(['run', '--dir', dir, '--actor', 'op-1', '--task', 'Read it.'], env);
+      return { out, log: await readFile(join(dir, 'LOG.md'), 'utf8') };
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  };
+
+  it('verifies the pin against provider/model from the export', async () => {
+    const { out, log } = await ocTurn('opencode/big-pickle');
+    assert.match(out, /TURN COMPLETE/, out);
+    assert.match(log, /\*\*Model:\*\* opencode\/big-pickle \(verified\)/);
+  });
+
+  it('records MODEL_MISMATCH when another model answered', async () => {
+    const { log } = await ocTurn('anthropic/claude-sonnet-5');
+    assert.match(log, /MODEL_MISMATCH/);
+    assert.match(log, /\*\*Ran:\*\* anthropic\/claude-sonnet-5/);
+  });
+
+  it('stays unverified when the export fails', async () => {
+    const { out, log } = await ocTurn('');
+    assert.match(out, /TURN COMPLETE/, out);
+    assert.match(log, /\*\*Model:\*\* opencode\/big-pickle \(unverified — opencode does not report its model\)/);
+  });
+});

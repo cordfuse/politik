@@ -5,6 +5,10 @@ import {
   LEDGER_HEADER,
   appendLedgerRow,
   checkCostCeiling,
+  codexThreadId,
+  opencodeSessionId,
+  parseOpencodeExportModels,
+  parseCodexSessionModels,
   parseResultText,
   parseUsage,
   renderRow,
@@ -227,5 +231,133 @@ describe('cost ceiling', () => {
 
   it('never fires when no ceiling is declared', () => {
     assert.ok(!checkCostCeiling(doc, null, null).exceeded);
+  });
+});
+
+/** Trimmed from a real `copilot -p --output-format json` run. */
+const COPILOT_JSONL = [
+  { type: 'model.model_call_started', data: { model: 'claude-sonnet-5' } },
+  { type: 'assistant.message', data: { content: '', model: 'claude-sonnet-5', toolRequests: [{}] } },
+  {
+    type: 'model.model_call_success',
+    data: {
+      copilotUsage: {
+        token_details: [
+          { model: 'claude-sonnet-5', token_count: 2, token_type: 'input' },
+          { model: 'claude-sonnet-5', token_count: 16649, token_type: 'cache_read' },
+          { model: 'claude-sonnet-5', token_count: 7881, token_type: 'cache_write' },
+          { model: 'claude-sonnet-5', token_count: 4, token_type: 'output' },
+        ],
+        total_nano_aiu: 2307630000,
+      },
+    },
+  },
+  { type: 'model.model_call_success', data: { copilotUsage: { token_details: [
+    { model: 'claude-sonnet-5', token_count: 10, token_type: 'input' },
+    { model: 'claude-sonnet-5', token_count: 6, token_type: 'output' },
+  ] } } },
+  { type: 'assistant.message', data: { content: 'Records matter.', model: 'claude-sonnet-5' } },
+  { type: 'result', exitCode: 0, usage: { premiumRequests: 1 } },
+].map((e) => JSON.stringify(e)).join('\n');
+
+/** A real `agy -p --output-format json` response. */
+const AGY_JSON = JSON.stringify({
+  conversation_id: '9cd2f876-606d-470c-993c-175659b03279',
+  status: 'SUCCESS',
+  response: 'Records matter.\n',
+  num_turns: 1,
+  usage: { input_tokens: 10142, output_tokens: 24, thinking_tokens: 22, cache_read_tokens: 0, total_tokens: 10166 },
+});
+
+describe('copilot, antigravity and codex session files (v0.6.3)', () => {
+  it('reads copilot tokens summed over calls, and the model', () => {
+    const usage = parseUsage('copilot', COPILOT_JSONL);
+    assert.ok(usage);
+    assert.equal(usage.input_tokens, 12);
+    assert.equal(usage.output_tokens, 10);
+    assert.equal(usage.cache_read_tokens, 16649);
+    assert.equal(usage.cache_creation_tokens, 7881);
+    assert.equal(usage.model, 'claude-sonnet-5');
+    assert.deepEqual(usage.models, ['claude-sonnet-5']);
+    // Copilot bills in premium requests, not dollars.
+    assert.equal(usage.cost_usd, null);
+  });
+
+  it('takes copilot\'s last assistant message with text as the answer', () => {
+    assert.equal(parseResultText('copilot', COPILOT_JSONL), 'Records matter.');
+  });
+
+  it('reads antigravity tokens and no model', () => {
+    const usage = parseUsage('antigravity', AGY_JSON);
+    assert.ok(usage);
+    assert.equal(usage.input_tokens, 10142);
+    assert.equal(usage.output_tokens, 24);
+    assert.equal(usage.model, null);
+    assert.equal(parseResultText('antigravity', AGY_JSON), 'Records matter.\n');
+  });
+
+  it('finds the thread id Codex prints first', () => {
+    assert.equal(codexThreadId(CODEX_JSONL.replace(/^/, '{"type":"thread.started","thread_id":"01a2-ab"}\n')), '01a2-ab');
+    assert.equal(codexThreadId('{"type":"turn.started"}'), null);
+  });
+
+  it('reads the models from a Codex session file\'s turn_context lines', () => {
+    const file = [
+      { type: 'session_meta', payload: { id: 'x' } },
+      { type: 'turn_context', payload: { model: 'gpt-6-luna' } },
+      'not json',
+      { type: 'turn_context', payload: { model: 'gpt-6-luna' } },
+    ].map((e) => (typeof e === 'string' ? e : JSON.stringify(e))).join('\n');
+    assert.deepEqual(parseCodexSessionModels(file), ['gpt-6-luna']);
+    assert.deepEqual(parseCodexSessionModels('{"type":"event_msg"}'), []);
+  });
+});
+
+describe('codex answers with several messages', () => {
+  it('keeps separate messages apart', () => {
+    const jsonl = [
+      { type: 'item.completed', item: { type: 'agent_message', text: 'I will read the Charter.' } },
+      { type: 'item.completed', item: { type: 'agent_message', text: 'Section 2 covers motions.' } },
+    ].map((e) => JSON.stringify(e)).join('\n');
+    assert.equal(parseResultText('codex-cli', jsonl), 'I will read the Charter.\n\nSection 2 covers motions.');
+  });
+});
+
+/** Trimmed from a real `opencode run --format json` (1.18): no model on any event. */
+const OPENCODE_118_JSONL = [
+  { type: 'step_start', sessionID: 'ses_db97', part: { sessionID: 'ses_db97', type: 'step-start' } },
+  { type: 'text', sessionID: 'ses_db97', part: { sessionID: 'ses_db97', type: 'text', text: 'ok' } },
+  { type: 'step_finish', sessionID: 'ses_db97', part: { sessionID: 'ses_db97', type: 'step-finish',
+    tokens: { total: 12800, input: 11005, output: 3, reasoning: 0, cache: { write: 0, read: 1792 } }, cost: 0 } },
+].map((e) => JSON.stringify(e)).join('\n');
+
+describe('opencode 1.18 and opencode export (v0.6.3)', () => {
+  it('reads tokens and cost from the current output, which names no model', () => {
+    const usage = parseUsage('opencode', OPENCODE_118_JSONL);
+    assert.ok(usage);
+    assert.equal(usage.input_tokens, 11005);
+    assert.equal(usage.cache_read_tokens, 1792);
+    assert.equal(usage.cost_usd, 0);
+    assert.equal(usage.model, null);
+    assert.equal(parseResultText('opencode', OPENCODE_118_JSONL), 'ok');
+  });
+
+  it('finds the session id on the events', () => {
+    assert.equal(opencodeSessionId(OPENCODE_118_JSONL), 'ses_db97');
+    assert.equal(opencodeSessionId('{"type":"text"}'), null);
+  });
+
+  it('reads provider/model from the assistant messages of an export', () => {
+    const exported = JSON.stringify({
+      info: { id: 'ses_db97' },
+      messages: [
+        { info: { role: 'user', model: { providerID: 'opencode', modelID: 'big-pickle' } } },
+        { info: { role: 'assistant', providerID: 'opencode', modelID: 'big-pickle' } },
+        { info: { role: 'assistant', providerID: 'opencode', modelID: 'big-pickle' } },
+      ],
+    });
+    assert.deepEqual(parseOpencodeExportModels(exported), ['opencode/big-pickle']);
+    assert.deepEqual(parseOpencodeExportModels('not json'), []);
+    assert.deepEqual(parseOpencodeExportModels('{"messages":[]}'), []);
   });
 });
