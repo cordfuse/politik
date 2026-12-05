@@ -55,12 +55,15 @@ const git = (
  * repository: a session can legitimately be exercised outside git (tests,
  * dry runs), and the caller decides whether that matters.
  */
+/** The git identity of a Politik actor: `op-1 <op-1@politik.local>`. */
+export const actorIdentity = (actor: string): string => `${actor} <${actor}@politik.local>`;
+
 export const commitRecord = async (
   dir: string,
   message: string,
   paths: readonly string[] = ['LOG.md', 'STATE.json'],
   spawnFn: typeof spawn = spawn,
-  opts: { readonly sign?: boolean } = {},
+  opts: { readonly sign?: boolean; readonly author?: string | null } = {},
 ): Promise<CommitResult> => {
   const isRepo = await git(dir, ['rev-parse', '--is-inside-work-tree'], spawnFn);
   if (isRepo.code !== 0) {
@@ -91,7 +94,11 @@ export const commitRecord = async (
     return { committed: false, sha: null, reason: 'no changes to record' };
   }
 
-  const commit = await git(dir, ['commit', ...(opts.sign === true ? ['-S'] : []), '-m', message], spawnFn);
+  // The author is the actor who acted; the committer stays the clone's own
+  // identity (the owner). Git authorship is a claim, not proof — it makes the
+  // history read true, while LOG.md remains the record.
+  const author = opts.author ? [`--author=${actorIdentity(opts.author)}`] : [];
+  const commit = await git(dir, ['commit', ...(opts.sign === true ? ['-S'] : []), ...author, '-m', message], spawnFn);
   if (commit.code !== 0) {
     // A required signature that cannot be made must not degrade to an unsigned
     // record (ADR-0011 §5): unstage, so nothing half-done is left behind.

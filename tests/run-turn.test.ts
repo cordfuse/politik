@@ -348,3 +348,43 @@ echo '{"type":"step_finish","sessionID":"ses_t1","part":{"sessionID":"ses_t1","t
     assert.match(log, /\*\*Model:\*\* opencode\/big-pickle \(unverified — opencode does not report its model\)/);
   });
 });
+
+describe('commits are authored by the actor (v0.6.4)', { skip: platform() === 'win32' ? 'POSIX shim' : false }, () => {
+  const gitLog = (dir: string): Promise<string> =>
+    new Promise((resolve) => {
+      const child = spawn('git', ['log', '--format=%an <%ae>|%cn|%s'], { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] });
+      let out = '';
+      child.stdout?.on('data', (c: Buffer) => { out += c.toString(); });
+      child.on('close', () => resolve(out));
+    });
+
+  it('authors the agent\'s own commit, the turn record and a CLI act by the actor; the owner commits', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'politik-author-'));
+    try {
+      const binDir = join(root, 'bin');
+      const dir = join(root, 'sess');
+      await runBin(['scaffold', '--dir', dir, '--quorum', '1', '--owner-confirmation', 'off']);
+      await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
+      await runBin(['actor', 'hire', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
+        '--subject', 'op-1', '--seat', 'OPERATOR', '--harness', 'claude-code']);
+      // The shim commits without naming an author, as a real agent would.
+      const shim = SHIM.replace('git -c user.name=bot -c user.email=bot@politik.local commit', 'git commit');
+      await mkdir(binDir, { recursive: true });
+      await writeFile(join(binDir, 'claude'), shim);
+      await chmod(join(binDir, 'claude'), 0o755);
+      const env = { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}` };
+      const out = await runBin(['run', '--dir', dir, '--actor', 'op-1', '--task', 'Adopt the standard.'], env);
+      assert.match(out, /TURN COMPLETE/, out);
+      await runBin(['vote', 'open', '--dir', dir, '--motion', 'adopt-standard', '--actor', 'steve', '--role', 'AUTHORITY']);
+      await runBin(['vote', 'cast', '--dir', dir, '--motion', 'adopt-standard', '--actor', 'op-1', '--role', 'OPERATOR', '--vote', 'YES']);
+
+      const log = await gitLog(dir);
+      assert.match(log, /^op-1 <op-1@politik\.local>\|steve\|motion: adopt the standard$/m, log);
+      assert.match(log, /^op-1 <op-1@politik\.local>\|steve\|MOTION_TABLED/m, log);
+      assert.match(log, /^op-1 <op-1@politik\.local>\|steve\|.*VOTE/m, log);
+      assert.match(log, /^steve <steve@politik\.local>\|steve\|HIRED op-1/m, log);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});

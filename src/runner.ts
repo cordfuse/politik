@@ -514,11 +514,20 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
     // PATH_A: a transient fault retries without waking anyone. Every attempt is
     // recorded, so a session that succeeded on the third try does not read as
     // one that succeeded cleanly.
+    // Every commit the agent makes in its turn — its own, or through the
+    // politik CLI — is authored by the agent, without the agent having to do
+    // anything. The committer stays the clone's identity.
+    const agentEnv = {
+      ...process.env,
+      GIT_AUTHOR_NAME: options.actor,
+      GIT_AUTHOR_EMAIL: `${options.actor}@politik.local`,
+    };
     let result = await spawnAgent(agent, prompt, {
       cwd: options.dir,
       timeout_ms: options.timeout_ms,
       spawnFn,
       extraArgs: turnArgs,
+      env: agentEnv,
     });
 
     let attempts = 1;
@@ -549,6 +558,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
         timeout_ms: options.timeout_ms,
         spawnFn,
         extraArgs: turnArgs,
+        env: agentEnv,
       });
     }
 

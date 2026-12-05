@@ -10,7 +10,7 @@
     "url": "git+https://github.com/cordfuse/politik.git"
   },
   "bin": {
-    "politik": "./bin/politik.js"
+    "politik": "bin/politik.js"
   },
   "publishConfig": {
     "access": "public"

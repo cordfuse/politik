@@ -99,6 +99,13 @@ harness is inferred from known variables, then from whether a terminal is
 attached. Where nothing is detectable the trailer says what is certain rather
 than guessing.
 
+> **Added in v0.6.4:** the commit's *author* is the actor who acted
+> (`op-1 <op-1@politik.local>`) — the `--actor` of a CLI act, the requester of a
+> confirmed act, and the agent itself for every commit made during its turn
+> (`politik run` sets `GIT_AUTHOR_NAME`/`GIT_AUTHOR_EMAIL` on the harness). The
+> committer stays the clone's own identity. Git authorship is a claim, not proof;
+> the log remains the record.
+
 ### 4. Sealed instruction files
 
 `politik init` fingerprints the session's instruction files (`AGENTS.md`,

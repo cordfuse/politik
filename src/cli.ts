@@ -1074,6 +1074,18 @@ const REFRESH_BEFORE: ReadonlySet<string | undefined> = new Set([
 const NOT_RETRIED: ReadonlySet<string | undefined> = new Set(['run']);
 
 /** The `--dir` a command line targets, defaulting to the working directory. */
+/** The `--actor` of the act in flight, which authors its commit. */
+let actActor: string | null = null;
+
+const actorArg = (argv: readonly string[]): string | null => {
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i] ?? '';
+    if (a === '--actor') return argv[i + 1] ?? null;
+    if (a.startsWith('--actor=')) return a.slice('--actor='.length);
+  }
+  return null;
+};
+
 const dirArg = (argv: readonly string[]): string => {
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i] ?? '';
@@ -1176,7 +1188,7 @@ const commitAct = async (
   // the Charter requires it, so confirmation cannot be forged without that key.
   const sign = confirmedBy !== null && (await charterRequiresSignedConfirmations(dir));
   const paths = ['LOG.md', 'STATE.json', 'LEDGER.md', '.politik/LEDGER.md', ...extra];
-  const result = await commitRecord(dir, `${message}\n\n${provenanceTrailers(via, confirmedBy, operator)}`, paths, undefined, { sign });
+  const result = await commitRecord(dir, `${message}\n\n${provenanceTrailers(via, confirmedBy, operator)}`, paths, undefined, { sign, author: actActor });
   if (sign && !result.committed && result.reason === 'signing failed') {
     // The act must not survive unsigned (ADR-0011 §5): put every record file back
     // as it was, so the working tree matches the last signed state, then refuse.
@@ -2908,6 +2920,9 @@ export const run = async (argv: readonly string[]): Promise<number> => {
 };
 
 const dispatch = async (command: string | undefined, rest: readonly string[]): Promise<number> => {
+  // A replayed act (`confirm`) dispatches with its original arguments, so it is
+  // authored by the actor who requested it.
+  actActor = actorArg(rest);
 
   switch (command) {
     case undefined:

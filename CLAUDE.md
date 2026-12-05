@@ -312,7 +312,7 @@ and testable without a network):
 - **`harnesses.ts`** / **`spawn.ts`** — harness registry (claude-code, codex-cli, … and their flags) and process lifecycle
 - **`election.ts`** / **`lockfs.ts`** — first-actor mutex; local scope only,
   the log commit is the global arbiter
-- **`git.ts`** — commits the record; uncommitted work does not exist
+- **`git.ts`** — commits the record, authored by the acting actor; uncommitted work does not exist
 - **`transport.ts`** — chamber bus; never authoritative
 - **`projection.ts`** — projects acts onto an SCM when one is configured
 - **`scm.ts`** — the `ScmProvider` interface every provider implements
