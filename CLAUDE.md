@@ -18,7 +18,7 @@ protocols behave alike. Plan, engine audit, dogfood results and handoff:
 (Codex from its session file, OpenCode via `opencode export`); Copilot and agy
 measured; Gemini and Qwen untested live (plan:
 [`docs/plans/harness-verification.md`](docs/plans/harness-verification.md)); npm
-`@cordfuse/politik@0.6.3`, Zenodo version DOI pending the hand deposit
+`@cordfuse/politik@0.6.3`, Zenodo version DOI 10.5281/zenodo.24866523
 (concept DOI 10.5281/zenodo.19490358 always resolves to the latest). Previous:
 v0.6.2 (2026-12-04), 10.5281/zenodo.24850289 — harness and model pinned at hire
 (ADR-0014); v0.6.1 (2026-12-04), 10.5281/zenodo.24834408; v0.6.0 (2026-12-04), 10.5281/zenodo.24816327; v0.5.0 (2026-11-25), 10.5281/zenodo.24545671;
