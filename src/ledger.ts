@@ -298,8 +298,9 @@ export const parseResultText = (agentId: string, stdout: string): string | null 
         const doc = JSON.parse(t) as Record<string, unknown>;
         const part = (doc['part'] ?? {}) as Record<string, unknown>;
         if (doc['type'] === 'text' && typeof part['text'] === 'string') parts.push(part['text']);
+        // A Codex item is a whole message, not a fragment: keep them apart.
         const item = (doc['item'] ?? {}) as Record<string, unknown>;
-        if (typeof item['text'] === 'string') parts.push(item['text']);
+        if (typeof item['text'] === 'string') parts.push(`${parts.length > 0 ? '\n\n' : ''}${item['text']}`);
       } catch {
         continue;
       }

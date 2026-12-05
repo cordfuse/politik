@@ -310,3 +310,13 @@ describe('copilot, antigravity and codex session files (v0.6.3)', () => {
     assert.deepEqual(parseCodexSessionModels('{"type":"event_msg"}'), []);
   });
 });
+
+describe('codex answers with several messages', () => {
+  it('keeps separate messages apart', () => {
+    const jsonl = [
+      { type: 'item.completed', item: { type: 'agent_message', text: 'I will read the Charter.' } },
+      { type: 'item.completed', item: { type: 'agent_message', text: 'Section 2 covers motions.' } },
+    ].map((e) => JSON.stringify(e)).join('\n');
+    assert.equal(parseResultText('codex-cli', jsonl), 'I will read the Charter.\n\nSection 2 covers motions.');
+  });
+});
