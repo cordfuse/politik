@@ -14,12 +14,12 @@ framework, plus the Phase 2 reference implementation.
 agents (claude-code, codex-cli) and by a distinctness test that fails if any two
 protocols behave alike. Plan, engine audit, dogfood results and handoff:
 [`docs/plans/plain-vocabulary-and-protocol-cull.md`](docs/plans/plain-vocabulary-and-protocol-cull.md).
-**Released: v0.6.3 (2026-12-05)** — Codex, Copilot and OpenCode pins verified
-(Codex from its session file, OpenCode via `opencode export`); Copilot and agy
-measured; Gemini and Qwen untested live (plan:
-[`docs/plans/harness-verification.md`](docs/plans/harness-verification.md)); npm
-`@cordfuse/politik@0.6.3`, Zenodo version DOI 10.5281/zenodo.24866523
+**Released: v0.6.4 (2026-12-05)** — commits authored by the acting actor (the
+owner stays the committer); CI actions v7; npm
+`@cordfuse/politik@0.6.4`, Zenodo version DOI pending the hand deposit
 (concept DOI 10.5281/zenodo.19490358 always resolves to the latest). Previous:
+v0.6.3 (2026-12-05), 10.5281/zenodo.24866523 — Codex, Copilot and OpenCode pins
+verified ([`docs/plans/harness-verification.md`](docs/plans/harness-verification.md));
 v0.6.2 (2026-12-04), 10.5281/zenodo.24850289 — harness and model pinned at hire
 (ADR-0014); v0.6.1 (2026-12-04), 10.5281/zenodo.24834408; v0.6.0 (2026-12-04), 10.5281/zenodo.24816327; v0.5.0 (2026-11-25), 10.5281/zenodo.24545671;
 v0.4.0 (2026-11-05), 10.5281/zenodo.23990434.
