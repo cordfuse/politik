@@ -16,7 +16,7 @@ protocols behave alike. Plan, engine audit, dogfood results and handoff:
 [`docs/plans/plain-vocabulary-and-protocol-cull.md`](docs/plans/plain-vocabulary-and-protocol-cull.md).
 **Released: v0.6.4 (2026-12-05)** — commits authored by the acting actor (the
 owner stays the committer); CI actions v7; npm
-`@cordfuse/politik@0.6.4`, Zenodo version DOI pending the hand deposit
+`@cordfuse/politik@0.6.4`, Zenodo version DOI 10.5281/zenodo.24866945
 (concept DOI 10.5281/zenodo.19490358 always resolves to the latest). Previous:
 v0.6.3 (2026-12-05), 10.5281/zenodo.24866523 — Codex, Copilot and OpenCode pins
 verified ([`docs/plans/harness-verification.md`](docs/plans/harness-verification.md));
