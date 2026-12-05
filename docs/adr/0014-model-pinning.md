@@ -110,7 +110,10 @@ harness and records what actually ran.**
   > aliases silently. OpenCode's output (1.18) no longer names the model, so
   > its pins were in fact unverified in v0.6.2; they are now verified from
   > `opencode export <session>`, which gives each answer's `provider/model` —
-  > the form a pin takes. Plan: `docs/plans/harness-verification.md`.
+  > the form a pin takes. Gemini and Qwen pins are checked against their output,
+  > but neither has been run live with a pin: Gemini CLI no longer accepts
+  > personal OAuth logins and there is no Qwen account. Plan:
+  > `docs/plans/harness-verification.md`.
 - A study can state, per actor and per turn, the harness version, the model it was
   hired with and whether the harness confirmed it.
 - Each turn spawns the harness once more, for `--version`.

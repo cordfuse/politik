@@ -40,6 +40,10 @@ Three harnesses reported none, so their pins were recorded as unverified.
   compare each assistant message's `providerID/modelID` with the pin. Recorded
   as plain `verified` — the harness's own record through a supported command.
   If the export fails, the pin is unverified.
+- **Gemini and Qwen:** not tested live. Gemini CLI rejects personal OAuth logins
+  ("This client is no longer supported for Gemini Code Assist for individuals");
+  an API key would work but none is configured. There is no Qwen account. Steve
+  chose to keep Qwen in the registry, marked untested, rather than drop it.
 - Not done: reading other harnesses' private files, or detecting a vendor
   switching models on the server.
 

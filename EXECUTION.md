@@ -148,9 +148,9 @@ directly:
 |---|---|---|---|
 | Claude Code | yes | yes | yes |
 | OpenCode | yes | yes | via `opencode export` (v0.6.3) |
-| Gemini CLI | yes | — | yes |
+| Gemini CLI | yes (not rechecked) | — | yes (not rechecked) |
 | Codex CLI | yes | — | from its session file (v0.6.3) |
-| Qwen Code | yes (same shape as Gemini) | — | yes |
+| Qwen Code | yes (same shape as Gemini; never live) | — | yes (never live) |
 | Antigravity | yes (v0.6.3) | — | — |
 | GitHub Copilot | yes (v0.6.3) | — (bills in premium requests) | yes (v0.6.3) |
 | Aider, Goose | not installed | — | — |
@@ -181,7 +181,11 @@ with OAuth headless auth. Its ledger parser lands once a real usage sample is
 captured against an active subscription — same as Antigravity.
 
 **Roadmap — help wanted (outside the used set).** Gemini, Qwen, Aider, Goose.
-Gemini and Qwen already report tokens and keep working; Aider and Goose record
+Gemini and Qwen are parsed from samples that are not rechecked live: Gemini CLI
+no longer accepts personal OAuth logins (an API key still works) and there is no
+Qwen account, so neither has run a pinned turn. OpenCode's output changed under
+the same kind of sample (v0.6.3), so treat their model checks as untested until a
+live run confirms them. Aider and Goose record
 `unmeasured`. All ship as runnable agents. Verifying or adding their measurement
 is **deferred and open for a PR** — a missing parser returns `null`, never a
 fabricated number. Not on the v1 critical path.

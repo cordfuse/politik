@@ -186,7 +186,8 @@ reports them to the owner. It reports; it never punishes.
 **The ledger** (`LEDGER.md`) records what each act cost: elapsed time, tokens,
 dollars, model. Measured, never estimated: an agent that reports usage gives exact
 figures; one that does not is recorded as `unmeasured`, never as `$0.00`. Claude
-Code, Codex, Gemini, OpenCode and Qwen report usage today.
+Code, Codex, OpenCode, Copilot and agy report usage today (Gemini and Qwen are
+parsed too, but not tested live).
 
 ---
 
