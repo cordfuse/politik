@@ -177,7 +177,9 @@ alike. Details: [PROTOCOLS.md](PROTOCOLS.md). Competitive sessions can also use
 
 **The log** (`LOG.md`) is the append-only record of the session: every motion,
 vote, escalation and ruling, attributed and timestamped. Nobody edits it — every
-entry is written by a `politik` command and committed.
+entry is written by a `politik` command and committed. Each commit is authored by
+the actor who acted (`op-1 <op-1@politik.local>`), including the commits an agent
+makes in its own turn; the owner's identity stays the committer.
 
 Because the log is the defence against bad faith, `politik integrity` reads it for
 signs of coercion — a coerced exit, a member pushed out again and again — and
