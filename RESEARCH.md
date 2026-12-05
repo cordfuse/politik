@@ -96,8 +96,9 @@ Politik controls what a fair comparison needs held fixed:
   is hired and recorded in the log, the model is passed to the harness, and every
   turn records the harness version and checks the model the harness reports. A
   vendor changing a default or shipping a new CLI cannot silently change a
-  condition. Harnesses that do not report their model (Codex, Antigravity,
-  Copilot) are recorded as unverified.
+  condition. Codex pins are checked against Codex's own session file, which
+  records the model it requested, and are labelled as such. Antigravity reports
+  no model, so its pins are recorded as unverified.
 
 And it records what the analysis needs:
 

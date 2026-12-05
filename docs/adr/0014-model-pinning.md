@@ -101,6 +101,13 @@ harness and records what actually ran.**
   are verified. Codex, Antigravity and Copilot do not report it in their output,
   so their pins are passed but recorded as unverified. (Codex records the model in
   its own session files; reading them is possible but left as follow-up.)
+
+  > **Updated in v0.6.3:** Copilot's JSON output does report the model, so its
+  > pins are verified. Codex pins are checked against its session file and
+  > recorded as `verified from the Codex session file`: the file holds the
+  > model Codex requested, which is weaker than a harness reporting what ran.
+  > Antigravity reports no model and stays unverified; it also resolves model
+  > aliases silently. Plan: `docs/plans/harness-verification.md`.
 - A study can state, per actor and per turn, the harness version, the model it was
   hired with and whether the harness confirmed it.
 - Each turn spawns the harness once more, for `--version`.
