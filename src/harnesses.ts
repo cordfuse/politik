@@ -163,9 +163,10 @@ export const HARNESSES: readonly HarnessSpec[] = Object.freeze([
     command: 'agy',
     model_flag: '--model',
     prompt: { kind: 'flag', flag: '-p' },
+    json_args: ['--output-format', 'json'],
     auth_local: 'oauth',
     auth_headless: 'oauth',
-    stdio_json: false,
+    stdio_json: true,
     // agy's default mode sandboxes the commands it runs: paths outside the
     // workspace are invisible and .git is read-only. An agent that votes
     // through `politik` from inside its turn then cannot load the CLI or
@@ -183,7 +184,9 @@ export const HARNESSES: readonly HarnessSpec[] = Object.freeze([
         },
       }),
     ],
-    notes: 'Google. -p/--print for headless. Sandboxed shell: granted the session .git per turn.',
+    notes:
+      'Google. -p/--print for headless. Sandboxed shell: granted the session .git per turn. ' +
+      'Reports tokens, not the model; resolves model aliases silently, so a pin is unverified.',
   },
   {
     id: 'aider',
@@ -212,13 +215,15 @@ export const HARNESSES: readonly HarnessSpec[] = Object.freeze([
     model_flag: '--model',
     prompt: { kind: 'flag', flag: '-p' },
     headless_args: ['--allow-all-tools'],
+    json_args: ['--output-format', 'json'],
     auth_local: 'oauth',
     auth_headless: 'oauth',
-    stdio_json: false,
+    stdio_json: true,
     notes:
       'GitHub, agentic CLI (v1+). `-p --allow-all-tools` is headless. Auth is the ' +
       'persisted GitHub Copilot login; running headless needs an active Copilot ' +
-      'subscription with the CLI policy enabled. Usage/cost shape not yet captured.',
+      'subscription with the CLI policy enabled. JSONL reports tokens and the model; ' +
+      'it bills in premium requests, so no dollar cost.',
   },
 ]);
 

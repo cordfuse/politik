@@ -65,6 +65,7 @@ export const parseUsage = (agentId: string, stdout: string): Usage | null => {
   // JSONL agents emit a stream of events; the usage arrives in one of them.
   if (agentId === 'opencode') return parseOpencode(trimmed);
   if (agentId === 'codex-cli') return parseCodex(trimmed);
+  if (agentId === 'copilot') return parseCopilot(trimmed);
 
   if (!trimmed.startsWith('{')) return null;
 
@@ -111,10 +112,25 @@ export const parseUsage = (agentId: string, stdout: string): Usage | null => {
     };
   }
 
-  // Antigravity (agy) and GitHub Copilot usage will parse here once a real sample
-  // is captured (Copilot needs an active subscription first). Aider and Goose are
-  // deferred and open for a PR (see EXECUTION.md § Roadmap). Falling through to
-  // null records `unmeasured` — safe, never a fabricated number.
+  // Antigravity reports tokens and no model. Its debug log names the model only
+  // by display label, after silently resolving aliases, so its pin stays
+  // unverified rather than resting on a log line.
+  if (agentId === 'antigravity') {
+    const usage = doc['usage'];
+    if (typeof usage !== 'object' || usage === null) return null;
+    const u = usage as Record<string, unknown>;
+    return {
+      input_tokens: num(u['input_tokens']),
+      output_tokens: num(u['output_tokens']),
+      cache_read_tokens: num(u['cache_read_tokens']),
+      cache_creation_tokens: 0,
+      cost_usd: null,
+      model: null,
+    };
+  }
+
+  // Aider and Goose are deferred and open for a PR (see EXECUTION.md § Roadmap).
+  // Falling through to null records `unmeasured` — safe, never a fabricated number.
   return null;
 };
 
@@ -183,6 +199,89 @@ const parseCodex = (stdout: string): Usage | null => {
   return null;
 };
 
+/**
+ * Copilot emits JSONL. Each `model.model_call_success` event carries
+ * `copilotUsage.token_details`: token counts by type, each naming the model that
+ * did the work. Counts are summed over the turn's calls. Copilot bills in its
+ * own units (premium requests), not dollars, so cost is not reported.
+ */
+const parseCopilot = (stdout: string): Usage | null => {
+  const totals = { input: 0, output: 0, cache_read: 0, cache_write: 0 };
+  const models: string[] = [];
+  let calls = 0;
+  for (const line of stdout.split('\n')) {
+    const t = line.trim();
+    if (!t.startsWith('{')) continue;
+    let doc: Record<string, unknown>;
+    try {
+      doc = JSON.parse(t) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    const data = (doc['data'] ?? {}) as Record<string, unknown>;
+    if (doc['type'] === 'assistant.message' && typeof data['model'] === 'string') models.push(data['model']);
+    if (doc['type'] !== 'model.model_call_success') continue;
+    calls += 1;
+    const details = ((data['copilotUsage'] ?? {}) as Record<string, unknown>)['token_details'];
+    if (!Array.isArray(details)) continue;
+    for (const d of details as Record<string, unknown>[]) {
+      const type = d['token_type'];
+      if (type === 'input' || type === 'output' || type === 'cache_read' || type === 'cache_write') {
+        totals[type] += num(d['token_count']);
+      }
+      if (typeof d['model'] === 'string') models.push(d['model']);
+    }
+  }
+  if (calls === 0) return null;
+  const unique = [...new Set(models)];
+  return {
+    input_tokens: totals.input,
+    output_tokens: totals.output,
+    cache_read_tokens: totals.cache_read,
+    cache_creation_tokens: totals.cache_write,
+    cost_usd: null,
+    model: unique[0] ?? null,
+    models: unique,
+  };
+};
+
+/** The session id Codex prints first (`thread.started`), or null. */
+export const codexThreadId = (stdout: string): string | null => {
+  for (const line of stdout.split('\n')) {
+    const t = line.trim();
+    if (!t.startsWith('{')) continue;
+    try {
+      const doc = JSON.parse(t) as Record<string, unknown>;
+      if (doc['type'] === 'thread.started' && typeof doc['thread_id'] === 'string') return doc['thread_id'];
+    } catch {
+      continue;
+    }
+  }
+  return null;
+};
+
+/**
+ * Models named in a Codex session file: each `turn_context` line records the
+ * model Codex sent the request with. This is Codex's private format, so
+ * anything unexpected yields no models — the pin is then unverified, never
+ * failed.
+ */
+export const parseCodexSessionModels = (text: string): string[] => {
+  const models: string[] = [];
+  for (const line of text.split('\n')) {
+    const t = line.trim();
+    if (!t.startsWith('{')) continue;
+    try {
+      const doc = JSON.parse(t) as Record<string, unknown>;
+      const payload = (doc['payload'] ?? {}) as Record<string, unknown>;
+      if (doc['type'] === 'turn_context' && typeof payload['model'] === 'string') models.push(payload['model']);
+    } catch {
+      continue;
+    }
+  }
+  return [...new Set(models)];
+};
+
 /** The agent's actual answer, pulled out of structured output. */
 export const parseResultText = (agentId: string, stdout: string): string | null => {
   const trimmed = stdout.trim();
@@ -208,6 +307,25 @@ export const parseResultText = (agentId: string, stdout: string): string | null 
     return parts.length > 0 ? parts.join('').trim() : null;
   }
 
+  // Copilot: the answer is the last assistant message with text.
+  if (agentId === 'copilot') {
+    let answer: string | null = null;
+    for (const line of trimmed.split('\n')) {
+      const t = line.trim();
+      if (!t.startsWith('{')) continue;
+      try {
+        const doc = JSON.parse(t) as Record<string, unknown>;
+        const data = (doc['data'] ?? {}) as Record<string, unknown>;
+        if (doc['type'] === 'assistant.message' && typeof data['content'] === 'string' && data['content'].trim() !== '') {
+          answer = data['content'];
+        }
+      } catch {
+        continue;
+      }
+    }
+    return answer;
+  }
+
   if (!trimmed.startsWith('{')) return null;
   try {
     const doc = JSON.parse(trimmed) as Record<string, unknown>;
@@ -215,7 +333,7 @@ export const parseResultText = (agentId: string, stdout: string): string | null 
       return doc['result'];
     }
     // Gemini and Qwen carry the answer in `response`.
-    if ((agentId === 'gemini-cli' || agentId === 'qwen-code') && typeof doc['response'] === 'string') {
+    if ((agentId === 'gemini-cli' || agentId === 'qwen-code' || agentId === 'antigravity') && typeof doc['response'] === 'string') {
       return doc['response'];
     }
   } catch {

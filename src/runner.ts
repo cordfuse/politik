@@ -18,7 +18,8 @@
 
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,7 +32,7 @@ import { nodeLockFs } from './lockfs.ts';
 import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import { spawnAgent, type SpawnResult } from './spawn.ts';
 import {
-  appendLedgerRow, parseResultText, parseUsage, type Usage,
+  appendLedgerRow, codexThreadId, parseCodexSessionModels, parseResultText, parseUsage, type Usage,
 } from './ledger.ts';
 import { createState, parseState, serializeState, type SessionStateFile } from './state.ts';
 import { HARNESS_DEFAULT_MODEL, seatOf } from './actors.ts';
@@ -247,6 +248,32 @@ const filesTouched = async (
     branches,
     branchFiles: [...new Set(branchFiles)],
   };
+};
+
+/**
+ * The models a Codex turn ran with, from Codex's own session file.
+ *
+ * Codex's JSON output names no model, but it writes each session to
+ * `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-<time>-<thread id>.jsonl` (local
+ * date), and that file records the model it sent each request with. Today's and
+ * yesterday's folders are searched, for a turn that crossed midnight. Any
+ * failure — no thread id, no file, an unfamiliar format — returns no models, so
+ * the pin is recorded as unverified, exactly as before.
+ */
+const codexSessionModels = async (stdout: string): Promise<string[]> => {
+  const thread = codexThreadId(stdout);
+  if (thread === null) return [];
+  const base = join(process.env['CODEX_HOME'] ?? join(homedir(), '.codex'), 'sessions');
+  const day = (d: Date): string =>
+    join(String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0'));
+  const now = new Date();
+  for (const d of [now, new Date(now.getTime() - 86_400_000)]) {
+    const dir = join(base, day(d));
+    const name = (await readdir(dir).catch(() => [] as string[])).find((f) => f.endsWith(`-${thread}.jsonl`));
+    if (name === undefined) continue;
+    return parseCodexSessionModels(await readFile(join(dir, name), 'utf8').catch(() => ''));
+  }
+  return [];
 };
 
 /** Last N entries of the record, as context for a stateless agent. */
@@ -575,7 +602,15 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
 
     // Did the pinned model actually run? Only the agent's own report can say.
     // An agent that reports no model leaves the pin unverified — never assumed.
-    const reported = usage === null ? [] : (usage.models ?? (usage.model === null ? [] : [usage.model]));
+    const fromOutput = usage === null ? [] : (usage.models ?? (usage.model === null ? [] : [usage.model]));
+    // Codex names no model in its output; its session file records the model it
+    // requested. That is weaker than a harness reporting what ran, so the record
+    // says which kind of check it was.
+    const sessionModels = fromOutput.length === 0 && agent.id === 'codex-cli' && seat.model !== null
+      ? await codexSessionModels(result.stdout)
+      : [];
+    const fromSessionFile = sessionModels.length > 0;
+    const reported = fromSessionFile ? sessionModels : fromOutput;
     const modelCheck: 'verified' | 'unverified' | 'mismatch' | 'default' =
       seat.model === null ? 'default'
         : reported.length === 0 ? 'unverified'
@@ -585,7 +620,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
       modelCheck === 'default'
         ? `${HARNESS_DEFAULT_MODEL}${reported.length > 0 ? ` — ran ${reported.join(', ')}` : ''}`
         : modelCheck === 'verified'
-          ? `${seat.model ?? ''} (verified)`
+          ? `${seat.model ?? ''} (verified${fromSessionFile ? ' from the Codex session file' : ''})`
           : modelCheck === 'unverified'
             ? `${seat.model ?? ''} (unverified — ${agent.id} does not report its model)`
             : `${seat.model ?? ''} pinned, but ${reported.join(', ')} ran`;
@@ -655,6 +690,7 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
           Harness: agent.id,
           Pinned: seat.model ?? '',
           Ran: reported.join(', '),
+          ...(fromSessionFile ? { Source: 'the Codex session file (the model Codex requested)' } : {}),
           Consequence: 'the turn counts as failed; acts recorded during it stand, flagged by this entry',
         },
       });
