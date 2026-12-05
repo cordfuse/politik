@@ -32,12 +32,20 @@ Three harnesses reported none, so their pins were recorded as unverified.
   Cost stays `unmeasured`.
 - **Antigravity:** use JSON output for tokens. Pins stay unverified: a debug-log
   display label is too fragile to rest a verification on.
+- **OpenCode** (asked by Steve, "What about opencode?"): its output in 1.18
+  carries the session id but no model, so v0.6.2 recorded every pinned OpenCode
+  turn as unverified while the docs called it verified. Even the old output gave
+  only a bare model id, which would never equal a `provider/model` pin. Fix:
+  run the documented `opencode export <session>` after a pinned turn and
+  compare each assistant message's `providerID/modelID` with the pin. Recorded
+  as plain `verified` — the harness's own record through a supported command.
+  If the export fails, the pin is unverified.
 - Not done: reading other harnesses' private files, or detecting a vendor
   switching models on the server.
 
 ## Results
 
-- Typecheck clean; 758 tests. Parsers are tested against trimmed real samples.
+- Typecheck clean; 764 tests. Parsers are tested against trimmed real samples.
   A shim `codex` with a fake `CODEX_HOME` covers verified, mismatch and no-file
   cases through the real binary.
 - Real agents, one session:
@@ -47,4 +55,6 @@ Three harnesses reported none, so their pins were recorded as unverified.
     tokens in the ledger.
   - The pinned Copilot and Antigravity actors each cast a YES vote from inside
     their turns, so JSON output does not break acting through the CLI.
+  - opencode pinned to `opencode/big-pickle` → verified from `opencode export`,
+    and it cast a YES vote from inside its turn.
 - Found and fixed: separate Codex messages ran together in the recorded answer.

@@ -295,3 +295,56 @@ echo '{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":
     assert.match(log, /\*\*Model:\*\* gpt-6-luna \(unverified — codex-cli does not report its model\)/);
   });
 });
+
+describe('opencode pins verified from opencode export (v0.6.3)', { skip: platform() === 'win32' ? 'POSIX shim' : false }, () => {
+  // `$EXPORT_MODEL` is the provider/model the shim's export reports; empty
+  // makes the export fail.
+  const OPENCODE_SHIM = `#!/usr/bin/env bash
+if [ "$1" = "--version" ]; then echo "9.9.9"; exit 0; fi
+if [ "$1" = "export" ]; then
+  [ -z "$EXPORT_MODEL" ] && exit 1
+  echo '{"info":{"id":"'$2'"},"messages":[{"info":{"role":"assistant","providerID":"'\${EXPORT_MODEL%%/*}'","modelID":"'\${EXPORT_MODEL#*/}'"}}]}'
+  exit 0
+fi
+echo '{"type":"text","sessionID":"ses_t1","part":{"sessionID":"ses_t1","type":"text","text":"Read it."}}'
+echo '{"type":"step_finish","sessionID":"ses_t1","part":{"sessionID":"ses_t1","tokens":{"input":5,"output":1,"cache":{"read":0,"write":0}},"cost":0}}'
+`;
+
+  const ocTurn = async (exportModel: string): Promise<{ out: string; log: string }> => {
+    const root = await mkdtemp(join(tmpdir(), 'politik-oc-'));
+    try {
+      const binDir = join(root, 'bin');
+      const dir = join(root, 'sess');
+      await runBin(['scaffold', '--dir', dir, '--quorum', '1']);
+      await runBin(['init', '--charter', join(dir, 'CHARTER.md'), '--owner', 'steve', '--dir', dir]);
+      await runBin(['actor', 'hire', '--dir', dir, '--actor', 'steve', '--role', 'AUTHORITY',
+        '--subject', 'op-1', '--seat', 'OPERATOR', '--harness', 'opencode', '--model', 'opencode/big-pickle']);
+      await mkdir(binDir, { recursive: true });
+      await writeFile(join(binDir, 'opencode'), OPENCODE_SHIM);
+      await chmod(join(binDir, 'opencode'), 0o755);
+      const env = { ...process.env, PATH: `${binDir}:${process.env.PATH ?? ''}`, EXPORT_MODEL: exportModel };
+      const out = await runBin(['run', '--dir', dir, '--actor', 'op-1', '--task', 'Read it.'], env);
+      return { out, log: await readFile(join(dir, 'LOG.md'), 'utf8') };
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  };
+
+  it('verifies the pin against provider/model from the export', async () => {
+    const { out, log } = await ocTurn('opencode/big-pickle');
+    assert.match(out, /TURN COMPLETE/, out);
+    assert.match(log, /\*\*Model:\*\* opencode\/big-pickle \(verified\)/);
+  });
+
+  it('records MODEL_MISMATCH when another model answered', async () => {
+    const { log } = await ocTurn('anthropic/claude-sonnet-5');
+    assert.match(log, /MODEL_MISMATCH/);
+    assert.match(log, /\*\*Ran:\*\* anthropic\/claude-sonnet-5/);
+  });
+
+  it('stays unverified when the export fails', async () => {
+    const { out, log } = await ocTurn('');
+    assert.match(out, /TURN COMPLETE/, out);
+    assert.match(log, /\*\*Model:\*\* opencode\/big-pickle \(unverified — opencode does not report its model\)/);
+  });
+});

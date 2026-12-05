@@ -32,7 +32,8 @@ import { nodeLockFs } from './lockfs.ts';
 import { appendEntry, parseEntries, type RecordEntry } from './log.ts';
 import { spawnAgent, type SpawnResult } from './spawn.ts';
 import {
-  appendLedgerRow, codexThreadId, parseCodexSessionModels, parseResultText, parseUsage, type Usage,
+  appendLedgerRow, codexThreadId, opencodeSessionId, parseCodexSessionModels, parseOpencodeExportModels,
+  parseResultText, parseUsage, type Usage,
 } from './ledger.ts';
 import { createState, parseState, serializeState, type SessionStateFile } from './state.ts';
 import { HARNESS_DEFAULT_MODEL, seatOf } from './actors.ts';
@@ -113,19 +114,31 @@ export type RunOutcome =
  * The harness's own version line (`<command> --version`), or null if it gives
  * none within ten seconds. Never fatal: an unknown version is recorded as such.
  */
-const harnessVersion = (command: string, spawnFn: typeof spawn): Promise<string | null> =>
+const harnessVersion = async (command: string, spawnFn: typeof spawn): Promise<string | null> => {
+  const out = await capture(command, ['--version'], undefined, spawnFn, 10_000);
+  const line = out?.trim().split('\n')[0]?.trim() ?? '';
+  return line !== '' ? line.slice(0, 80) : null;
+};
+
+/** A short helper process's stdout, or null on failure, non-zero exit or timeout. */
+const capture = (
+  command: string,
+  args: readonly string[],
+  cwd: string | undefined,
+  spawnFn: typeof spawn,
+  timeoutMs: number,
+): Promise<string | null> =>
   new Promise((resolve) => {
     let out = '';
     let done = false;
     const finish = (v: string | null): void => { if (!done) { done = true; resolve(v); } };
     try {
-      const child = spawnFn(command, ['--version'], { shell: false, stdio: ['ignore', 'pipe', 'ignore'] });
-      const timer = setTimeout(() => { child.kill(); finish(null); }, 10_000);
+      const child = spawnFn(command, [...args], { shell: false, stdio: ['ignore', 'pipe', 'ignore'], ...(cwd ? { cwd } : {}) });
+      const timer = setTimeout(() => { child.kill(); finish(null); }, timeoutMs);
       child.stdout?.on('data', (c: Buffer) => { out += c.toString(); });
       child.on('close', (code: number | null) => {
         clearTimeout(timer);
-        const line = out.trim().split('\n')[0]?.trim() ?? '';
-        finish(code === 0 && line !== '' ? line.slice(0, 80) : null);
+        finish(code === 0 ? out : null);
       });
       child.on('error', () => { clearTimeout(timer); finish(null); });
     } catch {
@@ -274,6 +287,25 @@ const codexSessionModels = async (stdout: string): Promise<string[]> => {
     return parseCodexSessionModels(await readFile(join(dir, name), 'utf8').catch(() => ''));
   }
   return [];
+};
+
+/**
+ * The models that answered an OpenCode turn, from `opencode export <session>`.
+ *
+ * OpenCode's JSON output names no model (1.18), but every event carries the
+ * session id, and the documented `export` command lists each assistant
+ * message's provider and model. Any failure returns no models: unverified.
+ */
+const opencodeModels = async (
+  command: string,
+  stdout: string,
+  dir: string,
+  spawnFn: typeof spawn,
+): Promise<string[]> => {
+  const session = opencodeSessionId(stdout);
+  if (session === null) return [];
+  const out = await capture(command, ['export', session], dir, spawnFn, 30_000);
+  return out === null ? [] : parseOpencodeExportModels(out);
 };
 
 /** Last N entries of the record, as context for a stateless agent. */
@@ -602,7 +634,12 @@ export const runTurn = async (options: RunOptions): Promise<RunOutcome> => {
 
     // Did the pinned model actually run? Only the agent's own report can say.
     // An agent that reports no model leaves the pin unverified — never assumed.
-    const fromOutput = usage === null ? [] : (usage.models ?? (usage.model === null ? [] : [usage.model]));
+    // OpenCode's own output gives at most a bare model id, while a pin is
+    // `provider/model` (what `-m` takes); its export gives both, so only the
+    // export counts.
+    const fromOutput = agent.id === 'opencode' && seat.model !== null
+      ? await opencodeModels(agent.command, result.stdout, options.dir, spawnFn)
+      : usage === null ? [] : (usage.models ?? (usage.model === null ? [] : [usage.model]));
     // Codex names no model in its output; its session file records the model it
     // requested. That is weaker than a harness reporting what ran, so the record
     // says which kind of check it was.

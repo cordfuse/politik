@@ -6,6 +6,8 @@ import {
   appendLedgerRow,
   checkCostCeiling,
   codexThreadId,
+  opencodeSessionId,
+  parseOpencodeExportModels,
   parseCodexSessionModels,
   parseResultText,
   parseUsage,
@@ -318,5 +320,44 @@ describe('codex answers with several messages', () => {
       { type: 'item.completed', item: { type: 'agent_message', text: 'Section 2 covers motions.' } },
     ].map((e) => JSON.stringify(e)).join('\n');
     assert.equal(parseResultText('codex-cli', jsonl), 'I will read the Charter.\n\nSection 2 covers motions.');
+  });
+});
+
+/** Trimmed from a real `opencode run --format json` (1.18): no model on any event. */
+const OPENCODE_118_JSONL = [
+  { type: 'step_start', sessionID: 'ses_db97', part: { sessionID: 'ses_db97', type: 'step-start' } },
+  { type: 'text', sessionID: 'ses_db97', part: { sessionID: 'ses_db97', type: 'text', text: 'ok' } },
+  { type: 'step_finish', sessionID: 'ses_db97', part: { sessionID: 'ses_db97', type: 'step-finish',
+    tokens: { total: 12800, input: 11005, output: 3, reasoning: 0, cache: { write: 0, read: 1792 } }, cost: 0 } },
+].map((e) => JSON.stringify(e)).join('\n');
+
+describe('opencode 1.18 and opencode export (v0.6.3)', () => {
+  it('reads tokens and cost from the current output, which names no model', () => {
+    const usage = parseUsage('opencode', OPENCODE_118_JSONL);
+    assert.ok(usage);
+    assert.equal(usage.input_tokens, 11005);
+    assert.equal(usage.cache_read_tokens, 1792);
+    assert.equal(usage.cost_usd, 0);
+    assert.equal(usage.model, null);
+    assert.equal(parseResultText('opencode', OPENCODE_118_JSONL), 'ok');
+  });
+
+  it('finds the session id on the events', () => {
+    assert.equal(opencodeSessionId(OPENCODE_118_JSONL), 'ses_db97');
+    assert.equal(opencodeSessionId('{"type":"text"}'), null);
+  });
+
+  it('reads provider/model from the assistant messages of an export', () => {
+    const exported = JSON.stringify({
+      info: { id: 'ses_db97' },
+      messages: [
+        { info: { role: 'user', model: { providerID: 'opencode', modelID: 'big-pickle' } } },
+        { info: { role: 'assistant', providerID: 'opencode', modelID: 'big-pickle' } },
+        { info: { role: 'assistant', providerID: 'opencode', modelID: 'big-pickle' } },
+      ],
+    });
+    assert.deepEqual(parseOpencodeExportModels(exported), ['opencode/big-pickle']);
+    assert.deepEqual(parseOpencodeExportModels('not json'), []);
+    assert.deepEqual(parseOpencodeExportModels('{"messages":[]}'), []);
   });
 });

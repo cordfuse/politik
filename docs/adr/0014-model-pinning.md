@@ -107,7 +107,10 @@ harness and records what actually ran.**
   > recorded as `verified from the Codex session file`: the file holds the
   > model Codex requested, which is weaker than a harness reporting what ran.
   > Antigravity reports no model and stays unverified; it also resolves model
-  > aliases silently. Plan: `docs/plans/harness-verification.md`.
+  > aliases silently. OpenCode's output (1.18) no longer names the model, so
+  > its pins were in fact unverified in v0.6.2; they are now verified from
+  > `opencode export <session>`, which gives each answer's `provider/model` —
+  > the form a pin takes. Plan: `docs/plans/harness-verification.md`.
 - A study can state, per actor and per turn, the harness version, the model it was
   hired with and whether the harness confirmed it.
 - Each turn spawns the harness once more, for `--version`.

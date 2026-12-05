@@ -147,7 +147,7 @@ directly:
 | Agent | Tokens | Cost | Model |
 |---|---|---|---|
 | Claude Code | yes | yes | yes |
-| OpenCode | yes | yes | yes |
+| OpenCode | yes | yes | via `opencode export` (v0.6.3) |
 | Gemini CLI | yes | — | yes |
 | Codex CLI | yes | — | from its session file (v0.6.3) |
 | Qwen Code | yes (same shape as Gemini) | — | yes |

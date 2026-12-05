@@ -245,6 +245,48 @@ const parseCopilot = (stdout: string): Usage | null => {
   };
 };
 
+/** The session id on OpenCode's JSONL events (`part.sessionID`), or null. */
+export const opencodeSessionId = (stdout: string): string | null => {
+  for (const line of stdout.split('\n')) {
+    const t = line.trim();
+    if (!t.startsWith('{')) continue;
+    try {
+      const doc = JSON.parse(t) as Record<string, unknown>;
+      const part = (doc['part'] ?? {}) as Record<string, unknown>;
+      const id = part['sessionID'] ?? doc['sessionID'];
+      if (typeof id === 'string' && id !== '') return id;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+};
+
+/**
+ * Models that answered in an OpenCode session, from `opencode export`: each
+ * assistant message's `providerID/modelID` — the same form `-m` takes, so it
+ * compares directly with the pin. Anything unexpected yields no models.
+ */
+export const parseOpencodeExportModels = (json: string): string[] => {
+  let doc: unknown;
+  try {
+    doc = JSON.parse(json);
+  } catch {
+    return [];
+  }
+  const messages = (doc as Record<string, unknown> | null)?.['messages'];
+  if (!Array.isArray(messages)) return [];
+  const models: string[] = [];
+  for (const m of messages as Record<string, unknown>[]) {
+    const info = (m?.['info'] ?? {}) as Record<string, unknown>;
+    if (info['role'] !== 'assistant') continue;
+    if (typeof info['providerID'] === 'string' && typeof info['modelID'] === 'string') {
+      models.push(`${info['providerID']}/${info['modelID']}`);
+    }
+  }
+  return [...new Set(models)];
+};
+
 /** The session id Codex prints first (`thread.started`), or null. */
 export const codexThreadId = (stdout: string): string | null => {
   for (const line of stdout.split('\n')) {
